@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest"
 
 import { demoEntries } from "@/data/demo-snapshots"
-import { siteEnv } from "@/lib/env"
 import { createDemoSiteService } from "@/services/demo-site-service"
+import { getSiteService } from "@/services/site-service"
 
 describe("demo mode", () => {
-  it("is enabled in tests (no Supabase configured / VITE_SITE_DEMO=1)", () => {
-    expect(siteEnv.isDemo).toBe(true)
-    expect(siteEnv.isSupabaseConfigured).toBe(false)
+  it("does not fall back to sample data when configuration is missing", async () => {
+    await expect(getSiteService()).rejects.toThrow("站点尚未配置数据服务")
   })
-
   it("never lists offline entries and cards carry no body", async () => {
     const service = createDemoSiteService()
     const page = await service.listEntries({ limit: 50 })

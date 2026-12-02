@@ -1,6 +1,6 @@
 # sense-site 部署说明
 
-尚未部署；以下为部署时需要完成的配置。
+Cloudflare Workers 构建与部署配置如下。
 
 ## 构建
 
@@ -16,13 +16,17 @@ npm ci && npm run build   # 产物：dist/
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable key；禁止 service_role / secret key |
 | `VITE_SITE_NAME` / `VITE_SITE_DESCRIPTION` | 站点标题与简介（可选） |
 | `VITE_SITE_ORGANIZATION_ID` | 可选：只显示该组织已发布的稿件 |
-| `VITE_SITE_DEMO` | 仅本地演示时设为 `1`；生产必须为空 |
+
+前两项必须作为构建环境变量提供，否则构建会失败。Vite 将它们写入浏览器代码，因此只能使用公开的 publishable key。
+
+Cloudflare Workers 构建设置：根目录 `sense-site`，构建命令 `npm ci && npm run build`，部署命令 `npx wrangler deploy`，预览命令 `npx wrangler preview`。仓库中的 `wrangler.jsonc` 指向 `dist/` 并配置 SPA 回退。
 
 ## SPA 回退
 
 所有未命中静态文件的路径都要返回 `index.html`（HTTP 200），否则直接打开 `/content/:slug` 会 404。
 
-- Netlify / Cloudflare Pages：已提供 `public/_redirects`（`/* /index.html 200`）。
+- Cloudflare Workers：使用 `wrangler.jsonc` 中的 `single-page-application`。
+- Netlify：需要单独配置 SPA 重写规则。
 - Nginx：`location / { try_files $uri /index.html; }`
 - Vercel：`{"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}`
 

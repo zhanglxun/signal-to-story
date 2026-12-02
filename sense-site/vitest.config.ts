@@ -10,8 +10,8 @@ export default defineConfig({
     setupFiles: "./src/test/setup.ts",
     include: ["src/**/*.test.{ts,tsx}"],
     css: true,
-    // Tests never talk to a real backend: force demo mode unless a test overrides it.
-    env: { VITE_SITE_DEMO: "1", VITE_SUPABASE_URL: "", VITE_SUPABASE_PUBLISHABLE_KEY: "" },
+    // Tests never talk to a real backend.
+    env: { VITE_SUPABASE_URL: "", VITE_SUPABASE_PUBLISHABLE_KEY: "" },
     testTimeout: 20_000,
   },
 })

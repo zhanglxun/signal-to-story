@@ -1,10 +1,7 @@
 import type { EntryPage, EntryQuery, SiteEntry, SiteEntryBody, SiteInfo } from "@/contracts/site"
-import { siteEnv } from "@/lib/env"
 
 /**
- * One read surface for every page. Two implementations share it:
- * Supabase (Data API + RLS, publishable key only, anon) and the local demo
- * (built-in sample snapshots that follow the same visibility rules).
+ * One read surface for every page, backed by Supabase Data API and RLS.
  */
 export interface SiteService {
   readonly mode: "supabase" | "demo"
@@ -27,9 +24,7 @@ let cached: Promise<SiteService> | null = null
 
 export async function getSiteService(): Promise<SiteService> {
   if (override) return override
-  cached ??= siteEnv.isDemo
-    ? import("@/services/demo-site-service").then((m) => m.getDemoSiteService())
-    : import("@/services/supabase-site-service").then((m) => m.createSupabaseSiteService())
+  cached ??= import("@/services/supabase-site-service").then((m) => m.createSupabaseSiteService())
   return cached
 }
 

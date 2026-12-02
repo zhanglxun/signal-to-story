@@ -9,12 +9,11 @@
 
 ```bash
 npm install
-npm run dev:demo        # 本地演示：内置示例快照，页面顶部显示“演示数据”
 npm run dev             # 配置 .env.local 后连接 Supabase（只用 URL + publishable key）
 npm run typecheck && npm run lint && npm run test && npm run build
 ```
 
-未配置 `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` 时自动进入演示模式；配置后数据库出错只显示重试，不会回退到演示数据。配置了后端的构建产物中不包含演示数据（构建期常量折叠）。
+构建前必须配置 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`；缺少时构建失败。数据库出错时页面显示重试，不使用示例数据。
 
 ## 结构
 
@@ -25,7 +24,7 @@ src/
 ├── components/site/   站点自有组件：布局、卡片、阅读、状态
 ├── config/brand.ts    品牌文案唯一来源
 ├── contracts/site.ts  读者侧契约（与数据库公开列集合一致）
-├── data/              演示模式示例快照
+├── data/              页面测试使用的示例快照
 ├── features/          主题、React Query hooks
 ├── lib/               env、Supabase 客户端、markdown-it（html:false）
 ├── pages/             首页、探索、内容、404

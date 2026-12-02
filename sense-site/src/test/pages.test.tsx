@@ -29,10 +29,9 @@ afterEach(() => {
   setSiteServiceForTests(null)
 })
 
-describe("reader site pages (demo mode)", () => {
-  it("home shows the demo badge, brand and latest entries", async () => {
+describe("reader site pages", () => {
+  it("home shows the brand and latest entries", async () => {
     renderAt("/")
-    expect(screen.getByTestId("demo-banner")).toHaveTextContent("演示数据")
     expect(await screen.findByRole("heading", { level: 1, name: "星火工厂 · Signal to Story" })).toBeInTheDocument()
     expect(await screen.findByRole("link", { name: "企业 AI Agent 落地卡住的三个真实原因" })).toBeInTheDocument()
     // Offline entries never show.

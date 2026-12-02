@@ -3,7 +3,6 @@ import { useState } from "react"
 import { Link, NavLink, Outlet } from "react-router"
 
 import { BrandMark } from "@/components/site/brand-mark"
-import { DemoBanner } from "@/components/site/demo-banner"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { brandConfig } from "@/config/brand"
@@ -38,7 +37,6 @@ export function SiteLayout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2">
         跳到正文
       </a>
-      <DemoBanner />
       <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
           <Link to="/" aria-label={`${brandConfig.productName} 首页`} className="shrink-0 rounded-md">
