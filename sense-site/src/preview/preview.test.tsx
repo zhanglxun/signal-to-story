@@ -8,7 +8,7 @@ import { previewData } from "./data-service"
 
 describe("local design preview", () => {
   it("filters local articles by category and search", async () => {
-    const router = createMemoryRouter([{ path: "/preview", element: <PreviewLayout />, children: [{ path: "explore", element: <PreviewExplore /> }] }], { initialEntries: ["/preview/explore"] })
+    const router = createMemoryRouter([{ path: "/", element: <PreviewLayout />, children: [{ path: "explore", element: <PreviewExplore /> }] }], { initialEntries: ["/explore"] })
     render(<RouterProvider router={router} />)
     const user = userEvent.setup()
     await user.click(screen.getByRole("button", { name: "AI 实践" }))
@@ -20,10 +20,10 @@ describe("local design preview", () => {
   })
 
   it("links topic stages to existing local articles", () => {
-    const router = createMemoryRouter([{ path: "/preview/topics/:slug", element: <PreviewTopicDetail /> }], { initialEntries: ["/preview/topics/ai-at-work"] })
+    const router = createMemoryRouter([{ path: "/topics/:slug", element: <PreviewTopicDetail /> }], { initialEntries: ["/topics/ai-at-work"] })
     render(<RouterProvider router={router} />)
     expect(screen.getByRole("heading", { name: "找到起点" })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /让 AI 真正参与工作/ })).toHaveAttribute("href", "/preview/content/agent-workflows")
+    expect(screen.getByRole("link", { name: /让 AI 真正参与工作/ })).toHaveAttribute("href", "/content/agent-workflows")
     const slugs = new Set(previewData.articles.map(article => article.slug))
     expect(previewData.topics.every(topic => topic.stages.every(stage => stage.articles.every(slug => slugs.has(slug))))).toBe(true)
   })

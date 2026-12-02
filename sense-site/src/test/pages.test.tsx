@@ -6,13 +6,22 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { QueryClient } from "@tanstack/react-query"
 
 import { AppProviders } from "@/app/providers"
-import { routes } from "@/app/routes"
+import { SiteLayout } from "@/components/site/site-layout"
+import { HomePage } from "@/pages/home-page"
+import { ExplorePage } from "@/pages/explore-page"
+import { EntryPage } from "@/pages/entry-page"
+import { NotFoundPage } from "@/pages/not-found-page"
 import type { SiteService } from "@/services/site-service"
 import { createDemoSiteService } from "@/services/demo-site-service"
 import { setSiteServiceForTests, SiteServiceError } from "@/services/site-service"
 
 function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  const router = createMemoryRouter([{ element: <SiteLayout />, children: [
+    { index: true, element: <HomePage /> },
+    { path: "explore", element: <ExplorePage /> },
+    { path: "content/:slug", element: <EntryPage /> },
+    { path: "*", element: <NotFoundPage /> },
+  ] }], { initialEntries: [path] })
   render(
     <AppProviders client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RouterProvider router={router} />

@@ -13,7 +13,7 @@ npm run dev             # 配置 .env.local 后连接 Supabase（只用 URL + pu
 npm run typecheck && npm run lint && npm run test && npm run build
 ```
 
-访问 `/preview` 可审核读者站的新页面：内容来自 `src/preview/data/site.json`，与正式站的数据源分离；开发环境和部署后的站点均可访问。页面和后台支持需求分别见 [页面规划](docs/site-redesign-plan.md) 与 [接口审核稿](docs/backend-interface-plan.md)。
+访问站点首页可审核读者站的新页面：当前内容来自 `src/preview/data/site.json`，尚未接入正式数据；开发环境和部署后的站点均可访问。页面和后台支持需求分别见 [页面规划](docs/site-redesign-plan.md) 与 [接口审核稿](docs/backend-interface-plan.md)。
 
 构建前必须配置 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`；缺少时构建失败。数据库出错时页面显示重试，不使用示例数据。
 
