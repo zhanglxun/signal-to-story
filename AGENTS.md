@@ -1,5 +1,10 @@
 # Signal to Story repository instructions
 
+## File and directory boundaries
+
+- Create directories and write files only inside project directories explicitly authorized by the user. This includes backups, temporary files, build artifacts, logs, and deployment files, whether local or remote.
+- Do not create directories or write files outside those authorized project directories unless the user explicitly authorizes the specific location and action beforehand. If a task requires an outside location, stop and ask the user for authorization.
+
 ## Before changing the project
 
 - Read `README.md`, `docs/architecture.md`, and the relevant files under `docs/` (index: `docs/README.md`).
