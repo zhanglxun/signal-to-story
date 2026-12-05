@@ -74,5 +74,5 @@ npm --prefix sense-site run dev:demo          # 读者站演示数据
 
 1. **数据库**：每批由 `npx tsx testing/db/release.ts` 从迁移文件生成单事务 SQL，在模拟线上状态的 PGlite 上演练通过后，按 [supabase/release/README.md](../supabase/release/README.md) 预检 → 执行 → 核对。不直接执行未对账的 `supabase db push`。第 1～6 批已全部执行。
 2. **控制台 / 读者站**：`npm --prefix <项目> ci && npm --prefix <项目> run build`，替换线上静态文件；自检在服务器上 grep 主 JS（部署机本地 https 校验曾因证书链失败，不能据此回滚）。读者站构建时 `VITE_SITE_DEMO` 必须为空。
-3. **执行节点**：`set -a && source workers/agent/.env.local && set +a && npm run worker:agent`；HTTP 入口、运行时目录与 ACP 的变量见 `workers/agent/README.md`。下一轮迭代收敛为启停命令。
+3. **执行节点**：`npm run worker:agent`（自动读取 `workers/agent/.env.local`）；HTTP 入口、运行时目录与 ACP 的变量见 `workers/agent/README.md`。下一轮迭代收敛为启停命令。
 4. **Edge Functions**：按需部署（`intake-gateway`、`im-webhook`、`content-draft`；webhook 类使用 `--no-verify-jwt`）。

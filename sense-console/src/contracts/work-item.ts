@@ -132,6 +132,27 @@ export function titleFromInput(input: Pick<IntakeEvent, 'text' | 'url'>): string
   return Array.from(title).slice(0, 200).join('')
 }
 
+function intakeEdit(event: Pick<IntakeEvent, 'payload'>): { title: string | null; summary: string | null } {
+  const raw = event.payload?.edit
+  const edit = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+  const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+  return { title: pick(edit.title), summary: pick(edit.summary) }
+}
+
+/** 收件箱显示用标题：人工改过的标题优先，否则取正文第一行或链接。 */
+export function intakeEventTitle(event: Pick<IntakeEvent, 'text' | 'url' | 'payload'>): string {
+  return intakeEdit(event).title ?? titleFromInput(event)
+}
+
+/** 收件箱显示用摘要：人工改过的摘要优先，否则取正文第一行之后的内容（与标题相同则不显示）。 */
+export function intakeEventSummary(event: Pick<IntakeEvent, 'text' | 'url' | 'payload'>): string | null {
+  const edited = intakeEdit(event).summary
+  if (edited) return edited
+  const lines = event.text.split('\n').map(l => l.trim()).filter(Boolean)
+  const rest = lines.slice(1).join(' ')
+  return rest && rest !== titleFromInput(event) ? rest : null
+}
+
 /** 从收件箱 payload 中读取分类 ID（兼容 V1 回填与手动新建写入）。 */
 export function intakeEventCategoryId(event: Pick<IntakeEvent, 'payload'>): number | null {
   const raw = event.payload?.category_id

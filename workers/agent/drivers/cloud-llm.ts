@@ -80,7 +80,7 @@ export class CloudLlmClient implements LlmClient {
 
     const json = (await response.json().catch(() => null)) as {
       model?: string
-      choices?: Array<{ message?: { content?: unknown } }>
+      choices?: Array<{ message?: { content?: unknown }; finish_reason?: unknown }>
       usage?: { prompt_tokens?: number; completion_tokens?: number }
     } | null
     const text = json?.choices?.[0]?.message?.content
@@ -90,6 +90,7 @@ export class CloudLlmClient implements LlmClient {
     const inputTokens = json?.usage?.prompt_tokens ?? 0
     const outputTokens = json?.usage?.completion_tokens ?? 0
     const costCents = (inputTokens / 1000) * (this.config.inputCentsPer1k ?? 0) + (outputTokens / 1000) * (this.config.outputCentsPer1k ?? 0)
-    return { text, model: json?.model ?? this.config.model, driver: this.driver, usage: { inputTokens, outputTokens, costCents } }
+    const finishReason = typeof json?.choices?.[0]?.finish_reason === "string" ? json.choices[0].finish_reason : undefined
+    return { text, model: json?.model ?? this.config.model, driver: this.driver, usage: { inputTokens, outputTokens, costCents }, finishReason }
   }
 }

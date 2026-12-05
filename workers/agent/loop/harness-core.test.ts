@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   buildSafeContextPack,
   detectInjectionSignals,
+  EVALUATOR_MAX_TOKENS,
   FakeLlmClient,
   InMemoryJobStore,
   INJECTION_SIGNAL_PATTERNS,
@@ -184,14 +185,24 @@ describe("loop controller (in-memory JobStore)", () => {
     expect(store.drafts.size).toBe(0)
   })
 
-  it("counts an unparseable evaluator answer as a failed round, then blocks after max rounds", async () => {
+  it("stops for a human on an unparseable evaluator answer instead of rewriting a draft that was not at fault", async () => {
     const store = new InMemoryJobStore()
-    const out = await runHarnessJob({ job: job(), store, context: context(), generator: new FakeLlmClient(() => LONG), evaluator: new FakeLlmClient(() => "looks good to me") })
+    const generator = new FakeLlmClient(() => LONG)
+    const out = await runHarnessJob({ job: job(), store, context: context(), generator, evaluator: new FakeLlmClient(() => "looks good to me") })
     expect(out.status).toBe("blocked_needs_human")
-    expect(out.roundsExecuted).toBe(3)
-    expect(store.outcomes.get("job-1")?.errorCode).toBe("max_rounds")
-    expect(store.steps.filter((s) => s.stepKind === "evaluate").every((s) => s.status === "failed")).toBe(true)
+    expect(out.roundsExecuted).toBe(1)
+    expect(generator.calls).toHaveLength(1)
+    expect(store.outcomes.get("job-1")?.errorCode).toBe("evaluator_invalid")
+    expect(store.steps.filter((s) => s.stepKind === "evaluate").map((s) => s.status)).toEqual(["failed"])
     expect(store.drafts.size).toBe(0)
+  })
+
+  it("reports a truncated evaluator answer as truncation, with a large enough output cap", async () => {
+    const evaluator = new FakeLlmClient(() => ({ text: '{"criteria":[{"key":"fact_grounding","passed":true,"feedback":"半截', finishReason: "length", usage: { inputTokens: 1, outputTokens: EVALUATOR_MAX_TOKENS, costCents: 0 } }))
+    const store = new InMemoryJobStore()
+    await runHarnessJob({ job: job(), store, context: context(), generator: new FakeLlmClient(() => LONG), evaluator })
+    expect(evaluator.calls[0].maxTokens).toBeGreaterThanOrEqual(8000)
+    expect(store.steps.find((s) => s.stepKind === "evaluate")?.error).toMatch(/评估输出被截断/)
   })
 
   it("blocks on hop and budget limits", async () => {

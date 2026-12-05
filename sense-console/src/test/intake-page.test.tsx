@@ -21,6 +21,8 @@ const mockRecordManualInput = vi.fn().mockResolvedValue({
   created_at: "2026-11-19T05:00:00Z",
 })
 
+const mockEditInput = vi.fn().mockResolvedValue({})
+
 vi.mock("@/services/content-workspace-service", () => ({
   getContentWorkspace: vi.fn().mockResolvedValue({
     organization: { id: "org-1", name: "测试组织" },
@@ -68,6 +70,7 @@ vi.mock("@/services/intake-service", () => ({
     totalCount: 1,
   }),
   recordManualInput: (...args: unknown[]) => mockRecordManualInput(...args),
+  editInput: (...args: unknown[]) => mockEditInput(...args),
   promoteInput: vi.fn(),
   attachInput: vi.fn(),
   ignoreInput: vi.fn(),
@@ -115,7 +118,10 @@ describe("IntakePage table & create dialog", () => {
     expect(screen.getByText("IM")).toBeInTheDocument()
     expect(await screen.findByText("AI 工程")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "转为事项" })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "打开链接 AI Agent 工作流拆解" })).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "链接" })).toBeInTheDocument()
+    expect(screen.getByRole("columnheader", { name: "摘要" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "https://example.com/agent" })).toHaveAttribute("href", "https://example.com/agent")
+    expect(screen.getByText("补充一句背景说明")).toBeInTheDocument()
 
     // Open top-right create dialog and submit
     await user.click(screen.getByRole("button", { name: "新建输入" }))
@@ -124,8 +130,12 @@ describe("IntakePage table & create dialog", () => {
     ).toBeInTheDocument()
 
     await user.type(
-      screen.getByPlaceholderText("一句想法、一段摘录…"),
+      screen.getByPlaceholderText("不填则取说明的第一行或链接"),
       "新线索标题"
+    )
+    await user.type(
+      screen.getByPlaceholderText("讲了什么、为什么存它；也可以是一句想法或一段摘录"),
+      "一句话摘要"
     )
     await user.type(
       screen.getByPlaceholderText("https://"),
@@ -134,9 +144,28 @@ describe("IntakePage table & create dialog", () => {
     await user.click(screen.getByRole("button", { name: "创建" }))
 
     expect(mockRecordManualInput).toHaveBeenCalledWith("org-1", {
-      text: "新线索标题",
+      title: "新线索标题",
+      text: "一句话摘要",
       url: "https://example.com/new",
       categoryId: null,
     })
+  })
+
+  it("edits title, summary and category of a pending input", async () => {
+    const user = userEvent.setup()
+    renderIntake()
+    await user.click(await screen.findByRole("button", { name: "编辑 AI Agent 工作流拆解" }))
+    const dialog = await screen.findByRole("dialog")
+    const titleInput = screen.getByDisplayValue("AI Agent 工作流拆解")
+    expect(screen.getByDisplayValue("补充一句背景说明")).toBeInTheDocument()
+    await user.clear(titleInput)
+    await user.type(titleInput, "Agent 工作流：三种拆法")
+    await user.click(screen.getByRole("button", { name: "保存" }))
+    expect(mockEditInput).toHaveBeenCalledWith(expect.objectContaining({ id: "e-1" }), {
+      title: "Agent 工作流：三种拆法",
+      summary: "补充一句背景说明",
+      categoryId: 10,
+    })
+    expect(dialog).toBeTruthy()
   })
 })

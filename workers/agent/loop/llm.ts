@@ -26,6 +26,8 @@ export interface LlmResponse {
   model: string
   driver: string
   usage: LlmUsage
+  /** Provider stop reason when known; "length" means the output was cut at maxTokens. */
+  finishReason?: string
 }
 
 export interface LlmClient {
@@ -80,6 +82,7 @@ export class FakeLlmClient implements LlmClient {
       model: partial.model ?? this.model,
       driver: partial.driver ?? this.driver,
       usage: partial.usage ?? { inputTokens: approxTokens(request.messages.map((m) => m.content).join("")), outputTokens: approxTokens(text), costCents: 0 },
+      finishReason: partial.finishReason,
     }
   }
 }

@@ -1,8 +1,8 @@
 import {
   intakeEventCategoryId,
   intakeEventSchema,
+  intakeEventTitle,
   manualInputSchema,
-  titleFromInput,
   workItemSchema,
   type IntakeEvent,
   type IntakeSource,
@@ -35,7 +35,9 @@ export async function listInbox(
   const q = filters?.query?.trim()
   if (q) {
     const escaped = q.replaceAll('%', '\\%').replaceAll('_', '\\_').replaceAll(',', ' ')
-    req = req.or(`text.ilike.%${escaped}%,url.ilike.%${escaped}%`)
+    req = req.or(
+      `text.ilike.%${escaped}%,url.ilike.%${escaped}%,payload->edit->>title.ilike.%${escaped}%,payload->edit->>summary.ilike.%${escaped}%`
+    )
   }
 
   const { data, error, count } = await req
@@ -54,12 +56,16 @@ export async function listRecentExternalInputs(org: string, limit = 50) {
   fail(error); return parse(data)
 }
 
-/** 手动记一条输入。只能经 record_intake_event RPC 写入；external_id 是客户端幂等键。 */
+/**
+ * 手动记一条输入。只能经 record_intake_event RPC 写入；external_id 是客户端幂等键。
+ * 标题放在正文第一行（与速记一致：标题 + 空行 + 摘要），收件箱列表据此显示标题和摘要。
+ */
 export async function recordManualInput(
   org: string,
-  input: { text: string; url: string; categoryId?: number | null }
+  input: { title?: string; text: string; url: string; categoryId?: number | null }
 ) {
-  const value = manualInputSchema.parse(input)
+  const title = input.title?.replace(/\s+/g, ' ').trim() ?? ''
+  const value = manualInputSchema.parse({ text: [title, input.text.trim()].filter(Boolean).join('\n\n'), url: input.url })
   const payload = input.categoryId != null ? { category_id: input.categoryId } : {}
   const { data, error } = await db().rpc('record_intake_event', {
     p_organization_id: org, p_source: 'web', p_external_id: globalThis.crypto.randomUUID(),
@@ -76,7 +82,7 @@ async function file(event: Pick<IntakeEvent, 'id'>, workItemId: string) {
 
 /** 转为事项：新建一张卡（标题取输入第一行，brief 带原文和链接）并把输入归进去，一个事务完成。 */
 export async function promoteInput(event: IntakeEvent) {
-  const { data, error } = await db().rpc('promote_intake_event', { p_event_id: event.id, p_title: titleFromInput(event) })
+  const { data, error } = await db().rpc('promote_intake_event', { p_event_id: event.id, p_title: intakeEventTitle(event) })
   fail(error)
   const workItem = workItemSchema.parse(data)
   const categoryId = intakeEventCategoryId(event)
@@ -91,6 +97,20 @@ export async function promoteInput(event: IntakeEvent) {
     if (updated) return workItemSchema.parse(updated)
   }
   return workItem
+}
+
+/** 修改待处理输入的显示标题、摘要和分类（原文不变，见 edit_intake_event）。 */
+export async function editInput(
+  event: Pick<IntakeEvent, 'id'>,
+  value: { title: string; summary: string; categoryId: number | null }
+) {
+  const { data, error } = await db().rpc('edit_intake_event', {
+    p_event_id: event.id,
+    p_title: value.title.trim() || null,
+    p_summary: value.summary.trim() || null,
+    p_category_id: value.categoryId,
+  })
+  fail(error); return intakeEventSchema.parse(data)
 }
 
 /** 归入已有事项。 */

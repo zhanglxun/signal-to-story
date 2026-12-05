@@ -12,10 +12,11 @@
 # 在仓库根目录执行（根 package.json 提供运行时依赖与命令）
 npm install
 # 先在控制台「本地 Agent → 执行节点」新建节点，令牌只显示一次
-cp workers/agent/.env.example /secure/place/agent-worker.env   # 填 SUPABASE_URL、SUPABASE_PUBLISHABLE_KEY、SENSE_NODE_TOKEN 与模型配置，勿提交
-set -a; source /secure/place/agent-worker.env; set +a
+cp workers/agent/.env.example workers/agent/.env.local   # 填 SUPABASE_URL、SUPABASE_PUBLISHABLE_KEY、SENSE_NODE_TOKEN 与模型配置；已被 .gitignore 忽略
 npm run worker:agent
 ```
+
+`npm run worker:agent` 启动时自动读取 `workers/agent/.env.local`（Node `--env-file-if-exists`），不需要先 `source`。文件不存在时照常启动；终端里已经设置的同名环境变量优先，容器部署由平台注入变量即可。
 
 `SIGINT` / `SIGTERM`：停止认领新任务并中止当前调用；不写失败状态，租约过期后任务重新排队，并从最后一个已落库步骤恢复。
 

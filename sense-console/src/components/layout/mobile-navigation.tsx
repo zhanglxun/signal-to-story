@@ -1,10 +1,8 @@
-import { NavLink } from "react-router"
-
 import { BrandMark } from "@/components/brand-mark"
-import { buttonVariants } from "@/components/ui/button"
+import { NavGroups } from "@/components/layout/nav-groups"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { getNavigationIcon, navigationConfig, type NavigationItem, type NavigationModule } from "@/config/navigation"
+import { navigationConfig, type NavigationItem, type NavigationModule } from "@/config/navigation"
 import { cn } from "@/lib/utils"
 
 export function MobileNavigation({ open, onOpenChange, activeModule, activeItem }: { open: boolean; onOpenChange: (open: boolean) => void; activeModule: NavigationModule; activeItem?: NavigationItem }) {
@@ -19,26 +17,8 @@ export function MobileNavigation({ open, onOpenChange, activeModule, activeItem 
           <nav className="space-y-5 p-4">
             {navigationConfig.modules.map((module) => (
               <section key={module.id}>
-                <p className={cn("mb-2 px-2 text-xs font-medium", module.id === activeModule.id ? "text-primary" : "text-muted-foreground")}>{module.label}</p>
-                <div className="space-y-4">
-                  {module.groups.map((group) => (
-                    <div key={group.id}>
-                      <p className="mb-1 px-3 text-[11px] text-muted-foreground">{group.label}</p>
-                      <div className="space-y-1">
-                        {group.items.map((item) => {
-                          const Icon = getNavigationIcon(item.icon)
-                          const active = item.id === activeItem?.id
-                          return (
-                            <NavLink key={item.id} to={item.path} onClick={() => onOpenChange(false)} aria-current={active ? "page" : undefined} className={cn(buttonVariants({ variant: "ghost" }), "h-9 w-full justify-start gap-2 px-3 font-normal", active ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary" : "text-muted-foreground hover:text-foreground")}>
-                              <Icon className="size-4" />
-                              {item.label}
-                            </NavLink>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <p className={cn("mb-2 px-3 text-sm font-semibold", module.id === activeModule.id ? "text-primary" : "text-foreground")}>{module.label}</p>
+                <NavGroups groups={module.groups} activeItem={activeItem} onNavigate={() => onOpenChange(false)} />
               </section>
             ))}
           </nav>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  briefExtras, intakeEventSchema, manualInputSchema, mergeBrief, titleFromInput,
+  briefExtras, intakeEventSchema, intakeEventSummary, intakeEventTitle, manualInputSchema, mergeBrief, titleFromInput,
   workItemFormValues, workItemInputSchema, workItemSchema,
 } from '@/contracts/work-item'
 
@@ -64,5 +64,18 @@ describe('inbox inputs', () => {
       payload: {}, work_item_id: null, ignored_at: null, created_by: null, created_at: '2026-11-18T00:00:00Z',
     })
     expect(event.source).toBe('im')
+  })
+})
+
+describe('inbox display title / summary', () => {
+  const ev = (text: string, payload: Record<string, unknown> = {}, url: string | null = null) => ({ text, url, payload })
+  it('uses the edited overlay first, then the raw text', () => {
+    expect(intakeEventTitle(ev('原标题\n\n原摘要'))).toBe('原标题')
+    expect(intakeEventSummary(ev('原标题\n\n原摘要'))).toBe('原摘要')
+    expect(intakeEventSummary(ev('只有一行'))).toBeNull()
+    expect(intakeEventTitle(ev('', {}, 'https://a.com/x'))).toBe('https://a.com/x')
+    const edited = ev('原标题\n\n原摘要', { edit: { title: ' 新标题 ', summary: '新摘要' } })
+    expect([intakeEventTitle(edited), intakeEventSummary(edited)]).toEqual(['新标题', '新摘要'])
+    expect(intakeEventTitle(ev('原标题', { edit: 'bad' }))).toBe('原标题')
   })
 })

@@ -9,6 +9,7 @@ import {
   PencilIcon,
   PlusIcon,
   RotateCcwIcon,
+  WorkflowIcon,
   XIcon,
 } from "lucide-react"
 
@@ -158,12 +159,18 @@ export function WorkItemsPage() {
         title="事项"
         description="每张卡是一件要做的内容。状态就是看板列：待办、AI 在做、等你处理、待审核、完成、放弃。"
         actions={
-          canManage ? (
-            <Button onClick={() => setCreateOpen(true)}>
-              <PlusIcon className="size-4" />
-              新建事项
-            </Button>
-          ) : undefined
+          <>
+            <Link to="/production/flow" className={buttonVariants({ variant: "outline" })}>
+              <WorkflowIcon className="size-4" />
+              生产流程说明
+            </Link>
+            {canManage && (
+              <Button onClick={() => setCreateOpen(true)}>
+                <PlusIcon className="size-4" />
+                新建事项
+              </Button>
+            )}
+          </>
         }
       />
 

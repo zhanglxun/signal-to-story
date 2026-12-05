@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { navigationConfig, resolveNavigation } from "@/config/navigation"
+import { hasNavigationIcon, navigationConfig, resolveNavigation } from "@/config/navigation"
 
 describe("console navigation", () => {
   it("keeps the JSON menu at two levels with unique ids and paths", () => {
@@ -13,6 +13,33 @@ describe("console navigation", () => {
     expect(new Set(items.map((item) => item.id)).size).toBe(items.length)
     expect(new Set(items.map((item) => item.path)).size).toBe(items.length)
     expect(items.every((item) => !("children" in item))).toBe(true)
+  })
+
+  it("has five modules in order, every icon known and no icon reused", () => {
+    expect(navigationConfig.modules.map((m) => m.label)).toEqual(["工作台", "内容", "知识", "视频", "系统"])
+    const icons = navigationConfig.modules.flatMap((m) => [m.icon, ...m.groups.flatMap((g) => g.items.map((i) => i.icon))])
+    expect(icons.filter((icon) => !hasNavigationIcon(icon))).toEqual([])
+    expect(icons.filter((icon, index) => icons.indexOf(icon) !== index)).toEqual([])
+  })
+
+  it("gives every group a heading that never repeats its module label", () => {
+    for (const module of navigationConfig.modules) {
+      for (const group of module.groups) {
+        expect(group.label?.trim()).toBeTruthy()
+        expect(group.label).not.toBe(module.label)
+      }
+    }
+  })
+
+  it("puts the everyday content pages together and knowledge in its own module", () => {
+    expect(resolveNavigation("/intake").activeModule.id).toBe("content")
+    expect(resolveNavigation("/content/reviews").activeModule.id).toBe("content")
+    expect(resolveNavigation("/analytics").activeModule.id).toBe("content")
+    expect(resolveNavigation("/production/flow").activeModule.id).toBe("content")
+    expect(resolveNavigation("/content/knowledge").activeModule.id).toBe("knowledge")
+    expect(resolveNavigation("/assets").activeModule.id).toBe("knowledge")
+    expect(resolveNavigation("/sources/categories").activeModule.id).toBe("content")
+    expect(resolveNavigation("/tasks").activeModule.id).toBe("content")
   })
 
   it("inherits the parent menu for detail routes", () => {

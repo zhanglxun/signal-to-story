@@ -121,6 +121,86 @@ describe("quick_capture RPC", () => {
   })
 })
 
+describe("quick_capture title and category (1.0.0)", () => {
+  const withCategory = (userId: string, orgId: string, key: string, intent: string, categoryId: number | null, title = "Agent 评估的三个误区") =>
+    db.asUser(userId, async (tx) =>
+      (await tx.query<{ r: CaptureResult }>("select public.quick_capture($1,$2,$3,$4,$5,$6,$7,$8) as r", [
+        orgId, "https://example.com/eval", "一句话摘要：评估要看真实任务", intent, [], key, title, categoryId,
+      ])).rows[0].r)
+
+  it("stores title + summary in the event text and the category in payload; auto_draft sets the card category", async () => {
+    const cat = await db.asPostgres(async (tx) => Number((await tx.query<{ id: number }>(
+      "insert into public.source_categories(organization_id, name, created_by, updated_by) values ($1, 'AI 工具', $2, $2) returning id",
+      [org.organizationId, org.members.owner])).rows[0].id))
+    const inbox = await withCategory(org.members.owner, org.organizationId, "web-cat-000001", "capture_only", cat)
+    const ev = await db.asUser(org.members.owner, (tx) => tx.query<{ text: string; payload: Record<string, unknown> }>("select text, payload from public.intake_events where id=$1", [inbox.event_id]))
+    expect(ev.rows[0].text).toBe("Agent 评估的三个误区\n\n一句话摘要：评估要看真实任务")
+    expect(ev.rows[0].payload).toMatchObject({ category_id: cat, input: { title: "Agent 评估的三个误区", category_id: cat } })
+
+    const drafted = await withCategory(org.members.owner, org.organizationId, "web-cat-000002", "auto_draft", cat)
+    const item = await db.asUser(org.members.owner, (tx) => tx.query<{ title: string; category_id: number }>("select title, category_id from public.work_items where id=$1", [drafted.work_item_id]))
+    expect(item.rows[0]).toEqual({ title: "Agent 评估的三个误区", category_id: cat })
+  })
+
+  it("rejects a category of another organization and a changed category on retry", async () => {
+    const foreign = await db.asPostgres(async (tx) => Number((await tx.query<{ id: number }>(
+      "insert into public.source_categories(organization_id, name, created_by, updated_by) values ($1, '别家', $2, $2) returning id",
+      [other.organizationId, other.members.owner])).rows[0].id))
+    await expect(withCategory(org.members.owner, org.organizationId, "web-cat-000003", "capture_only", foreign)).rejects.toThrow(/分类不存在/)
+    await expect(withCategory(org.members.owner, org.organizationId, "web-cat-000001", "capture_only", null)).rejects.toThrow(/idempotency_conflict/)
+  })
+
+  it("work_items.brief accepts reading notes up to 512KB", async () => {
+    const big = "译".repeat(100_000) // ~300KB of UTF-8
+    const id = await db.asUser(org.members.owner, async (tx) => (await tx.query<{ id: string }>(
+      "insert into public.work_items(organization_id, title, brief) values ($1, '长文研读', jsonb_build_object('reading', $2::text)) returning id",
+      [org.organizationId, big])).rows[0].id)
+    expect(id).toBeTruthy()
+    await expect(db.asUser(org.members.owner, (tx) => tx.query(
+      "insert into public.work_items(organization_id, title, brief) values ($1, '过大', jsonb_build_object('reading', repeat(md5(random()::text), 40000)))",
+      [org.organizationId]))).rejects.toThrow(/work_items_brief_check/)
+  })
+})
+
+describe("edit_intake_event (1.0.0)", () => {
+  const edit = (userId: string, id: string, title: string | null, summary: string | null, categoryId: number | null) =>
+    db.asUser(userId, async (tx) => (await tx.query<{ r: { payload: Record<string, unknown>; text: string } }>(
+      "select to_jsonb(public.edit_intake_event($1,$2,$3,$4)) as r", [id, title, summary, categoryId])).rows[0].r)
+
+  it("overlays title / summary / category on a pending row, keeps the raw text, and promotion carries them", async () => {
+    const cat = await db.asPostgres(async (tx) => Number((await tx.query<{ id: number }>(
+      "insert into public.source_categories(organization_id, name, created_by, updated_by) values ($1, '前沿分析', $2, $2) returning id",
+      [org.organizationId, org.members.owner])).rows[0].id))
+    const ev = await capture(org.members.owner, org.organizationId, { url: "https://example.com/edit", note: "原始备注", intent: "capture_only", key: "web-edit-000001" })
+    const edited = await edit(org.members.owner, ev.event_id, "  改过的   标题 ", "改过的摘要", cat)
+    expect(edited.payload).toMatchObject({ edit: { title: "改过的 标题", summary: "改过的摘要" }, category_id: cat })
+    expect(edited.text).toContain("原始备注")
+
+    const cleared = await edit(org.members.owner, ev.event_id, "", null, null)
+    expect(cleared.payload.edit).toBeUndefined()
+    expect(cleared.payload.category_id).toBeUndefined()
+    await edit(org.members.owner, ev.event_id, "最终标题", "最终摘要", cat)
+
+    const item = await db.asUser(org.members.owner, async (tx) => (await tx.query<{ r: { category_id: number; brief: Record<string, unknown> } }>(
+      "select to_jsonb(public.promote_intake_event($1, '最终标题')) as r", [ev.event_id])).rows[0].r)
+    expect(item.category_id).toBe(cat)
+    expect(item.brief).toMatchObject({ text: "最终摘要", url: "https://example.com/edit" })
+    await expect(edit(org.members.owner, ev.event_id, "再改", null, null)).rejects.toThrow(/已被处理/)
+  })
+
+  it("rejects viewers, other organizations, foreign categories and direct payload writes", async () => {
+    const ev = await capture(org.members.owner, org.organizationId, { note: "待编辑", intent: "capture_only", key: "web-edit-000002" })
+    await expect(edit(org.members.viewer, ev.event_id, "x", null, null)).rejects.toThrow(/无权修改/)
+    await expect(edit(other.members.owner, ev.event_id, "x", null, null)).rejects.toThrow(/无权修改/)
+    const foreign = await db.asPostgres(async (tx) => Number((await tx.query<{ id: number }>(
+      "insert into public.source_categories(organization_id, name, created_by, updated_by) values ($1, '别家2', $2, $2) returning id",
+      [other.organizationId, other.members.owner])).rows[0].id))
+    await expect(edit(org.members.owner, ev.event_id, "x", null, foreign)).rejects.toThrow(/分类不存在/)
+    await expect(db.asUser(org.members.owner, (tx) => tx.query("update public.intake_events set payload = '{}' where id=$1", [ev.event_id]))).rejects.toThrow(/permission denied/)
+    await expect(db.asPostgres((tx) => tx.query("update public.intake_events set text = 'x' where id=$1", [ev.event_id]))).rejects.toThrow(/原始输入不可修改/)
+  })
+})
+
 describe("quick_capture rate limit", () => {
   it("rejects the 121st web capture within an hour, per user", async () => {
     const rl = await seedOrganization(db, { members: [{ role: "owner" }] })

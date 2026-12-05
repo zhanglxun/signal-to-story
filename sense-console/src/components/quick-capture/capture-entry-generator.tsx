@@ -37,7 +37,7 @@ export function CaptureEntryGenerator({ supabaseUrl = import.meta.env.VITE_SUPAB
       <Card>
         <CardHeader>
           <CardTitle>iOS 快捷指令（分享菜单）</CardTitle>
-          <CardDescription>在「系统管理 → 外部接入」创建收录令牌后粘贴到这里，仅用于生成下方配置，不会被保存或上传。</CardDescription>
+          <CardDescription>在「系统 → 外部接入」创建收录令牌后粘贴到这里，仅用于生成下方配置，不会被保存或上传。</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-2">

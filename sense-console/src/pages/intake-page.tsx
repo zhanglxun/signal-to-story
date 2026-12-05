@@ -2,10 +2,10 @@ import { useState } from "react"
 import { useNavigate } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
-  ExternalLinkIcon,
   FolderInputIcon,
   InboxIcon,
   MoreHorizontalIcon,
+  PencilIcon,
   PlusIcon,
   Trash2Icon,
   XIcon,
@@ -14,10 +14,11 @@ import {
 import { Field } from "@/components/content/content-common"
 import { PageHeader } from "@/components/page-header"
 import { PaginationBar } from "@/components/pagination-bar"
+import { TruncatedText } from "@/components/shared/truncated-text"
 import { CategorySelect } from "@/components/source-categories/category-select"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -55,9 +56,10 @@ import { Textarea } from "@/components/ui/textarea"
 import type { SourceCategory } from "@/contracts/source-category"
 import {
   intakeEventCategoryId,
+  intakeEventSummary,
+  intakeEventTitle,
   intakeSourceLabels,
   intakeSources,
-  titleFromInput,
   type IntakeEvent,
   type IntakeSource,
   type WorkItem,
@@ -66,6 +68,7 @@ import { useContentAction } from "@/hooks/use-content-action"
 import { getContentWorkspace } from "@/services/content-workspace-service"
 import {
   attachInput,
+  editInput,
   ignoreInput,
   ignoreInputs,
   listInbox,
@@ -75,7 +78,7 @@ import {
 import { getSourceCategories } from "@/services/source-category-service"
 import { listWorkItems } from "@/services/work-item-service"
 
-const PAGE_SIZE = 20
+const PAGE_SIZE = 10
 
 const sourceFilterItems: Record<IntakeSource | "all", string> = {
   all: "全部来源",
@@ -94,14 +97,12 @@ function safeUrl(value: string | null) {
   }
 }
 
-function secondaryPreview(event: IntakeEvent, title: string): string | null {
-  const lines = event.text
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-  if (lines.length <= 1) return null
-  const rest = lines.slice(1).join(" ")
-  return rest && rest !== title ? rest : null
+/** 列表里的创建时间：同一年只显示「月-日 时:分」。 */
+function formatCreatedAt(value: string) {
+  const d = new Date(value)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}-${md}`
 }
 
 export function IntakePage() {
@@ -112,6 +113,7 @@ export function IntakePage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [createOpen, setCreateOpen] = useState(false)
   const [attachingEvent, setAttachingEvent] = useState<IntakeEvent | null>(null)
+  const [editingEvent, setEditingEvent] = useState<IntakeEvent | null>(null)
 
   const navigate = useNavigate()
   const { busy, run } = useContentAction()
@@ -202,7 +204,7 @@ export function IntakePage() {
     })
   }
 
-  const colSpan = canManage ? 6 : 4
+  const colSpan = canManage ? 8 : 6
 
   return (
     <div className="space-y-4">
@@ -231,7 +233,7 @@ export function IntakePage() {
         <div className="flex flex-1 flex-wrap items-center gap-2">
           <Input
             value={search}
-            placeholder="搜索内容或链接…"
+            placeholder="搜索标题、摘要或链接…"
             aria-label="搜索收件箱"
             className="h-8 w-full sm:w-64"
             onChange={(e) => {
@@ -313,9 +315,9 @@ export function IntakePage() {
         )}
       </div>
 
-      {/* 标准数据表格 */}
+      {/* 标准数据表格：一行一条，长文本截断，悬停看全文 */}
       <div className="overflow-hidden rounded-md border">
-        <Table>
+        <Table className="table-fixed">
           <TableHeader>
             <TableRow>
               {canManage && (
@@ -327,14 +329,14 @@ export function IntakePage() {
                   />
                 </TableHead>
               )}
-              <TableHead>内容与链接</TableHead>
-              <TableHead className="w-24">来源</TableHead>
-              <TableHead className="hidden w-32 md:table-cell">分类</TableHead>
-              <TableHead className="hidden w-40 sm:table-cell">
-                创建时间
-              </TableHead>
+              <TableHead className="w-[22%]">标题</TableHead>
+              <TableHead className="w-[18%]">链接</TableHead>
+              <TableHead className="hidden lg:table-cell">摘要</TableHead>
+              <TableHead className="w-20">来源</TableHead>
+              <TableHead className="hidden w-28 md:table-cell">分类</TableHead>
+              <TableHead className="hidden w-28 sm:table-cell">创建时间</TableHead>
               {canManage && (
-                <TableHead className="w-40 text-right">操作</TableHead>
+                <TableHead className="w-48 text-right">操作</TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -366,8 +368,8 @@ export function IntakePage() {
               </TableRow>
             ) : (
               events.map((event) => {
-                const title = titleFromInput(event)
-                const preview = secondaryPreview(event, title)
+                const title = intakeEventTitle(event)
+                const summary = intakeEventSummary(event)
                 const url = safeUrl(event.url)
                 const catId = intakeEventCategoryId(event)
                 const categoryName =
@@ -389,28 +391,14 @@ export function IntakePage() {
                         />
                       </TableCell>
                     )}
-                    <TableCell className="max-w-md whitespace-normal">
-                      <div className="space-y-1">
-                        <p className="line-clamp-1 font-medium text-foreground">
-                          {title}
-                        </p>
-                        {preview && (
-                          <p className="line-clamp-1 text-xs text-muted-foreground">
-                            {preview}
-                          </p>
-                        )}
-                        {url && (
-                          <a
-                            className="inline-flex max-w-full items-center gap-1 text-xs text-primary hover:underline"
-                            href={url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <ExternalLinkIcon className="size-3 shrink-0" />
-                            <span className="truncate">{url}</span>
-                          </a>
-                        )}
-                      </div>
+                    <TableCell className="font-medium">
+                      <TruncatedText text={title} />
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <TruncatedText text={url} href={url} />
+                    </TableCell>
+                    <TableCell className="hidden text-muted-foreground lg:table-cell">
+                      <TruncatedText text={summary} />
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">
@@ -418,14 +406,25 @@ export function IntakePage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground md:table-cell">
-                      {categoryName}
+                      <TruncatedText text={categoryName} />
                     </TableCell>
                     <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
-                      {new Date(event.created_at).toLocaleString()}
+                      {formatCreatedAt(event.created_at)}
                     </TableCell>
                     {canManage && (
                       <TableCell className="text-right">
                         <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            aria-label={`编辑 ${title}`}
+                            onClick={() => setEditingEvent(event)}
+                          >
+                            <PencilIcon className="size-3.5" />
+                            编辑
+                          </Button>
                           <Button
                             type="button"
                             size="sm"
@@ -440,21 +439,6 @@ export function IntakePage() {
                           >
                             转为事项
                           </Button>
-                          {url && (
-                            <a
-                              href={url}
-                              target="_blank"
-                              rel="noreferrer"
-                              aria-label={`打开链接 ${title}`}
-                              title="打开来源链接"
-                              className={buttonVariants({
-                                variant: "ghost",
-                                size: "icon-sm",
-                              })}
-                            >
-                              <ExternalLinkIcon className="size-4" />
-                            </a>
-                          )}
                           <DropdownMenu>
                             <DropdownMenuTrigger
                               render={
@@ -517,6 +501,16 @@ export function IntakePage() {
             open={createOpen}
             onOpenChange={setCreateOpen}
           />
+          {editingEvent && (
+            <EditInputDialog
+              key={editingEvent.id}
+              event={editingEvent}
+              categories={categories}
+              onOpenChange={(open) => {
+                if (!open) setEditingEvent(null)
+              }}
+            />
+          )}
           <AttachWorkItemDialog
             event={attachingEvent}
             openItems={openItems.data ?? []}
@@ -541,6 +535,7 @@ function CreateInputDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const [title, setTitle] = useState("")
   const [text, setText] = useState("")
   const [url, setUrl] = useState("")
   const [categoryId, setCategoryId] = useState<number | null>(null)
@@ -548,6 +543,7 @@ function CreateInputDialog({
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      setTitle("")
       setText("")
       setUrl("")
       setCategoryId(null)
@@ -560,6 +556,7 @@ function CreateInputDialog({
     void run(
       () =>
         recordManualInput(organizationId, {
+          title,
           text,
           url: url.trim(),
           categoryId,
@@ -567,6 +564,7 @@ function CreateInputDialog({
       "已记入收件箱"
     ).then((ok) => {
       if (ok) {
+        setTitle("")
         setText("")
         setUrl("")
         setCategoryId(null)
@@ -581,7 +579,7 @@ function CreateInputDialog({
         <DialogHeader>
           <DialogTitle>新建输入</DialogTitle>
           <DialogDescription>
-            记录一句想法、一段摘录或外部参考链接到收件箱，后续可随时转为事项。
+            记一条链接、想法或摘录到收件箱。填上标题和摘要，以后才认得出它是什么；之后可随时转为事项。
           </DialogDescription>
         </DialogHeader>
         <form
@@ -589,15 +587,6 @@ function CreateInputDialog({
           className="space-y-4"
           onSubmit={handleSubmit}
         >
-          <Field label="内容">
-            <Textarea
-              rows={4}
-              maxLength={20000}
-              value={text}
-              placeholder="一句想法、一段摘录…"
-              onChange={(e) => setText(e.target.value)}
-            />
-          </Field>
           <Field label="链接（可选）">
             <Input
               type="url"
@@ -605,6 +594,23 @@ function CreateInputDialog({
               value={url}
               placeholder="https://"
               onChange={(e) => setUrl(e.target.value)}
+            />
+          </Field>
+          <Field label="标题（可选）">
+            <Input
+              maxLength={200}
+              value={title}
+              placeholder="不填则取说明的第一行或链接"
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </Field>
+          <Field label="一句话说明或摘要">
+            <Textarea
+              rows={4}
+              maxLength={19000}
+              value={text}
+              placeholder="讲了什么、为什么存它；也可以是一句想法或一段摘录"
+              onChange={(e) => setText(e.target.value)}
             />
           </Field>
           <Field label="分类（可选）">
@@ -629,9 +635,76 @@ function CreateInputDialog({
           <Button
             type="submit"
             form="create-intake-form"
-            disabled={busy || (!text.trim() && !url.trim())}
+            disabled={busy || (!text.trim() && !title.trim() && !url.trim())}
           >
             创建
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** 编辑待处理输入的显示标题、摘要和分类；原始内容保持不变。 */
+function EditInputDialog({
+  event,
+  categories,
+  onOpenChange,
+}: {
+  event: IntakeEvent
+  categories: SourceCategory[]
+  onOpenChange: (open: boolean) => void
+}) {
+  const [title, setTitle] = useState(() => intakeEventTitle(event))
+  const [summary, setSummary] = useState(() => intakeEventSummary(event) ?? "")
+  const [categoryId, setCategoryId] = useState<number | null>(() => intakeEventCategoryId(event))
+  const { busy, run } = useContentAction()
+  const url = safeUrl(event.url)
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    void run(() => editInput(event, { title, summary, categoryId }), "已保存").then((ok) => {
+      if (ok) onOpenChange(false)
+    })
+  }
+
+  return (
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>编辑输入</DialogTitle>
+          <DialogDescription>
+            修改收件箱里显示的标题、摘要和分类。收到的原始内容保留不变。
+          </DialogDescription>
+        </DialogHeader>
+        <form id="edit-intake-form" className="space-y-4" onSubmit={handleSubmit}>
+          {url && (
+            <Field label="链接">
+              <TruncatedText text={url} href={url} className="text-sm" />
+            </Field>
+          )}
+          <Field label="标题">
+            <Input maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+          <Field label="一句话说明或摘要">
+            <Textarea rows={4} maxLength={4000} value={summary} onChange={(e) => setSummary(e.target.value)} />
+          </Field>
+          <Field label="分类（可选）">
+            <CategorySelect
+              categories={categories}
+              value={categoryId}
+              onChange={setCategoryId}
+              allOptionLabel="不分类"
+              ariaLabel="选择分类"
+            />
+          </Field>
+        </form>
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+            取消
+          </Button>
+          <Button type="submit" form="edit-intake-form" disabled={busy}>
+            保存
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -663,7 +736,7 @@ function AttachWorkItemDialog({
         <DialogHeader>
           <DialogTitle>归入已有事项</DialogTitle>
           <DialogDescription>
-            将「{event ? titleFromInput(event) : ""}」归入一个进行中的事项。
+            将「{event ? intakeEventTitle(event) : ""}」归入一个进行中的事项。
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2 py-2">

@@ -15,6 +15,9 @@ export interface QuickCaptureRequest {
   intent: QuickCaptureIntent
   platforms: Platform[]
   idempotencyKey: string
+  /** Optional, ≤64 chars; the database derives one from the note or link when absent. */
+  title?: string | null
+  categoryId?: number | null
 }
 
 export interface QuickCaptureResult {

@@ -18,12 +18,12 @@ export function buildBookmarklet(consoleOrigin: string): string {
   return `javascript:${code}`
 }
 
-/** Prefill text for /capture from the bookmarklet query params. Returns "" when nothing usable. */
-export function captureRawFromParams(params: URLSearchParams): string {
+/** Prefill for /capture from the bookmarklet query params (page URL + page title). Empty when the URL is unusable. */
+export function captureFieldsFromParams(params: URLSearchParams): { url: string; title: string } {
   const u = (params.get("u") ?? "").trim()
-  const t = (params.get("t") ?? "").trim().slice(0, 200)
-  if (!/^https?:\/\/\S+$/i.test(u)) return ""
-  return t ? `${u}\n${t}` : u
+  if (!/^https?:\/\/\S+$/i.test(u)) return { url: "", title: "" }
+  const t = Array.from((params.get("t") ?? "").replace(/\s+/g, " ").trim()).slice(0, 64).join("")
+  return { url: u, title: t }
 }
 
 export interface ShortcutConfig {

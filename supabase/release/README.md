@@ -3,7 +3,7 @@
 这里放的是**从迁移文件生成**的上线脚本，不要手改。改了迁移就重新生成：
 
 ```bash
-npx tsx testing/db/release.ts          # 生成 supabase/release/0.5.0-step{1,2,3,4,5,6}.sql
+npx tsx testing/db/release.ts          # 生成 supabase/release/0.5.0-step{1..6}.sql 与 1.0.0-step7.sql
 npx vitest run testing/db/release*.test.ts   # 在模拟线上状态的 PGlite 上演练
 ```
 
@@ -19,6 +19,7 @@ npx vitest run testing/db/release*.test.ts   # 在模拟线上状态的 PGlite �
 | 第 4 批 | `0.5.0-step4.sql` | DB2c-3（`20261125100000`：AI 直接写草稿、退役 `content_ai_proposals`） | 已在线上执行（2026-11-23 核对通过：`max=20261125100000`、`content_ai_proposals` 已删、`node_*=12`；真实出稿一次跑通） |
 | 第 5 批（最终） | `0.5.0-step5.sql` | DB4 + DB5 + DB3 + V1 退役（`20261126100000`～`20261126100300`） | 已生成并通过 PGlite 演练，待 Codex 执行（给 Codex 的提示词：[0.5.0-step5-codex-prompt.md](0.5.0-step5-codex-prompt.md)） |
 | 第 6 批 | `0.5.0-step6.sql` | DB3b（`20261127100000`：Chat 回合正确性、结构化消息、运行时配置、节点能力目录、`node_claim_job`） | 2026-11-25 已执行并核对 |
+| 第 7 批 | `1.0.0-step7.sql` | 速记字段与收件箱编辑（`20261205100000`：`brief` 512KB、`quick_capture` 分类、`edit_intake_event`） | 已生成并通过 PGlite 演练，待执行 |
 
 ---
 
@@ -459,3 +460,68 @@ npx vitest run testing/db/release*.test.ts   # 在模拟线上状态的 PGlite �
 3. 模型 / CLI 选择器能列出在线节点上报的运行时（`runner_nodes.capabilities`）。
 
 **出问题怎么回退**：脚本失败会自动回滚。脚本成功后若要撤销，按第 2 步的结构备份恢复相关函数与列；本批不删数据，已有会话不受影响。
+
+## 1.0.0 第 7 批（速记字段与收件箱编辑）
+
+**做什么**：在一个事务里执行 1 个迁移 `20261205100000_capture_fields`（方案见 [docs/tasks/read-to-publish.md](../../docs/tasks/read-to-publish.md) 第 3 节）。不建表、不删数据。
+
+1. 前置检查：迁移历史最后一条必须是 `20261127100000`（第 6 批已执行）；`edit_intake_event` 还不存在。任一不满足就中止。
+2. `work_items.brief` 上限从 64KB 放宽到 512KB（只换检查约束）。
+3. `quick_capture` 改为 8 个参数（新增 `p_category_id`，先删旧的 7 参签名）。旧控制台的调用（不带 `p_title` / `p_category_id`）靠默认值照样能用，PGlite 演练已验证。自动出稿时分类直接写入事项。
+4. 新增 `edit_intake_event`：只给待处理的收件箱输入改显示标题、摘要（`payload.edit`）和分类（`payload.category_id`），原始内容仍不可改（触发器同步放宽到只允许这两个键）。
+5. `promote_intake_event`：转为事项时带上修改后的摘要和分类。
+6. 写入迁移历史。
+
+**不做什么**：不改其他表；不需要停 worker；不需要重新部署 Edge Functions；脚本里没有密钥。
+
+**顺序**：先执行本批，再发布新版控制台（新版会调用 8 参 `quick_capture` 和 `edit_intake_event`，旧库没有这两个签名）。
+
+### 给 Codex 的执行步骤
+
+> 执行人：Codex。需要项目的数据库连接，或 Supabase Dashboard 的 SQL Editor 权限。**不要在输出或日志里打印任何密钥、连接串或项目 ID。** 用户明确说「开始执行 step7」之前，只做第 0 步和第 2 步并汇报。
+
+0. **代码先就位**：使用包含 `1.0.0-step7.sql` 的提交，先在本地跑一遍门禁：
+
+   ```bash
+   npm install && npm run typecheck && npm run lint && npm test
+   npx vitest run testing/db/release-step7.test.ts
+   ```
+
+1. **备份**：这一批不删数据，建议仍做一次结构备份：有 CLI 时 `supabase db dump -f backup-1.0.0-step7-schema.sql`（放在仓库外，不要提交）。
+
+2. **只读预检**：
+
+   ```sql
+   select
+    (select max(version) from supabase_migrations.schema_migrations) as head,              -- 20261127100000
+    to_regprocedure('public.edit_intake_event(uuid,text,text,bigint)') as edit_rpc,        -- null
+    (select count(*) from pg_proc where proname = 'quick_capture') as quick_capture_sigs;  -- 1
+   ```
+
+   任一结果不符就**停止**，把结果原样发回来。
+
+3. **执行脚本**：二选一。
+   - SQL Editor：打开 `supabase/release/1.0.0-step7.sql`，**整份粘贴、一次运行**。
+   - psql：`psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/release/1.0.0-step7.sql`。
+
+   出现任何报错都说明已经整体回滚，**不要分段重跑**，把报错原文发回来。
+
+4. **核对结果**：
+
+   ```sql
+   select max(version) from supabase_migrations.schema_migrations;                         -- 20261205100000
+   select p.proname, p.pronargs from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('quick_capture','edit_intake_event','promote_intake_event')
+    order by 1;                                                                           -- edit_intake_event 4 / promote_intake_event 2 / quick_capture 8（各一行）
+   select pg_get_constraintdef(oid) from pg_constraint where conname = 'work_items_brief_check';  -- 含 524288
+   ```
+
+   把这些结果原样发回来。
+
+5. **不需要做的**：不执行 `supabase db push`，不重部署 Edge Functions，不停 worker。
+
+### 执行后验收
+
+1. 速记（`Cmd+K`）填链接、标题、摘要、分类 → 收件箱一行里显示标题、链接、摘要、分类。
+2. 收件箱点「编辑」改标题、摘要、分类 → 保存后列表更新；再「转为事项」→ 事项的标题、分类和 Brief 正文是改过的内容。
+3. 收件箱每页 10 条，翻页正常。

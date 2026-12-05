@@ -4,6 +4,7 @@ import { getSupabaseClient } from "@/lib/supabase"
 const FRIENDLY: Array<[RegExp, string]> = [
   [/idempotency_conflict/, "这次提交与之前的同一请求内容不一致，请重新提交。"],
   [/rate_limited/, "提交过于频繁，请稍后再试。"],
+  [/分类不存在/, "所选分类已不存在，请重新选择。"],
   [/调度|权限|登录/, "当前账号没有收录或自动出稿权限。"],
 ]
 
@@ -21,6 +22,8 @@ export async function submitQuickCapture(input: QuickCaptureRequest): Promise<Qu
     p_intent: input.intent,
     p_platforms: input.intent === "auto_draft" ? input.platforms : [],
     p_idempotency_key: input.idempotencyKey,
+    p_title: input.title?.trim() || null,
+    p_category_id: input.categoryId ?? null,
   })
   if (error) {
     const message = error.message ?? ""

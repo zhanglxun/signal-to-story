@@ -313,6 +313,11 @@ export async function runHarnessJob(options: RunHarnessJobOptions): Promise<Harn
         await record(ev)
       }
       finalReport = ev.evaluation as DraftEvaluationReport
+      if (finalReport.parseError) {
+        // The evaluator broke, not the draft: rewriting would only burn rounds and budget on the same failure.
+        evaluations.push(finalReport)
+        return finish("blocked_needs_human", `独立评估器输出无效，已停止并转交人工（草稿没有被要求重写）：${finalReport.parseError}`, { errorCode: "evaluator_invalid" })
+      }
     }
     evaluations.push(finalReport)
 

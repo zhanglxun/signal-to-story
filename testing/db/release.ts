@@ -3,7 +3,7 @@
  * to the repo head (docs/database.md §8.1). The script is generated from the migration files, so the SQL
  * that the tests rehearse is exactly the SQL that runs live.
  *
- *   npx tsx testing/db/release.ts            → supabase/release/0.5.0-step{1,2,3,4,5,6}.sql
+ *   npx tsx testing/db/release.ts            → supabase/release/0.5.0-step{1..6}.sql, 1.0.0-step7.sql
  *
  * Shape: preflight assertions → [retire legacy live-only objects] → pending migrations in order →
  * migration history rows → [V1 backfill (idempotent)] → commit. Any failure rolls everything back.
@@ -147,6 +147,17 @@ export const RELEASES = {
       `  select count(*) into n from public.agent_jobs where kind = 'chat_turn' and status in ('queued','running');`,
       `  if n > 0 then raise exception 'preflight: % chat_turn job(s) are queued or running; wait for them to finish or cancel them', n; end if;`,
     ],
+  },
+  // 1.0.0 read → publish (docs/tasks/read-to-publish.md): brief cap 512KB, quick_capture category, inbox edit.
+  // Additive; the old 6/7-argument quick_capture calls still resolve to the new signature through its defaults.
+  step7: {
+    after: "20261127100000",
+    upTo: "20261205100000",
+    label: "1.0.0 step 7 (capture fields + inbox edit)",
+    file: "1.0.0-step7.sql",
+    retireLegacySite: false,
+    backfillV1: false,
+    appliedWhen: "to_regprocedure('public.edit_intake_event(uuid,text,text,bigint)') is not null",
   },
 } satisfies Record<string, ReleaseSpec>
 

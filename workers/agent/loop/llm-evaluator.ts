@@ -147,22 +147,31 @@ export interface LlmEvaluationResult {
   driver: string
 }
 
+/**
+ * Output cap for one evaluation. The JSON itself is ~1–2k tokens, but reasoning models count their hidden
+ * thinking against max_tokens too (2000 cut the JSON in half on deepseek-flash, 2026-12-05).
+ */
+export const EVALUATOR_MAX_TOKENS = 8000
+
 /** Layer (b): independent LLM evaluator. A parse failure is a failed evaluation for this round. */
 export async function runLlmEvaluation(client: LlmClient, input: LlmEvaluationInput, signal?: AbortSignal): Promise<LlmEvaluationResult> {
   const response = await client.complete({
     messages: buildEvaluatorMessages(input),
-    maxTokens: 2000,
+    maxTokens: EVALUATOR_MAX_TOKENS,
     temperature: 0,
     responseFormat: "json_object",
     signal,
   })
-  return {
-    report: parseEvaluatorOutput({
+  const report = response.finishReason === "length"
+    ? summarize(input.round, [], "llm", `评估输出被截断（达到输出上限 ${EVALUATOR_MAX_TOKENS} tokens，实际 ${response.usage.outputTokens}）。若评估模型开启了思考模式，请换用非思考模型或关闭思考。`)
+    : parseEvaluatorOutput({
       round: input.round,
       text: response.text,
       checklist: input.checklist,
       knownSourceIds: input.sources.map((s) => s.sourceId),
-    }),
+    })
+  return {
+    report,
     rawText: response.text,
     usage: response.usage,
     model: response.model,

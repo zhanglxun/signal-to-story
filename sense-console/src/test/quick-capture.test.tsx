@@ -14,7 +14,7 @@ function renderForm(submit: (input: QuickCaptureRequest) => Promise<QuickCapture
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <QuickCaptureForm organizationId="org-1" submit={submit} />
+        <QuickCaptureForm organizationId="org-1" submit={submit} loadCategories={async () => []} />
       </MemoryRouter>
     </QueryClientProvider>
   )
@@ -41,18 +41,23 @@ describe("QuickCaptureForm", () => {
     const submit = vi.fn(async (i: QuickCaptureRequest) => okResult({ intent: i.intent }))
     renderForm(submit)
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText("链接或一句话想法"), "https://example.com/a 角度")
+    await user.click(screen.getByLabelText("链接"))
+    await user.paste("https://example.com/a 角度")
+    expect(screen.getByLabelText("链接")).toHaveValue("https://example.com/a")
+    expect(screen.getByLabelText("一句话说明或摘要")).toHaveValue("角度")
+    await user.type(screen.getByLabelText("标题（可选）"), "Agent 评估")
     await user.click(screen.getByRole("button", { name: "收录" }))
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1))
-    expect(submit.mock.calls[0][0]).toMatchObject({ intent: "capture_only", url: "https://example.com/a", note: "角度", platforms: [] })
+    expect(submit.mock.calls[0][0]).toMatchObject({ intent: "capture_only", url: "https://example.com/a", note: "角度", title: "Agent 评估", categoryId: null, platforms: [] })
     expect(await screen.findByText("已收进收件箱")).toBeInTheDocument()
+    expect(screen.getByLabelText("标题（可选）")).toHaveValue("")
 
-    await user.type(screen.getByLabelText("链接或一句话想法"), "一个想法")
+    await user.type(screen.getByLabelText("一句话说明或摘要"), "一个想法")
     await user.click(screen.getByRole("button", { name: /自动出稿到待审/ }))
     await user.click(screen.getByRole("checkbox", { name: "小红书" }))
     await user.click(screen.getByRole("button", { name: "收录并自动出稿" }))
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(2))
-    expect(submit.mock.calls[1][0]).toMatchObject({ intent: "auto_draft", url: null, note: "一个想法", platforms: ["xiaohongshu"] })
+    expect(submit.mock.calls[1][0]).toMatchObject({ intent: "auto_draft", url: null, note: "一个想法", title: null, platforms: ["xiaohongshu"] })
     expect(submit.mock.calls[1][0].idempotencyKey).not.toBe(submit.mock.calls[0][0].idempotencyKey)
   })
 
@@ -64,7 +69,7 @@ describe("QuickCaptureForm", () => {
       .mockImplementationOnce(async () => okResult({ duplicate: true }))
     renderForm(submit)
     const user = userEvent.setup()
-    await user.type(screen.getByLabelText("链接或一句话想法"), "想法")
+    await user.type(screen.getByLabelText("一句话说明或摘要"), "想法")
     const button = screen.getByRole("button", { name: "收录" })
     await user.click(button)
     await user.click(button)
@@ -78,8 +83,14 @@ describe("QuickCaptureForm", () => {
     expect(await screen.findByText(/已收录过/)).toBeInTheDocument()
   })
 
-  it("disables submit on empty input", () => {
+  it("disables submit on empty input, a title alone, or an invalid link", async () => {
     renderForm(vi.fn())
+    const user = userEvent.setup()
+    expect(screen.getByRole("button", { name: "收录" })).toBeDisabled()
+    await user.type(screen.getByLabelText("标题（可选）"), "只有标题")
+    expect(screen.getByRole("button", { name: "收录" })).toBeDisabled()
+    await user.type(screen.getByLabelText("链接"), "javascript:alert(1)")
+    expect(screen.getByText(/http\(s\) 链接/)).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "收录" })).toBeDisabled()
   })
 })

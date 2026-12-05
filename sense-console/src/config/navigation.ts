@@ -1,10 +1,11 @@
 import type { LucideIcon } from "lucide-react"
 import {
+  BookMarkedIcon,
   BookOpenIcon,
-  BrainIcon,
   Building2Icon,
-  ClapperboardIcon,
   CircleIcon,
+  ClapperboardIcon,
+  CpuIcon,
   FileTextIcon,
   FilmIcon,
   GaugeIcon,
@@ -13,18 +14,20 @@ import {
   LayoutDashboardIcon,
   LibraryIcon,
   ListTodoIcon,
+  MessageSquareTextIcon,
   MountainIcon,
   PaletteIcon,
+  PlugIcon,
+  ScrollTextIcon,
+  SendIcon,
   SettingsIcon,
-  Settings2Icon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
-  SparklesIcon,
   SquareKanbanIcon,
+  SquareTerminalIcon,
   TagsIcon,
+  UserCogIcon,
   UserRoundIcon,
-  WorkflowIcon,
-  UsersIcon,
 } from "lucide-react"
 
 import navigationSource from "@/config/navigation.json"
@@ -36,10 +39,10 @@ export type NavigationItem = {
   icon: string
 }
 
+/** A display-only section inside a module; every group has a short heading. */
 export type NavigationGroup = {
   id: string
-  label: string
-  icon: string
+  label?: string
   items: NavigationItem[]
 }
 
@@ -62,10 +65,11 @@ type NavigationConfig = {
 }
 
 const iconMap: Record<string, LucideIcon> = {
+  BookMarked: BookMarkedIcon,
   BookOpen: BookOpenIcon,
-  Brain: BrainIcon,
   Building2: Building2Icon,
   Clapperboard: ClapperboardIcon,
+  Cpu: CpuIcon,
   FileText: FileTextIcon,
   Film: FilmIcon,
   Gauge: GaugeIcon,
@@ -74,21 +78,27 @@ const iconMap: Record<string, LucideIcon> = {
   LayoutDashboard: LayoutDashboardIcon,
   Library: LibraryIcon,
   ListTodo: ListTodoIcon,
+  MessageSquareText: MessageSquareTextIcon,
   Mountain: MountainIcon,
   Palette: PaletteIcon,
+  Plug: PlugIcon,
+  ScrollText: ScrollTextIcon,
+  Send: SendIcon,
   Settings: SettingsIcon,
-  Settings2: Settings2Icon,
   ShieldCheck: ShieldCheckIcon,
   SlidersHorizontal: SlidersHorizontalIcon,
-  Sparkles: SparklesIcon,
   SquareKanban: SquareKanbanIcon,
+  SquareTerminal: SquareTerminalIcon,
   Tags: TagsIcon,
+  UserCog: UserCogIcon,
   UserRound: UserRoundIcon,
-  Workflow: WorkflowIcon,
-  Users: UsersIcon,
 }
 
 export const navigationConfig = navigationSource as NavigationConfig
+
+export function hasNavigationIcon(icon: string) {
+  return icon in iconMap
+}
 
 export function getNavigationIcon(icon: string) {
   return iconMap[icon] ?? CircleIcon

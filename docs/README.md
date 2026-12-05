@@ -27,6 +27,7 @@
 专项任务：
 
 - [iteration-1.md](tasks/iteration-1.md)：**当前迭代**（0.5.0 之后的打磨与优化，含部署与启停命令）
+- [read-to-publish.md](tasks/read-to-publish.md)：1.0.0 第一件事，读 → 想 → 写 → 发主线（不加表，以事项为主线）
 
 ## 维护规则
 

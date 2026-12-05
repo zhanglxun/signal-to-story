@@ -46,7 +46,7 @@ describe("P2: De-Obsidian Project Knowledge Base & Markdown Import/Export", () =
   })
 
   it("defaults come from the repository knowledge-base/ (trusted) instead of hand-copied text", () => {
-    expect(BUILTIN_KNOWLEDGE_BASE_ENTRIES.map((e) => e.slug).sort()).toEqual(["default-brand-guide", "text-content-sop", "video-storyboard-sop"])
+    expect(BUILTIN_KNOWLEDGE_BASE_ENTRIES.map((e) => e.slug).sort()).toEqual(["default-brand-guide", "reading-sop", "text-content-sop", "video-storyboard-sop"])
     for (const entry of BUILTIN_KNOWLEDGE_BASE_ENTRIES) {
       expect(entry.trustLevel).toBe("trusted")
       expect(entry.sourcePath).toMatch(/^knowledge-base\//)

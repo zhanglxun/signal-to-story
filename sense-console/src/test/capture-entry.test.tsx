@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
 import { CaptureEntryGenerator } from "@/components/quick-capture/capture-entry-generator"
-import { buildBookmarklet, captureRawFromParams, intakeEndpoint } from "@/lib/capture-entry"
+import { buildBookmarklet, captureFieldsFromParams, intakeEndpoint } from "@/lib/capture-entry"
 
 describe("capture entry builders", () => {
   it("derives the gateway endpoint from the Supabase URL", () => {
@@ -16,8 +16,8 @@ describe("capture entry builders", () => {
     expect(b).not.toMatch(/stk_|Bearer|apikey/i)
   })
   it("prefills capture text only from http(s) urls", () => {
-    expect(captureRawFromParams(new URLSearchParams("u=https://a.com/x&t=Hi"))).toBe("https://a.com/x\nHi")
-    expect(captureRawFromParams(new URLSearchParams("u=javascript:alert(1)"))).toBe("")
+    expect(captureFieldsFromParams(new URLSearchParams("u=https://a.com/x&t=Hi%20%20there"))).toEqual({ url: "https://a.com/x", title: "Hi there" })
+    expect(captureFieldsFromParams(new URLSearchParams("u=javascript:alert(1)&t=x"))).toEqual({ url: "", title: "" })
   })
 })
 

@@ -60,7 +60,7 @@ running → 租约过期 / 可重试失败 → queued
 - 上限在 `payload.limits`：`max_rounds`（默认 3）、`max_hops`、`budget_cents`、`token_budget`，由 worker 的循环控制器检查（DB2c-1 起不再由数据库列检查，见 database.md §4.4）。超限进入 `blocked_needs_human`。
 - 进度（轮次、跳数、费用、Token、模型）由已落库的步骤推导，所以中断后恢复时，已经完成的计费调用不会重做。**已计费的失败不自动重试。**
 - 确定性预检：防注入泄漏、篇幅、禁用表述、平台格式。
-- LLM 评估：输出严格 JSON 清单并做 schema 校验；`fact_grounding` 判通过却没有引用任何有效 source_id 时，按不通过处理。
+- LLM 评估：输出严格 JSON 清单并做 schema 校验；`fact_grounding` 判通过却没有引用任何有效 source_id 时，按不通过处理。评估器自己的输出无效（JSON 解析或 schema 失败、被 `max_tokens` 截断）时不要求重写草稿，直接 `blocked_needs_human`（`error_code = evaluator_invalid`）；评估输出上限 8000 tokens，思考模型的隐藏推理也计入这个上限。
 - Context Pack：system 区只放规则、SOP、匹配的决定记忆（默认 20 条）和 `trusted` 知识；外部信源和未审核知识放进 `<untrusted_*>` 标签，标签字符在数据中转义。注入检测只用作审计信号，真正的防线是权限和 schema 校验。
 - 驱动：云端走 OpenAI 兼容协议（生成器 `SENSE_LLM_*`，评估器 `SENSE_EVAL_LLM_*`，建议用不同厂商）；CLI 只接通了 `codex exec`（prompt 走 stdin，环境变量白名单，只读沙箱，**从未真实调用过**）。
 

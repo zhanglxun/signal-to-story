@@ -54,7 +54,7 @@ export function ModelsIntegrationPage() {
         emptyTitle="还没有节点上报云端模型"
         emptyGuidance={
           <ol className="list-decimal space-y-1 pl-5">
-            <li>在「系统管理 → 本地 CLI 接入」的「执行节点」里新建节点，拿到节点令牌。</li>
+            <li>在「系统 → 本地 CLI 接入」的「执行节点」里新建节点，拿到节点令牌。</li>
             <li>
               在运行 workers/agent 的机器上配置 <code className="font-mono">SENSE_API_RUNTIMES</code> 与{" "}
               <code className="font-mono">SENSE_RUNTIME_&lt;PROFILE&gt;_PROVIDER / _MODEL / _API_KEY</code> 等变量。
