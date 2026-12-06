@@ -17,9 +17,15 @@ export const MAX_REFERENCE_KNOWLEDGE = 3
 /** Turn DB rows into the loop controller's input. Pure; tested through the PGlite e2e test. */
 /** Text extracted from the captured link by the controlled fetcher (untrusted). */
 export interface FetchedSource {
-  url: string
+  final_url: string
   title: string
   text: string
+  truncated?: boolean
+  content_sha256?: string
+  fetched_at?: string
+  repo?: string
+  path?: string
+  sha?: string
 }
 
 export function assembleDraftContext(job: HarnessJob, rows: DraftContextRows, fetched: FetchedSource | null = null): HarnessDraftContext {
@@ -58,7 +64,7 @@ export function assembleDraftContext(job: HarnessJob, rows: DraftContextRows, fe
     sources.push({ sourceId: `intake:${rows.source.id}`, content: [rows.source.text, rows.source.url].filter(Boolean).join("\n") })
   }
   if (fetched && rows.source) {
-    sources.push({ sourceId: `web:${rows.source.id}`, content: [fetched.title, fetched.url, fetched.text].filter(Boolean).join("\n") })
+    sources.push({ sourceId: `web:${rows.source.id}`, content: [fetched.title, fetched.final_url, fetched.text].filter(Boolean).join("\n") })
   }
 
   const forbiddenPhrases = [

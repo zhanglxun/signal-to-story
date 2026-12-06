@@ -86,7 +86,7 @@ export function buildGeneratorMessages(context: HarnessDraftContext, feedback: s
   const system = [
     context.contextPack.systemPrompt,
     "",
-    "输出要求：只输出可直接作为稿件正文的 Markdown 草案，不要输出解释、JSON 或代码块包裹。",
+    "输出要求：只输出面向读者的 Markdown 稿件正文，不要输出解释、JSON 或在正文外包裹代码块。省略文档状态、适用平台、信源说明等内部管理区块。改稿时也要删除旧稿中的这些区块及 source_id 标记。",
   ].join("\n")
   const parts = [
     context.contextPack.userPayloadPrompt,
@@ -342,7 +342,21 @@ export async function runHarnessJob(options: RunHarnessJobOptions): Promise<Harn
       })
       return finish("pending_review", `第 ${round} 轮通过预检与独立评估，已直接写入稿件 v${written.revision}，等待人工审核。`, { writtenRevision: written.revision })
     }
+    const failures = finalReport.criteria.filter((criterion) => !criterion.passed)
+    const grounding = finalReport.layer === "llm" ? failures.find((criterion) => criterion.criterionKey === "fact_grounding") : undefined
     feedback = finalReport.revisionInstruction
+    if (grounding) {
+      if (round === maxRounds && failures.length === 1) {
+        const detail = grounding.feedback.trim() || "评估器未提供具体待核实项。"
+        const chars = [...detail]
+        const summary = chars.length > 800 ? `${chars.slice(0, 800).join("")}…` : detail
+        return finish("blocked_needs_human", `信源不足，已停止自动重试。\n评估指出的待核实项\n${summary}`, { errorCode: "source_insufficient" })
+      }
+      feedback = [
+        feedback,
+        "对评估指出的每一条无依据陈述，要么删除，要么在原陈述处标注 [待核实]。不得换一种说法保留这些陈述。信源薄弱时，缩小稿件范围，只写有依据的内容，不要用背景知识补全。",
+      ].filter(Boolean).join("\n")
+    }
   }
 
   return finish("blocked_needs_human", `已达到最大生成-评估轮数 (${maxRounds}) 仍未通过，已停止自动重试并挂起等待人工介入。`, { errorCode: "max_rounds" })

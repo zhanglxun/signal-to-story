@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { createSupabaseTestDb, type SupabaseTestDb } from "../../testing/db/pglite-harness"
 import { NodeBackend, sqlRpc } from "./backends/node-backend"
+import { fakeFetcher } from "./demo/capture-scenario"
 import { demoEvaluatorFailThenPass, demoGenerator, enqueueDemoJob, seedDemoWorkspace, type DemoWorkspace } from "./demo/demo-scenario"
 import { runNotifierOnce } from "./notify/im-notify"
 import { processNextJob, type WorkerLogger } from "./runner"
@@ -34,7 +35,7 @@ describe("agent worker on a node token (DB2c-2)", () => {
     const job = await enqueueDemoJob(db, ws)
 
     const generator = demoGenerator()
-    const result = await processNextJob({ backend, workerId: "node-1", generator, evaluator: demoEvaluatorFailThenPass(), logger: silent })
+    const result = await processNextJob({ backend, workerId: "node-1", generator, evaluator: demoEvaluatorFailThenPass(), fetchSource: fakeFetcher, logger: silent })
     expect(result.outcome?.status).toBe("pending_review")
     expect(result.outcome?.writtenRevision).toBe(2)
 
@@ -45,7 +46,7 @@ describe("agent worker on a node token (DB2c-2)", () => {
       node: (await tx.query<{ last_seen_at: string | null }>("select last_seen_at from public.runner_nodes where id=$1", [node.id])).rows[0],
     }))
     expect(seen.job).toMatchObject({ status: "pending_review", lease_epoch: "1", result: { written_revision: 2, written_document_id: ws.documentId } })
-    expect(seen.steps).toEqual(["context", "generate", "check", "check", "generate", "check", "check", "persist"])
+    expect(seen.steps).toEqual(["fetch", "context", "generate", "check", "check", "generate", "check", "check", "persist"])
     expect(seen.doc.revision).toBe(2)
     expect(seen.doc.status).toBe("draft")
     expect(seen.doc.body).toContain("光遗传学是一种用光控制特定神经元活动的研究工具")
@@ -75,7 +76,7 @@ describe("agent worker on a node token (DB2c-2)", () => {
     const node = await createNode()
     const backend = new NodeBackend(anonRpc(), node.token)
     await enqueueDemoJob(db, ws)
-    await processNextJob({ backend, workerId: "node-1", generator: demoGenerator(), evaluator: demoEvaluatorFailThenPass(), logger: silent })
+    await processNextJob({ backend, workerId: "node-1", generator: demoGenerator(), evaluator: demoEvaluatorFailThenPass(), fetchSource: fakeFetcher, logger: silent })
 
     const outcomes = await runNotifierOnce({ rpc: (fn, args) => backend.rpc(fn, args), env: {}, log: () => undefined })
     expect(outcomes.map((o) => o.result)).toEqual(["skipped"]) // web job: no IM target, marked without sending

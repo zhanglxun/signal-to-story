@@ -84,11 +84,14 @@ export class CloudLlmClient implements LlmClient {
       usage?: { prompt_tokens?: number; completion_tokens?: number }
     } | null
     const text = json?.choices?.[0]?.message?.content
-    if (typeof text !== "string" || !text.trim()) {
-      throw new LlmCallError("模型没有返回有效内容", { code: "empty_output", retryable: false, billable: true })
-    }
     const inputTokens = json?.usage?.prompt_tokens ?? 0
     const outputTokens = json?.usage?.completion_tokens ?? 0
+    if (typeof text !== "string" || !text.trim()) {
+      if (json?.choices?.[0]?.finish_reason === "length") {
+        throw new LlmCallError(`模型输出被截断：${outputTokens} 个 token 的上限全部用在了思考上，没有返回正文。请调大输出上限或换用非思考模型`, { code: "truncated", retryable: false, billable: true })
+      }
+      throw new LlmCallError("模型没有返回有效内容", { code: "empty_output", retryable: false, billable: true })
+    }
     const costCents = (inputTokens / 1000) * (this.config.inputCentsPer1k ?? 0) + (outputTokens / 1000) * (this.config.outputCentsPer1k ?? 0)
     const finishReason = typeof json?.choices?.[0]?.finish_reason === "string" ? json.choices[0].finish_reason : undefined
     return { text, model: json?.model ?? this.config.model, driver: this.driver, usage: { inputTokens, outputTokens, costCents }, finishReason }

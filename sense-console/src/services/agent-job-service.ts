@@ -108,7 +108,7 @@ export async function enqueueContentDraftJob(input: EnqueueContentDraftInput): P
     .maybeSingle()
 
   let isDuplicate = Boolean(existing)
-  if (!input.idempotencyKey && existing && (existing.status === "failed" || existing.status === "cancelled")) {
+  if (!input.idempotencyKey && existing && (existing.status === "failed" || existing.status === "cancelled" || existing.status === "blocked_needs_human")) {
     const active = await findActiveContentDraftJob(client, String(doc.organization_id), String(doc.id))
     if (active) {
       return { jobId: active.id, status: active.status, duplicate: true }

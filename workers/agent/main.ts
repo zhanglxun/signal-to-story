@@ -16,6 +16,7 @@ import { createChatHttpServer, listen } from "./entry/http"
 import { consoleLogger, runWorkerLoop } from "./entry/queue"
 import { acpCatalogEntries, NodeRuntimeResolver } from "./entry/runtimes"
 import { NodeCapabilityReporter, RuntimeRegistry } from "./runtime-registry"
+import { sourceFetcherFromEnv } from "./fetch-source"
 import { createVideoStoryboardHandler } from "./video-storyboard"
 
 async function main() {
@@ -92,6 +93,7 @@ async function main() {
         generator,
         evaluator,
         signal: controller.signal,
+        fetchSource: sourceFetcherFromEnv(),
         jobHandlers: { video_storyboard: createVideoStoryboardHandler(new NodeVideoStoryboardStore(rpc, config.nodeToken)) },
       }),
     )

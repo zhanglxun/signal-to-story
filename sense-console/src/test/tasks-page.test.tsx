@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { AgentJob, ApprovalRequest } from "@/contracts/agent-job"
+import { mapAgentJobStep, type AgentJob, type ApprovalRequest } from "@/contracts/agent-job"
 
 const mocks = vi.hoisted(() => ({
   getContentWorkspace: vi.fn(),
@@ -334,7 +334,38 @@ describe("TasksPage shadcn table, tabs & real retry", () => {
   })
 })
 
-describe("TaskDetailPage retry action", () => {
+describe("TaskDetailPage", () => {
+  it("shows fetched README metadata and the grounding feedback for a source-insufficient draft", async () => {
+    const error = "信源不足，已停止自动重试。\n评估指出的待核实项\n没有信源支持私有化部署。"
+    const finalUrl = "https://api.github.com/repos/demo/repo/readme"
+    mocks.getAgentJob.mockResolvedValue(makeJob({ status: "blocked_needs_human", errorCode: "source_insufficient", error }))
+    mocks.listAgentJobSteps.mockResolvedValue([mapAgentJobStep({
+      id: "fetch-1", kind: "fetch", status: "succeeded",
+      output: { round: 0, title: "demo/repo README", final_url: finalUrl, truncated: true, repo: "demo/repo", path: "docs/README.md", sha: "1234567890" },
+    })])
+
+    renderWithRoutes("/tasks/job-10000001")
+
+    expect(await screen.findByText("停止原因 (信源不足)")).toBeInTheDocument()
+    expect(screen.getByText(/没有信源支持私有化部署。/)).toBeInTheDocument()
+    expect(await screen.findByText(finalUrl)).toBeInTheDocument()
+    expect(screen.getByText("demo/repo README")).toBeInTheDocument()
+    expect(screen.getByText("demo/repo · docs/README.md · 12345678")).toBeInTheDocument()
+    expect(screen.getByText("正文已截断")).toBeInTheDocument()
+  })
+
+  it("shows a fetch failure code when there is no step error message", async () => {
+    mocks.getAgentJob.mockResolvedValue(makeJob({ status: "pending_review" }))
+    mocks.listAgentJobSteps.mockResolvedValue([mapAgentJobStep({
+      id: "fetch-1", kind: "fetch", status: "failed", output: { round: 0, code: "http_status" },
+    })])
+
+    renderWithRoutes("/tasks/job-10000001")
+
+    expect(await screen.findByText("抓取链接")).toBeInTheDocument()
+    expect(screen.getByText("http_status")).toBeInTheDocument()
+  })
+
   it("retries a failed job and navigates to the new task detail page", async () => {
     const failedJob = makeJob({
       id: "job-old-detail",

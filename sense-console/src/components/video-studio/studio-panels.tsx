@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import type { AgentJob, ApprovalRequest } from "@/contracts/agent-job"
+import { getJobErrorLabel } from "@/lib/task-center"
 import {
   aspectRatios,
   formatCents,
@@ -215,7 +216,7 @@ export function EstimatePanel({ estimate, shots, jobs }: { estimate: JobEstimate
         {jobs.length > 0 ? (
           <ul className="space-y-1 text-sm text-muted-foreground">
             {jobs.slice(0, 8).map((j) => (
-              <li key={j.id}>{videoJobTypeLabels[j.kind as keyof typeof videoJobTypeLabels] ?? j.kind} · {jobStatusLabels[j.status] ?? j.status}{j.errorCode ? ` (${j.errorCode})` : ""}</li>
+              <li key={j.id}>{videoJobTypeLabels[j.kind as keyof typeof videoJobTypeLabels] ?? j.kind} · {jobStatusLabels[j.status] ?? j.status}{j.errorCode ? ` (${getJobErrorLabel(j.errorCode)})` : ""}</li>
             ))}
           </ul>
         ) : <p className="text-sm text-muted-foreground">暂无渲染任务。</p>}

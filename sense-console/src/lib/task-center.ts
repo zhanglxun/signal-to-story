@@ -62,6 +62,10 @@ export function getJobKindLabel(kind: string): string {
   return JOB_KIND_LABEL[kind] ?? kind
 }
 
+export function getJobErrorLabel(code: string): string {
+  return code === "source_insufficient" ? "信源不足" : code
+}
+
 export const APPROVAL_ACTION_LABEL: Record<ApprovalAction, string> = {
   publish_external: "外部发布",
   publish_site: "读者站发布",

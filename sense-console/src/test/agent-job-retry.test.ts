@@ -93,12 +93,12 @@ function createSupabaseMock(config: MockChainConfig) {
 
   const client = {
     from(table: string) {
-      let hasInStatus = false
+      let statuses: string[] | undefined
       const builder = {
         select: () => builder,
         eq: () => builder,
-        in: (col: string) => {
-          if (col === "status") hasInStatus = true
+        in: (col: string, values: string[]) => {
+          if (col === "status") statuses = values
           return builder
         },
         order: () => builder,
@@ -116,10 +116,9 @@ function createSupabaseMock(config: MockChainConfig) {
             return { data: config.doc ?? null, error: null }
           }
           if (table === "agent_jobs") {
-            return {
-              data: hasInStatus ? (config.activeJob ?? null) : (config.existingJob ?? null),
-              error: null,
-            }
+            const candidate = config.activeJob ?? config.existingJob ?? null
+            const data = statuses ? (statuses.includes(String(candidate?.status)) ? candidate : null) : (config.existingJob ?? null)
+            return { data, error: null }
           }
           return { data: null, error: null }
         },
@@ -256,7 +255,7 @@ describe("retryAgentJob & enqueueContentDraftJob retry semantics", () => {
     },
   )
 
-  it("enqueueContentDraftJob rotates idempotency key when prior job with same key failed", async () => {
+  it.each(["failed", "cancelled", "blocked_needs_human"])("enqueueContentDraftJob rotates the key when the prior job is %s", async (status) => {
     const { rpcCalls } = createSupabaseMock({
       doc: {
         id: "doc-1",
@@ -265,7 +264,7 @@ describe("retryAgentJob & enqueueContentDraftJob retry semantics", () => {
         platform: "master",
         revision: 1,
       },
-      existingJob: { id: "job-failed", status: "failed" },
+      existingJob: { id: "job-old", status },
       activeJob: null,
       rpcResult: {
         data: makeJobRow({ id: "job-fresh", status: "queued" }),
@@ -281,5 +280,17 @@ describe("retryAgentJob & enqueueContentDraftJob retry semantics", () => {
     expect(res).toEqual({ jobId: "job-fresh", status: "queued", duplicate: false })
     expect(rpcCalls[0].fn).toBe("enqueue_agent_job")
     expect(rpcCalls[0].args.p_idempotency_key).toMatch(/^content_draft:doc-1:r1:[a-f0-9]{16}:[a-z0-9]{8}$/)
+  })
+
+  it.each(["queued", "running"])("returns the %s job on a repeat submit after a blocked draft", async (status) => {
+    const { rpcCalls } = createSupabaseMock({
+      doc: { id: "doc-1", organization_id: "org-1", work_item_id: "item-1", platform: "master", revision: 1 },
+      existingJob: { id: "job-blocked", status: "blocked_needs_human" },
+      activeJob: { id: "job-active", status },
+    })
+
+    expect(await enqueueContentDraftJob({ documentId: "doc-1", instruction: "补充真实案例" }))
+      .toEqual({ jobId: "job-active", status, duplicate: true })
+    expect(rpcCalls).toHaveLength(0)
   })
 })

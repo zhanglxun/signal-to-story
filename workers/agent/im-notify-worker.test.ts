@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { createSupabaseTestDb, type SupabaseTestDb } from "../../testing/db/pglite-harness"
 import { SqlBackend } from "./backends/sql-backend"
+import { fakeFetcher } from "./demo/capture-scenario"
 import { demoEvaluatorAlwaysFail, demoEvaluatorAlwaysPass, demoGenerator, enqueueDemoJob, seedDemoWorkspace, type DemoWorkspace } from "./demo/demo-scenario"
 import { pollNotices, processNextJob, type WorkerLogger } from "./runner"
 
@@ -46,7 +47,7 @@ describe("polling notifier (notified_at, no outbox)", () => {
   it("does not notify inline; the poll sends once, marks, and a failed send is retried on the next poll", async () => {
     const job = await enqueueDemoJob(db, ws)
     const rpc = vi.spyOn(backend, "rpc")
-    const r = await processNextJob({ backend, workerId: "w", generator: demoGenerator(), evaluator: demoEvaluatorAlwaysPass(), logger: silent })
+    const r = await processNextJob({ backend, workerId: "w", generator: demoGenerator(), evaluator: demoEvaluatorAlwaysPass(), fetchSource: fakeFetcher, logger: silent })
     expect(r.outcome?.status).toBe("pending_review")
     expect(rpc).not.toHaveBeenCalled()
 
@@ -68,12 +69,12 @@ describe("polling notifier (notified_at, no outbox)", () => {
 
   it("a new state needs a new notice: resume clears notified_at, the next block is announced again", async () => {
     const job = await enqueueDemoJob(db, ws, "block-1")
-    await processNextJob({ backend, workerId: "w", generator: demoGenerator(), evaluator: demoEvaluatorAlwaysFail(), logger: silent })
+    await processNextJob({ backend, workerId: "w", generator: demoGenerator(), evaluator: demoEvaluatorAlwaysFail(), fetchSource: fakeFetcher, logger: silent })
     expect((await pollNotices({ backend, logger: silent, notifyEnv: env, notifyFetch: okFetch() })).map((n) => n.result)).toEqual(["sent"])
     await db.asUser(ws.ownerId, (tx) => tx.query("select public.resume_agent_job($1,1,0)", [job.id]))
     expect(await notifiedAt(job.id)).toBeNull()
     expect(await pollNotices({ backend, logger: silent, notifyEnv: env, notifyFetch: okFetch() })).toEqual([]) // queued: nothing to say
-    await processNextJob({ backend, workerId: "w", generator: demoGenerator(), evaluator: demoEvaluatorAlwaysFail(), logger: silent })
+    await processNextJob({ backend, workerId: "w", generator: demoGenerator(), evaluator: demoEvaluatorAlwaysFail(), fetchSource: fakeFetcher, logger: silent })
     expect((await pollNotices({ backend, logger: silent, notifyEnv: env, notifyFetch: okFetch() })).map((n) => [n.id, n.result])).toEqual([[job.id, "sent"]])
   })
 

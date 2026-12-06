@@ -70,10 +70,11 @@ describe("quick capture -> auto draft -> pending_review (PGlite + fake LLM)", ()
     const [result] = await drainQueue(db, { generator, evaluator: demoEvaluatorFailThenPass(), fetchSource: failing, logger: silent })
     expect(result.outcome?.status).toBe("pending_review")
     const fetchStep = await db.asPostgres((tx) =>
-      tx.query<{ status: string; error: string }>("select status, error from public.agent_job_steps where job_id=$1 and kind='fetch'", [capture.documents[0].job_id]))
-    expect(fetchStep.rows[0]).toMatchObject({ status: "failed" })
+      tx.query<{ status: string; error: string; output: Record<string, unknown> }>("select status, error, output from public.agent_job_steps where job_id=$1 and kind='fetch'", [capture.documents[0].job_id]))
+    expect(fetchStep.rows[0]).toMatchObject({ status: "failed", output: { round: 0, code: "blocked_address", fallback: "note_only" } })
     expect(fetchStep.rows[0].error).toMatch(/blocked_address/)
     expect(generator.calls[0].messages[1].content).not.toContain(FAKE_ARTICLE.text)
+    expect(generator.calls[0].messages[1].content).toContain("备注")
   })
 
   it("capture_only enqueues nothing", async () => {

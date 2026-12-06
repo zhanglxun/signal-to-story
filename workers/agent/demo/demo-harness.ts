@@ -8,6 +8,7 @@ import type { LlmClient } from "../loop/llm"
 import { createSupabaseTestDb } from "../../../testing/db/pglite-harness"
 import { SqlBackend } from "../backends/sql-backend"
 import { buildLlmClientFromEnv } from "../config"
+import { fakeFetcher } from "./capture-scenario"
 import { demoEvaluatorAlwaysFail, demoEvaluatorFailThenPass, demoGenerator, enqueueDemoJob, readJobUsage, seedDemoWorkspace } from "./demo-scenario"
 import { processNextJob, type WorkerLogger } from "../runner"
 
@@ -30,12 +31,14 @@ async function scenario(title: string, generator: LlmClient, evaluator: LlmClien
     workerId: "demo-worker",
     generator,
     evaluator,
+    fetchSource: fakeFetcher,
     logger: quiet,
     onEvent: (_job, event) => {
-      if (event.type !== "step") return
+      if (event.type !== "step" || event.resumed) return
       const s = event.step
       const ev = s.evaluation as { score?: number; revisionInstruction?: string | null } | undefined
       const detail =
+        s.stepKind === "fetch" ? String(s.inputSummary?.url ?? "") :
         s.stepKind === "generate" ? `${s.driver} ${String((s.output as { draft?: string })?.draft ?? "").length} chars` :
         s.stepKind === "context" ? JSON.stringify(s.inputSummary) :
         s.stepKind === "persist" ? `document v${(s.output as { revision?: number })?.revision}` :

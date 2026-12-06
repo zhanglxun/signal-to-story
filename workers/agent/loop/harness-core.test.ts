@@ -15,6 +15,8 @@ import {
   selectScopedMemories,
 } from "./index"
 import type { DecisionMemoryItem } from "./contracts/agent-harness"
+import { buildEvaluatorMessages } from "./llm-evaluator"
+import { buildGeneratorMessages } from "./loop-controller"
 
 const ORG = "org-1"
 
@@ -130,6 +132,19 @@ describe("LLM evaluator output validation", () => {
     expect(r.passedAll).toBe(false)
     expect(r.criteria[0].passed).toBe(false)
   })
+
+  it("uses reader-facing references and returns source IDs only in the evaluator output", () => {
+    const [system, user] = buildEvaluatorMessages({
+      round: 1,
+      draft: "## 参考来源\n\n- [项目文档](https://example.com/docs)",
+      platform: "wechat_official",
+      sources: [{ sourceId: "s1", content: "项目文档 https://example.com/docs" }],
+    })
+    expect(system.content).toContain("「参考来源」中的标题和链接可作为引文")
+    expect(system.content).toContain("无需从草稿中提取")
+    expect(user.content).toContain('"source_id": "s1"')
+    expect(parseEvaluatorOutput({ round: 1, text: ok(true), knownSourceIds: ["s1"] }).criteria[0].sourceIds).toEqual(["s1"])
+  })
 })
 
 describe("loop controller (in-memory JobStore)", () => {
@@ -157,11 +172,24 @@ describe("loop controller (in-memory JobStore)", () => {
     sources: [{ sourceId: "s1", content: "fact" }],
     forbiddenPhrases: ["震惊"],
   })
-  const LONG = "这是一段足够长的草稿正文，用于通过确定性预检中的实质性篇幅要求，并且引用了信源 s1 中的事实内容，供人工审核。".repeat(2)
-  const verdict = (pass: boolean) =>
+  const LONG = "可靠的引用让读者有机会查证关键事实。项目文档描述了功能的适用范围，也能帮助团队判断哪些结论还需要补充证据。".repeat(2) +
+    "\n\n## 参考来源\n\n- 项目文档"
+  const verdict = (pass: boolean, otherFailure?: string) =>
     JSON.stringify({
-      criteria: ["fact_grounding", "style_compliance", "no_injection_leak", "platform_fit"].map((key) => ({ key, passed: pass || key !== "fact_grounding", feedback: "fb", source_ids: ["s1"] })),
+      criteria: ["fact_grounding", "style_compliance", "no_injection_leak", "platform_fit"].map((key) => ({
+        key, passed: key !== otherFailure && (pass || key !== "fact_grounding"), feedback: "没有来源支持开源许可证的说法", source_ids: ["s1"],
+      })),
     })
+
+  it("instructs the generator to remove internal metadata and list references at the end", () => {
+    const [system] = buildGeneratorMessages(context(), null, "> **文档状态**：草稿")
+    expect(system.content).toContain("面向读者")
+    expect(system.content).toContain("省略文档状态、适用平台、信源说明")
+    expect(system.content).toContain("## 参考来源")
+    expect(system.content).toContain("只在信源提供 URL 时附上原链接")
+    expect(system.content).toContain("不得写入正文或参考来源")
+    expect(system.content).toContain("[待核实]")
+  })
 
   it("skips the LLM evaluator when the deterministic precheck fails and counts the round", async () => {
     const store = new InMemoryJobStore()
@@ -183,6 +211,32 @@ describe("loop controller (in-memory JobStore)", () => {
       runHarnessJob({ job: job(), store, context: context(), generator: new FakeLlmClient(() => LONG), evaluator: new FakeLlmClient(() => verdict(true)) })
     ).rejects.toThrow(/stale_revision/)
     expect(store.drafts.size).toBe(0)
+  })
+
+  it("requires removal or explicit marking of every unsupported claim in the next round", async () => {
+    const generator = new FakeLlmClient(() => LONG)
+    const evaluator = new FakeLlmClient((_r, i) => verdict(i > 0, i === 0 ? "style_compliance" : undefined))
+    await runHarnessJob({ job: job(), store: new InMemoryJobStore(), context: context(), generator, evaluator })
+    const prompt = generator.calls[1].messages[1].content
+    expect(prompt).toContain("[fact_grounding] 没有来源支持开源许可证的说法")
+    expect(prompt).toContain("每一条无依据陈述，要么删除，要么在原陈述处标注 [待核实]")
+    expect(prompt).toContain("不得换一种说法保留")
+    expect(prompt).toContain("缩小稿件范围")
+    expect(prompt).toContain("不要用背景知识补全")
+  })
+
+  it.each([
+    { scenario: "only grounding fails in the final round", draft: LONG, otherFailure: undefined, code: "source_insufficient" },
+    { scenario: "other criteria also fail in the final round", draft: LONG, otherFailure: "style_compliance", code: "max_rounds" },
+    { scenario: "final draft fails precheck", draft: "震惊！", otherFailure: undefined, code: "max_rounds" },
+    { scenario: "final generation fails", draft: "", otherFailure: undefined, code: "max_rounds" },
+  ])("blocks with $code when $scenario", async ({ draft, otherFailure, code }) => {
+    const store = new InMemoryJobStore()
+    const generator = new FakeLlmClient((_r, i) => i === 0 ? LONG : draft)
+    const evaluator = new FakeLlmClient((_r, i) => verdict(false, i === 0 ? undefined : otherFailure))
+    const outcome = await runHarnessJob({ job: job({ maxRounds: 2 }), store, context: context(), generator, evaluator })
+    expect(store.outcomes.get("job-1")).toMatchObject({ status: "blocked_needs_human", errorCode: code })
+    if (code === "source_insufficient") expect(outcome.terminationReason).toContain("评估指出的待核实项\n没有来源支持开源许可证的说法")
   })
 
   it("stops for a human on an unparseable evaluator answer instead of rewriting a draft that was not at fault", async () => {

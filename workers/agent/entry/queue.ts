@@ -3,6 +3,8 @@
  * dispatch to the content_draft harness or a registered JobHandler. chat_turn is NEVER claimed here:
  * a chat turn runs only on the node whose HTTP entry received it (node_claim_job, chat.md 2.4 rule 2).
  */
+import { createHash } from "node:crypto"
+
 import { type HarnessJob, type JobStore, StaleRevisionError } from "../loop/job-store"
 import { LlmCallError, type LlmClient } from "../loop/llm"
 import { type HarnessEvent, type HarnessRunOutcome, LeaseLostError, runHarnessJob } from "../loop/loop-controller"
@@ -47,7 +49,7 @@ export interface WorkerOptions {
   retryDelaySeconds?: number
   logger?: WorkerLogger
   onEvent?: (job: HarnessJob, event: HarnessEvent) => void
-  /** Controlled link fetcher for jobs with payload.fetch_source (quick capture). Defaults to the SSRF-safe fetcher. */
+  /** Controlled link fetcher for draft jobs with a source URL. Defaults to the SSRF-safe fetcher. */
   fetchSource?: SourceFetcher
   /** Extra job types (e.g. video_storyboard) handled outside the content_draft harness loop. */
   jobHandlers?: Record<string, JobHandler>
@@ -154,28 +156,40 @@ export async function processNextJob(options: WorkerOptions): Promise<ProcessRes
 }
 
 /**
- * Optional round-0 `fetch` step: fetch the captured link once per job and persist the result
+ * Optional round-0 `fetch` step: fetch the source link once per job and persist the result
  * (or the failure) as an audit step. On resume the persisted step is reused, never re-fetched.
  * A failed fetch degrades to note-only drafting.
  */
 async function loadFetchedSource(options: WorkerOptions, job: HarnessJob, url: string | null): Promise<FetchedSource | null> {
-  if (job.payload.fetch_source !== true || !url) return null
   const existing = (await options.backend.listSteps(job.id)).find((s) => s.round === 0 && s.stepKind === "fetch")
   if (existing) {
-    const out = existing.output as { title?: string; text?: string; final_url?: string } | undefined
-    return existing.status === "succeeded" && out?.text ? { url: out.final_url ?? url, title: out.title ?? "", text: out.text } : null
+    const out = existing.output as Partial<FetchedSource> | undefined
+    return existing.status === "succeeded" && out?.text
+      ? { ...out, final_url: out.final_url ?? url ?? "", title: out.title ?? "", text: out.text }
+      : null
   }
+  if (!url) return null
   const started = Date.now()
   const result = await (options.fetchSource ?? defaultSourceFetcher)(url, options.signal)
+  const { fetch_source } = job.payload
+  const snapshot = result.ok ? {
+    final_url: result.finalUrl,
+    title: result.title,
+    text: result.text,
+    truncated: result.truncated ?? false,
+    content_sha256: createHash("sha256").update(result.text, "utf8").digest("hex"),
+    fetched_at: new Date().toISOString(),
+    ...(result.repo && { repo: result.repo, path: result.path, sha: result.sha }),
+  } : null
   const step = {
     jobId: job.id,
     organizationId: job.organizationId,
     round: 0,
     stepKind: "fetch" as const,
     status: result.ok ? ("succeeded" as const) : ("failed" as const),
-    inputSummary: { url },
+    inputSummary: { url, ...(typeof fetch_source === "boolean" && { fetch_source }) },
     output: result.ok
-      ? { final_url: result.finalUrl, title: result.title, text: result.text, content_type: result.contentType, bytes: result.bytes, trust: "untrusted" }
+      ? { ...snapshot, content_type: result.contentType, bytes: result.bytes, trust: "untrusted" }
       : { code: result.code, fallback: "note_only" },
     costCents: 0,
     durationMs: Date.now() - started,
@@ -183,7 +197,7 @@ async function loadFetchedSource(options: WorkerOptions, job: HarnessJob, url: s
   }
   await options.backend.insertStep(step, job.leaseEpoch)
   options.onEvent?.(job, { type: "step", step, resumed: false })
-  return result.ok ? { url: result.finalUrl, title: result.title, text: result.text } : null
+  return snapshot
 }
 
 function sleep(ms: number, signal?: AbortSignal) {

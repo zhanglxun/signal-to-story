@@ -3,13 +3,73 @@ import { describe, expect, it } from "vitest"
 
 import {
   assertFetchableUrl,
+  cleanReadmeMarkdown,
   createSafeLookup,
   FetchBlockedError,
   fetchSourceText,
   htmlToText,
   isBlockedAddress,
+  isFakeIpAddress,
+  sourceFetcherFromEnv,
   type FetchSourceTransport,
 } from "./fetch-source"
+
+type RawLookup = (h: string, o: object, cb: (e: unknown, a?: unknown) => void) => void
+const runLookup = (lookup: unknown, host: string) =>
+  new Promise<{ err: unknown; addr: unknown }>((resolve) => (lookup as RawLookup)(host, {}, (err, addr) => resolve({ err, addr })))
+
+describe("fake-IP proxy support (SENSE_FETCH_FAKE_IP=doh)", () => {
+  const fake = async () => [{ address: "198.18.0.44", family: 4 }]
+
+  it("recognises only 198.18.0.0/15 as fake-IP", () => {
+    expect(isFakeIpAddress("198.18.0.1")).toBe(true)
+    expect(isFakeIpAddress("198.19.255.254")).toBe(true)
+    expect(isFakeIpAddress("198.20.0.1")).toBe(false)
+    expect(isFakeIpAddress("10.0.0.1")).toBe(false)
+  })
+
+  it("stays blocked without the opt-in", async () => {
+    expect((await runLookup(createSafeLookup(fake), "github.com")).err).toMatchObject({ code: "blocked_address" })
+  })
+
+  it("connects to the fake IP only after the real addresses are verified public", async () => {
+    const ok = await runLookup(createSafeLookup(fake, { verifyFakeIp: async () => [{ address: "140.82.112.3", family: 4 }] }), "github.com")
+    expect(ok).toMatchObject({ err: null, addr: "198.18.0.44" })
+    const loop = await runLookup(createSafeLookup(fake, { verifyFakeIp: async () => [{ address: "127.0.0.1", family: 4 }] }), "127.0.0.1.nip.io")
+    expect(loop.err).toMatchObject({ code: "blocked_address" })
+    const empty = await runLookup(createSafeLookup(fake, { verifyFakeIp: async () => [] }), "nx.example")
+    expect(empty.err).toMatchObject({ code: "dns_empty" })
+    const down = await runLookup(createSafeLookup(fake, { verifyFakeIp: async () => { throw new Error("doh down") } }), "github.com")
+    expect(down.err).toMatchObject({ code: "fake_ip_unverified" })
+  })
+
+  it("never relaxes mixed answers or other reserved ranges", async () => {
+    const mixed = createSafeLookup(async () => [{ address: "198.18.0.44", family: 4 }, { address: "10.0.0.5", family: 4 }], { verifyFakeIp: async () => [{ address: "140.82.112.3", family: 4 }] })
+    expect((await runLookup(mixed, "evil.example")).err).toMatchObject({ code: "blocked_address" })
+  })
+
+  it("accepts only the doh mode", () => {
+    expect(typeof sourceFetcherFromEnv({})).toBe("function")
+    expect(typeof sourceFetcherFromEnv({ SENSE_FETCH_FAKE_IP: "doh" })).toBe("function")
+    expect(() => sourceFetcherFromEnv({ SENSE_FETCH_FAKE_IP: "yes" })).toThrow(/doh/)
+  })
+})
+
+describe("cleanReadmeMarkdown", () => {
+  it("drops badges, images and inline HTML but keeps prose and links", () => {
+    const md = [
+      '<h1 align="center"><picture><img src="logo.png" alt="Logo"></picture></h1>',
+      '<p align="center"><a href="x"><img src="badge.svg" alt="Stars"></a></p>',
+      "[![CI](https://ci/badge.svg)](https://ci) ![shot](a.png)",
+      "",
+      "",
+      "",
+      "**Core** is an [open-source](https://example.com) platform.",
+      "<!-- hidden -->",
+    ].join("\n")
+    expect(cleanReadmeMarkdown(md)).toBe("**Core** is an [open-source](https://example.com) platform.")
+  })
+})
 
 describe("SSRF address policy", () => {
   it.each([
@@ -92,7 +152,7 @@ describe("fetchSourceText", () => {
 
   it("extracts plain text from HTML without scripts", async () => {
     const r = await viaFixture("/page")
-    expect(r).toMatchObject({ ok: true, title: "T & T", text: "第一段\n第二段 <b>" })
+    expect(r).toMatchObject({ ok: true, title: "T & T", text: "第一段\n第二段 <b>", truncated: false })
   })
 
   it("enforces size, content type, status and redirect re-validation", async () => {
@@ -100,10 +160,80 @@ describe("fetchSourceText", () => {
     expect(await viaFixture("/bin")).toMatchObject({ ok: false, code: "unsupported_type" })
     expect(await viaFixture("/missing")).toMatchObject({ ok: false, code: "http_status" })
     expect(await viaFixture("/redirect-internal")).toMatchObject({ ok: false, code: "blocked_address" })
-    expect(await viaFixture("/big", { maxTextChars: 10 })).toMatchObject({ ok: true, text: "xxxxxxxxxx" })
+    expect(await viaFixture("/big", { maxTextChars: 10 })).toMatchObject({ ok: true, text: "xxxxxxxxxx", truncated: true })
   })
 
   it("htmlToText decodes entities and drops non-content blocks", () => {
     expect(htmlToText("<title>A&#x26;B</title><noscript>n</noscript><div>x&nbsp;y</div>")).toEqual({ title: "A&B", text: "x y" })
+  })
+})
+
+describe("GitHub README fetching", () => {
+  const github = "https://github.com"
+  const api = "https://api.github.com/repos/owner/repo"
+  const article = "# 项目\n\nREADME 正文"
+  const html = { status: 200, location: null, contentType: "text/html", body: Buffer.from("<title>网页</title><p>正文</p>") }
+  const readme = {
+    content: Buffer.from(article).toString("base64").replace(/.{12}/g, "$&\n"),
+    encoding: "base64",
+    path: "docs/README.zh.md",
+    sha: "a".repeat(40),
+  }
+  const json = {
+    status: 200,
+    location: null,
+    contentType: "application/json; charset=utf-8",
+    body: Buffer.from(JSON.stringify(readme)),
+  }
+
+  it.each([
+    [`${github}/owner/repo`, `${api}/readme`],
+    [`${github}/owner/repo/`, `${api}/readme`],
+    [`${github}/owner/repo/tree/v1.1`, `${api}/readme?ref=v1.1`],
+    [`${github}/owner/repo/tree/release/next`, `${api}/readme?ref=release%2Fnext`],
+    [`${github}/owner/repo/blob/release%2Fnext/docs/README.zh.md`, `${api}/contents/docs/README.zh.md?ref=release%2Fnext`],
+  ])("fetches README for %s", async (source, expectedUrl) => {
+    const calls: string[][] = []
+    const transport: FetchSourceTransport = async (url, _lookup, _maxBytes, _signal, accept) => {
+      calls.push([url.href, accept])
+      return json
+    }
+    const result = await fetchSourceText(source, undefined, { transport })
+    expect(calls).toEqual([[expectedUrl, "application/vnd.github+json"]])
+    expect(result).toMatchObject({
+      ok: true, url: source, finalUrl: expectedUrl, title: "owner/repo README", text: article, truncated: false,
+      repo: "owner/repo", path: "docs/README.zh.md", sha: "a".repeat(40),
+    })
+  })
+
+  it.each([`${github}/owner/repo/blob/main/src/index.ts`, "https://example.com/owner/repo"])("uses HTML for %s", async (source) => {
+    const transport: FetchSourceTransport = async (url, _lookup, _maxBytes, _signal, accept) => {
+      expect(url.href).toBe(source)
+      expect(accept).toBe("text/html,text/plain;q=0.9")
+      return html
+    }
+    expect(await fetchSourceText(source, undefined, { transport })).toMatchObject({ ok: true, finalUrl: source, title: "网页", text: "正文" })
+    expect(await fetchSourceText(source, undefined, { transport: async () => json })).toMatchObject({ ok: false, code: "unsupported_type" })
+  })
+
+  it.each([
+    { ...json, status: 403 },
+    { ...json, body: Buffer.from("{}") },
+    { ...json, body: Buffer.from(JSON.stringify({ ...readme, content: "AA==" })) },
+    { ...json, status: 302, location: "http://127.0.0.1/internal" },
+  ])("falls back to the original URL on an API failure (status $status)", async (apiResponse) => {
+    const source = `${github}/owner/repo`
+    const calls: string[] = []
+    const transport: FetchSourceTransport = async (url) => {
+      calls.push(url.href)
+      return url.hostname === "api.github.com" ? apiResponse : html
+    }
+    expect(await fetchSourceText(source, undefined, { transport })).toMatchObject({ ok: true, finalUrl: source, text: "正文" })
+    expect(calls).toEqual([`${api}/readme`, source])
+  })
+
+  it("truncates the decoded README to the text limit", async () => {
+    const result = await fetchSourceText(`${github}/owner/repo`, undefined, { transport: async () => json, maxTextChars: 4 })
+    expect(result).toMatchObject({ ok: true, text: "# 项目", truncated: true })
   })
 })

@@ -15,6 +15,7 @@ import { type AgentJobStep, summarizeJobUsage } from "@/contracts/agent-job"
 import {
   canRetryJob,
   getJobDisplayTitle,
+  getJobErrorLabel,
   getJobKindLabel,
   groupStepsByRound,
   isTerminalJob,
@@ -50,12 +51,29 @@ function Checklist({ report }: { report: DraftEvaluationReport }) {
   )
 }
 
+function FetchDetails({ output }: { output: AgentJobStep["output"] }) {
+  const { title, final_url, truncated, repo, path, sha } = output
+  const version = [repo, path, typeof sha === "string" ? sha.slice(0, 8) : null]
+    .filter((part) => typeof part === "string" && part)
+    .join(" · ")
+  return (
+    <div className="mt-1 space-y-1 text-xs text-muted-foreground wrap-anywhere">
+      {typeof title === "string" && title && <p>{title}</p>}
+      {typeof final_url === "string" && <p>{final_url}</p>}
+      {version && <p>{version}</p>}
+      {typeof truncated === "boolean" && <Badge variant="outline">{truncated ? "正文已截断" : "正文未截断"}</Badge>}
+    </div>
+  )
+}
+
 function StepRow({ step }: { step: AgentJobStep }) {
   const report = step.evaluation as DraftEvaluationReport | null
   const tokens = stepTokens(step)
   const u = step.usage
   const meta = [u.model, tokens ? `${tokens} tokens` : null, u.costCents ? `${u.costCents} 分` : null, u.durationMs != null ? `${u.durationMs} ms` : null].filter(Boolean).join(" · ")
   const generatedDraft = step.kind === "generate" && typeof step.output.draft === "string" && step.output.draft.trim() ? step.output.draft : null
+  const fetchCode = step.kind === "fetch" && typeof step.output.code === "string" ? step.output.code : null
+  const error = step.error ?? fetchCode
   return (
     <div className="border-l pl-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -64,7 +82,8 @@ function StepRow({ step }: { step: AgentJobStep }) {
         {report && typeof report.score === "number" && <span className="text-xs tabular-nums text-muted-foreground">得分 {report.score}</span>}
       </div>
       {meta && <p className="mt-1 text-xs text-muted-foreground">{meta}</p>}
-      {step.error && <p className="mt-1 text-xs text-destructive">{step.error}</p>}
+      {step.kind === "fetch" && step.status === "succeeded" && <FetchDetails output={step.output} />}
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
       {report?.criteria && <Checklist report={report} />}
       {report?.revisionInstruction && <p className="mt-2 rounded-md bg-muted p-2 text-xs leading-5">反馈：{report.revisionInstruction}</p>}
       {generatedDraft && (
@@ -152,7 +171,7 @@ export function TaskDetailPage() {
         )}
         <span className="text-muted-foreground">轮次 {usage.rounds}/{j.limits.maxRounds} · 评估 {usage.evaluatedRounds} 轮 · 跳数 {usage.hops}/{j.limits.maxHops} · Tokens {usage.tokens} · 成本 {usage.costCents}/{j.limits.budgetCents} 分 · 尝试 {j.attempts}/{j.maxAttempts}{usage.model ? ` · ${usage.driver ?? ""} ${usage.model}` : ""}</span>
       </div>
-      {j.error && <Alert variant={j.status === "failed" ? "destructive" : "default"}><AlertTitle>{j.status === "pending_review" ? "说明" : "停止原因"}{j.errorCode ? ` (${j.errorCode})` : ""}</AlertTitle><AlertDescription>{j.error}</AlertDescription></Alert>}
+      {j.error && <Alert variant={j.status === "failed" ? "destructive" : "default"}><AlertTitle>{j.status === "pending_review" ? "说明" : "停止原因"}{j.errorCode ? ` (${getJobErrorLabel(j.errorCode)})` : ""}</AlertTitle><AlertDescription className="whitespace-pre-line">{j.error}</AlertDescription></Alert>}
       {typeof j.result?.termination_reason === "string" && j.status === "pending_review" && <Alert><AlertTitle>结果</AlertTitle><AlertDescription>{j.result.termination_reason}</AlertDescription></Alert>}
 
       <Card>
