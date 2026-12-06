@@ -5,6 +5,7 @@ import type { LlmClient } from "./loop/llm"
 import { getCloudModelProvider, LOCAL_AGENT_CLI_DRIVERS } from "./loop/providers"
 import { CliLlmClient } from "./drivers/cli-driver"
 import { CloudLlmClient } from "./drivers/cloud-llm"
+import type { ApiRuntimeProfile, RuntimeRegistry } from "./runtime-registry"
 
 /** Reads ONLY from the process environment (never from sense-console/.env.local). */
 export interface WorkerConfig {
@@ -46,16 +47,19 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
 /**
  * Build an LLM client from SENSE_LLM_* (generator) or SENSE_EVAL_LLM_* (evaluator) variables.
  *   <P>_DRIVER = cloud | cli          (default cloud)
- *   <P>_PROVIDER = qwen|kimi|deepseek|zhipu|minimax|openai-compatible
+ *   <P>_PROVIDER = qwen|kimi|deepseek|zhipu|minimax|xai|openai-compatible
  *   <P>_BASE_URL (default: provider default), <P>_API_KEY, <P>_MODEL
  *   <P>_INPUT_CENTS_PER_1K / <P>_OUTPUT_CENTS_PER_1K (budget accounting)
  *   <P>_CLI = codex-cli (only verified CLI), <P>_TIMEOUT_MS
+ *   <P>_RUNTIME = profile name or runtimeId in RuntimeRegistry (handled by resolveQueueLlmClient)
  * The evaluator falls back to the generator settings when SENSE_EVAL_LLM_* is not set.
  */
 export function buildLlmClientFromEnv(prefix: "SENSE_LLM" | "SENSE_EVAL_LLM", env: NodeJS.ProcessEnv = process.env): LlmClient | null {
   const get = (name: string) => env[`${prefix}_${name}`]?.trim() || undefined
   const driver = get("DRIVER")
-  const anySet = Object.keys(env).some((k) => k.startsWith(`${prefix}_`))
+  const anySet = Object.keys(env).some(
+    (k) => k.startsWith(`${prefix}_`) && k !== `${prefix}_RUNTIME` && (env[k]?.trim() ?? "") !== "",
+  )
   if (!anySet) return null
   const timeoutMs = get("TIMEOUT_MS") ? Number(get("TIMEOUT_MS")) : undefined
   if (driver === "cli") {
@@ -76,6 +80,92 @@ export function buildLlmClientFromEnv(prefix: "SENSE_LLM" | "SENSE_EVAL_LLM", en
     inputCentsPer1k: get("INPUT_CENTS_PER_1K") ? Number(get("INPUT_CENTS_PER_1K")) : undefined,
     outputCentsPer1k: get("OUTPUT_CENTS_PER_1K") ? Number(get("OUTPUT_CENTS_PER_1K")) : undefined,
   })
+}
+
+export function buildCloudLlmFromProfile(profile: ApiRuntimeProfile): CloudLlmClient {
+  if (profile.status !== "ready" || !profile.apiKey) {
+    throw new Error(`运行时 ${profile.profile} (${profile.runtimeId}) 不可用：缺少 API Key`)
+  }
+  return new CloudLlmClient({
+    provider: profile.provider,
+    baseUrl: profile.baseUrl,
+    apiKey: profile.apiKey,
+    model: profile.model,
+    timeoutMs: profile.timeoutMs,
+    inputCentsPer1k: profile.pricing?.inputCentsPer1k,
+    outputCentsPer1k: profile.pricing?.outputCentsPer1k,
+  })
+}
+
+export interface ResolveQueueLlmOptions {
+  env?: NodeJS.ProcessEnv
+  registry: RuntimeRegistry
+  defaultProfile?: string
+  allowUnavailableDefault?: boolean
+}
+
+export interface ResolvedQueueLlm {
+  client: LlmClient | null
+  source: string | null
+  warning?: string
+}
+
+/**
+ * Resolves the queue generator or evaluator client in precedence order:
+ *   1. `<PREFIX>_RUNTIME` (profile name or runtimeId in RuntimeRegistry)
+ *   2. Legacy `<PREFIX>_*` env vars (`buildLlmClientFromEnv`)
+ *   3. `defaultProfile` from `runtimes.local.json` (`defaults.generator` / `defaults.evaluator`)
+ *   4. null
+ */
+export function resolveQueueLlmClient(
+  prefix: "SENSE_LLM" | "SENSE_EVAL_LLM",
+  options: ResolveQueueLlmOptions,
+): ResolvedQueueLlm {
+  const env = options.env ?? process.env
+  const runtimeRef = env[`${prefix}_RUNTIME`]?.trim()
+  if (runtimeRef) {
+    const profile = options.registry.findProfile(runtimeRef)
+    if (!profile) throw new Error(`${prefix}_RUNTIME=${runtimeRef} 未在运行时目录中找到`)
+    if (profile.status !== "ready") {
+      throw new Error(`${prefix}_RUNTIME=${runtimeRef} (${profile.runtimeId}) 不可用：缺少 API Key`)
+    }
+    return {
+      client: buildCloudLlmFromProfile(profile),
+      source: `runtime:${profile.profile} (${profile.runtimeId})`,
+    }
+  }
+
+  const fromEnv = buildLlmClientFromEnv(prefix, env)
+  if (fromEnv) {
+    return {
+      client: fromEnv,
+      source: `env:${prefix} (${fromEnv.driver}:${fromEnv.model})`,
+    }
+  }
+
+  const defaultRef = options.defaultProfile?.trim()
+  if (defaultRef) {
+    const profile = options.registry.findProfile(defaultRef)
+    if (!profile) {
+      throw new Error(`runtimes 配置中的默认模型 ${defaultRef} 未在运行时目录中找到`)
+    }
+    if (profile.status !== "ready") {
+      if (options.allowUnavailableDefault) {
+        return {
+          client: null,
+          source: null,
+          warning: `默认评估模型 ${profile.profile} (${profile.runtimeId}) 缺少 API Key，已回退到生成模型`,
+        }
+      }
+      throw new Error(`runtimes 配置中的默认模型 ${profile.profile} (${profile.runtimeId}) 不可用：缺少 API Key`)
+    }
+    return {
+      client: buildCloudLlmFromProfile(profile),
+      source: `default:${profile.profile} (${profile.runtimeId})`,
+    }
+  }
+
+  return { client: null, source: null }
 }
 
 /**

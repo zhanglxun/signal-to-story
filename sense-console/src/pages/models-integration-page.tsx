@@ -40,8 +40,11 @@ export function ModelsIntegrationPage() {
       <Alert>
         <AlertTitle>如何新增或修改模型</AlertTitle>
         <AlertDescription>
-          在运行 workers/agent 的机器上设置 <code className="font-mono">SENSE_API_RUNTIMES</code> 与{" "}
-          <code className="font-mono">SENSE_RUNTIME_&lt;PROFILE&gt;_*</code>，重启节点后它会自动上报目录（约 2 分钟内无心跳视为离线）。
+          推荐在运行 workers/agent 的机器上通过{" "}
+          <code className="font-mono">workers/agent/runtimes.local.json</code>（密钥使用{" "}
+          <code className="font-mono">${"{ENV_VAR}"}</code> 从 <code className="font-mono">.env.local</code>{" "}
+          注入）或 <code className="font-mono">SENSE_API_RUNTIMES</code> 环境变量配置多模型，完成后可运行{" "}
+          <code className="font-mono">npm run node:doctor</code> 自检，重启节点后自动上报目录（约 2 分钟内无心跳视为离线）。
           详见 <code className="font-mono">workers/agent/README.md</code>「运行时目录」。
         </AlertDescription>
       </Alert>
@@ -56,11 +59,15 @@ export function ModelsIntegrationPage() {
           <ol className="list-decimal space-y-1 pl-5">
             <li>在「系统 → 本地 CLI 接入」的「执行节点」里新建节点，拿到节点令牌。</li>
             <li>
-              在运行 workers/agent 的机器上配置 <code className="font-mono">SENSE_API_RUNTIMES</code> 与{" "}
+              在运行 workers/agent 的机器上配置{" "}
+              <code className="font-mono">workers/agent/runtimes.local.json</code>（密钥用{" "}
+              <code className="font-mono">${"{ENV_VAR}"}</code> 从 <code className="font-mono">.env.local</code>{" "}
+              注入）或 <code className="font-mono">SENSE_API_RUNTIMES</code> 与{" "}
               <code className="font-mono">SENSE_RUNTIME_&lt;PROFILE&gt;_PROVIDER / _MODEL / _API_KEY</code> 等变量。
             </li>
             <li>
-              启动节点（<code className="font-mono">npm run worker:agent</code>），刷新本页。变量说明见{" "}
+              运行 <code className="font-mono">npm run node:doctor</code> 自检并启动节点（
+              <code className="font-mono">npm run worker:agent</code>），刷新本页。变量说明见{" "}
               <code className="font-mono">workers/agent/README.md</code>「运行时目录」。
             </li>
           </ol>

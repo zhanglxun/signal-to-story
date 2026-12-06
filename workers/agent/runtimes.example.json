@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "defaults": {
+    "generator": "qwen_flash",
+    "evaluator": "deepseek_chat"
+  },
+  "providers": {
+    "qwen": {
+      "apiKey": "${SENSE_PROVIDER_QWEN_API_KEY}",
+      "baseUrl": "${SENSE_PROVIDER_QWEN_BASE_URL}"
+    },
+    "deepseek": {
+      "apiKey": "${SENSE_PROVIDER_DEEPSEEK_API_KEY}",
+      "baseUrl": "${SENSE_PROVIDER_DEEPSEEK_BASE_URL}"
+    },
+    "kimi": {
+      "apiKey": "${SENSE_PROVIDER_KIMI_API_KEY}"
+    },
+    "zhipu": {
+      "apiKey": "${SENSE_PROVIDER_ZHIPU_API_KEY}"
+    },
+    "minimax": {
+      "apiKey": "${SENSE_PROVIDER_MINIMAX_API_KEY}",
+      "enabled": false
+    },
+    "xai": {
+      "apiKey": "${SENSE_PROVIDER_XAI_API_KEY}"
+    }
+  },
+  "runtimes": [
+    {
+      "profile": "qwen_flash",
+      "provider": "qwen",
+      "model": "qwen3.8-flash",
+      "label": "通义千问 Qwen 3.8 Flash",
+      "reasoning": true,
+      "contextWindow": 131072,
+      "maxOutputTokens": 8192
+    },
+    {
+      "profile": "deepseek_chat",
+      "provider": "deepseek",
+      "model": "deepseek-chat",
+      "label": "DeepSeek Chat",
+      "reasoning": false,
+      "contextWindow": 65536,
+      "maxOutputTokens": 8192,
+      "pricing": {
+        "inputCentsPer1k": 0.2,
+        "outputCentsPer1k": 0.8
+      }
+    },
+    {
+      "profile": "deepseek_reasoner",
+      "provider": "deepseek",
+      "model": "deepseek-reasoner",
+      "label": "DeepSeek Reasoner",
+      "reasoning": true,
+      "contextWindow": 65536,
+      "maxOutputTokens": 8192
+    },
+    {
+      "profile": "kimi_k2",
+      "provider": "kimi",
+      "model": "kimi-k2",
+      "label": "Kimi K2",
+      "reasoning": false,
+      "contextWindow": 131072,
+      "maxOutputTokens": 8192
+    },
+    {
+      "profile": "glm4_plus",
+      "provider": "zhipu",
+      "model": "glm-4-plus",
+      "label": "智谱 GLM-4 Plus",
+      "reasoning": false,
+      "contextWindow": 131072,
+      "maxOutputTokens": 4096
+    },
+    {
+      "profile": "grok_4",
+      "provider": "xai",
+      "model": "grok-4",
+      "label": "xAI Grok 4",
+      "reasoning": true,
+      "contextWindow": 256000,
+      "maxOutputTokens": 8192
+    },
+    {
+      "profile": "minimax_text",
+      "provider": "minimax",
+      "model": "MiniMax-Text-01",
+      "label": "MiniMax Text 01",
+      "enabled": false
+    }
+  ]
+}

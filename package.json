@@ -10,6 +10,7 @@
     "test:watch": "vitest",
     "test:video-worker": "python3 -m unittest discover -s workers/video/tests -t workers/video",
     "worker:agent": "tsx --env-file-if-exists=workers/agent/.env.local workers/agent/main.ts",
+    "node:doctor": "tsx --env-file-if-exists=workers/agent/.env.local workers/agent/doctor.ts",
     "demo:harness": "tsx workers/agent/demo/demo-harness.ts",
     "demo:capture": "tsx workers/agent/demo/demo-capture.ts",
     "demo:video": "tsx workers/agent/demo/demo-video-studio.ts",

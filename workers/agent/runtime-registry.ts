@@ -4,13 +4,14 @@
  *
  * Environment (documented in workers/agent/README.md「运行时目录」):
  *   SENSE_API_RUNTIMES=qwen_flash,deepseek_chat            profile names, [A-Za-z0-9_]
- *   SENSE_RUNTIME_<PROFILE>_PROVIDER                        qwen|kimi|deepseek|zhipu|minimax|openai-compatible
+ *   SENSE_RUNTIME_<PROFILE>_PROVIDER                        qwen|kimi|deepseek|zhipu|minimax|xai|openai-compatible
  *   SENSE_RUNTIME_<PROFILE>_MODEL                           model id sent to the provider
  *   SENSE_RUNTIME_<PROFILE>_API_KEY                         falls back to SENSE_PROVIDER_<PROVIDER>_API_KEY
  *   SENSE_RUNTIME_<PROFILE>_BASE_URL                        falls back to SENSE_PROVIDER_<PROVIDER>_BASE_URL, then the provider default
  *   SENSE_RUNTIME_<PROFILE>_LABEL / _REASONING / _CONTEXT_WINDOW / _MAX_OUTPUT_TOKENS
  *   SENSE_RUNTIME_<PROFILE>_INPUT_CENTS_PER_1K / _OUTPUT_CENTS_PER_1K / _TIMEOUT_MS
  *
+ * Also supports declarative JSON via workers/agent/runtime-config.ts (runtimes.local.json).
  * The catalog is built from a whitelist of fields only; keys, base URLs and tokens never enter it.
  * pi-* types stay in drivers/pi-*.ts: this module only sees the plain PiRuntimeSpec.
  */
@@ -18,7 +19,7 @@ import type { CloudModelProviderKey } from "./loop/contracts/agent-harness"
 import type { AgentSessionDriver } from "./loop/chat/driver"
 import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_OUTPUT_TOKENS } from "./loop/chat/context"
 import { CLOUD_MODEL_PROVIDERS } from "./loop/providers"
-import { createPiCloudDriver, type PiModelPricing, type PiRuntimeSpec } from "./drivers/pi-cloud"
+import { createPiCloudDriver, type PiCompatOverride, type PiModelPricing, type PiRuntimeSpec } from "./drivers/pi-cloud"
 
 // ── Catalog shape (chat.md 3.4; sense-console reads it as RuntimeNodeCatalog) ────────────────────
 
@@ -78,15 +79,19 @@ export class InMemoryCapabilityReporter implements CapabilityReporter {
 // ── Profiles ─────────────────────────────────────────────────────────────────────────────────────
 
 export interface ApiRuntimeProfile extends PiRuntimeSpec {
-  /** Name from SENSE_API_RUNTIMES, for error messages only. */
+  /** Name from SENSE_API_RUNTIMES or runtimes.local.json, for error messages and queue binding. */
   profile: string
   /** "unavailable" when no API key is configured; such a runtime is listed but cannot run. */
   status: RuntimeStatus
+  /** Optional compat overrides (inherited from PiRuntimeSpec; listed explicitly for readability). */
+  compat?: PiCompatOverride
+  /** Diagnostic origin only; never copied into RuntimeCatalog. */
+  source?: "env" | "file"
 }
 
-const PROFILE_NAME = /^[A-Za-z0-9_]{1,40}$/
+export const PROFILE_NAME = /^[A-Za-z0-9_]{1,40}$/
 
-const envKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "_")
+export const envKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "_")
 
 /** "api:<provider>:<model>" with the model lowercased and reduced to the characters the database accepts. */
 export function apiRuntimeId(provider: string, model: string): string {
@@ -117,7 +122,7 @@ function bool(raw: string | undefined, name: string): boolean {
   throw new Error(`${name} 应为 true 或 false`)
 }
 
-function httpUrl(raw: string, name: string): string {
+export function validateHttpUrl(raw: string, name: string): string {
   let url: URL
   try {
     url = new URL(raw)
@@ -150,7 +155,10 @@ export function readApiRuntimeProfiles(env: NodeJS.ProcessEnv = process.env): Ap
     if (!model) throw new Error(`缺少 ${prefix}MODEL`)
     const providerPrefix = `SENSE_PROVIDER_${envKey(provider.key)}_`
     const apiKey = get("API_KEY") ?? (env[`${providerPrefix}API_KEY`]?.trim() || "")
-    const baseUrl = httpUrl(get("BASE_URL") ?? (env[`${providerPrefix}BASE_URL`]?.trim() || provider.defaultBaseUrl), `${prefix}BASE_URL`)
+    const baseUrl = validateHttpUrl(
+      get("BASE_URL") ?? (env[`${providerPrefix}BASE_URL`]?.trim() || provider.defaultBaseUrl),
+      `${prefix}BASE_URL`,
+    )
     const inputPrice = nonNegative(get("INPUT_CENTS_PER_1K"), `${prefix}INPUT_CENTS_PER_1K`)
     const outputPrice = nonNegative(get("OUTPUT_CENTS_PER_1K"), `${prefix}OUTPUT_CENTS_PER_1K`)
     const pricing: PiModelPricing | null =
@@ -174,6 +182,7 @@ export function readApiRuntimeProfiles(env: NodeJS.ProcessEnv = process.env): Ap
       pricing,
       ...(timeoutMs ? { timeoutMs } : {}),
       status: apiKey ? "ready" : "unavailable",
+      source: "env",
     })
   }
   return profiles
@@ -252,6 +261,19 @@ export class RuntimeRegistry {
     return [...this.profiles.keys()]
   }
 
+  get profilesList(): readonly ApiRuntimeProfile[] {
+    return [...this.profiles.values()]
+  }
+
+  findProfile(nameOrRuntimeId: string): ApiRuntimeProfile | undefined {
+    const byId = this.profiles.get(nameOrRuntimeId)
+    if (byId) return byId
+    for (const profile of this.profiles.values()) {
+      if (profile.profile === nameOrRuntimeId) return profile
+    }
+    return undefined
+  }
+
   has(runtimeId: string): boolean {
     return this.profiles.has(runtimeId)
   }
@@ -278,6 +300,7 @@ export class RuntimeRegistry {
       pricing: profile.pricing,
       ...(profile.timeoutMs ? { timeoutMs: profile.timeoutMs } : {}),
       ...(profile.maxRetries !== undefined ? { maxRetries: profile.maxRetries } : {}),
+      ...(profile.compat ? { compat: profile.compat } : {}),
     }
     return this.driverFactory(spec)
   }

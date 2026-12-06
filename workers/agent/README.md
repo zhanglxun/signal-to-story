@@ -39,12 +39,28 @@ npm run worker:agent
 
 ## 运行时目录
 
-Chat 用的云端 API 运行时（`PiCloudDriver`，基于 `@earendil-works/pi-*@1.5.2`）由 `runtime-registry.ts` 从环境变量读取，一个节点可同时配多个 Profile。与出稿用的 `SENSE_LLM_*` / `SENSE_EVAL_LLM_*` 互不影响。
+Chat 用的云端 API 运行时（`PiCloudDriver`，基于 `@earendil-works/pi-*@1.5.2`）支持**声明式 JSON 配置（推荐）**与**环境变量**两种方式，也可混合使用（同 `runtimeId` 或同 `profile` 时环境变量覆盖 JSON）。
+
+### 方式 A：声明式 JSON（推荐，`workers/agent/runtimes.local.json`）
+
+```bash
+cp workers/agent/runtimes.example.json workers/agent/runtimes.local.json
+# 密钥统一写在 workers/agent/.env.local（如 SENSE_PROVIDER_DEEPSEEK_API_KEY=...）
+# JSON 中只写 "${ENV_VAR}" 占位符或 apiKeyEnv 字段，严禁写入明文密钥（会被拒绝加载）
+```
+
+- 默认读取 `workers/agent/runtimes.local.json`（已被 `.gitignore` 忽略），也可通过 `SENSE_RUNTIMES_FILE=/path/to/runtimes.json` 指定路径；
+- 支持 `providers` 块为同厂商多模型共享 `apiKey` / `baseUrl` / `enabled`，支持单条 `enabled: false` 开关；
+- 支持 `defaults.generator` / `defaults.evaluator` 指定队列出稿默认模型；也可通过 `SENSE_LLM_RUNTIME=<profile>` / `SENSE_EVAL_LLM_RUNTIME=<profile>` 直接复用目录中的配置（优先级：`SENSE_LLM_RUNTIME` > `SENSE_LLM_*` > `defaults.generator`）。
+
+### 方式 B：纯环境变量（`SENSE_API_RUNTIMES`）
+
+由 `runtime-registry.ts` 从环境变量读取，一个节点可同时配多个 Profile。与出稿用的 `SENSE_LLM_*` / `SENSE_EVAL_LLM_*` 互不影响（未设置 `SENSE_LLM_RUNTIME` 时）。
 
 | 变量 | 必填 | 说明 |
 | --- | --- | --- |
 | `SENSE_API_RUNTIMES` | 是 | 逗号分隔的 Profile 名（字母、数字、下划线），如 `qwen_flash,deepseek_chat` |
-| `SENSE_RUNTIME_<PROFILE>_PROVIDER` | 是 | `qwen` / `kimi` / `deepseek` / `zhipu` / `minimax` / `openai-compatible` |
+| `SENSE_RUNTIME_<PROFILE>_PROVIDER` | 是 | `qwen` / `kimi` / `deepseek` / `zhipu` / `minimax` / `xai` / `openai-compatible` |
 | `SENSE_RUNTIME_<PROFILE>_MODEL` | 是 | 发给厂商的模型 id |
 | `SENSE_RUNTIME_<PROFILE>_API_KEY` | 否 | 未填时用 `SENSE_PROVIDER_<PROVIDER>_API_KEY`（同厂商多个模型共用一把 Key）；都没有则目录里标 `unavailable` |
 | `SENSE_RUNTIME_<PROFILE>_BASE_URL` | 否 | 未填时用 `SENSE_PROVIDER_<PROVIDER>_BASE_URL`，再退回厂商默认地址；不能内嵌账号密码 |
@@ -54,7 +70,7 @@ Chat 用的云端 API 运行时（`PiCloudDriver`，基于 `@earendil-works/pi-*
 | `SENSE_RUNTIME_<PROFILE>_INPUT_CENTS_PER_1K` / `_OUTPUT_CENTS_PER_1K` | 否 | 单价（分 / 千 token）；都不填则按 0 计、目录标 `priced: false`，只受 `max_rounds` 约束 |
 | `SENSE_RUNTIME_<PROFILE>_TIMEOUT_MS` | 否 | 单次请求超时 |
 
-运行时 id 为 `api:<provider>:<model>`（模型名转小写，非法字符换成 `-`）。DashScope 端点自动带完整 Qwen `compat`，DeepSeek 自动带 `thinkingFormat: "deepseek"`。
+运行时 id 为 `api:<provider>:<model>`（模型名转小写，非法字符换成 `-`）。内置各厂商 `compat` 自动适配：DashScope / 阿里云百炼 MaaS 自动带 Qwen `compat`，DeepSeek 与 Kimi 自动带对应思考/消息兼容字段（含 `kimi-k3`），智谱 GLM 自动带 `thinkingFormat: "zai"`，xAI Grok 自动使用 `max_completion_tokens`；必要时可在 JSON 条目中用 `compat` 覆写。
 
 示例（值均为占位，勿提交真实 Key）：
 
@@ -102,9 +118,11 @@ SENSE_HTTP_ALLOWED_ORIGINS=https://<console-domain>
 
 未配置 `SENSE_LLM_*` 但开启了 HTTP 入口时，只跑 Chat、不认领队列任务。队列入口的任务类型（`SENSE_WORKER_JOB_TYPES`）不允许包含 `chat_turn`，启动即报错。
 
-## 本地演示 / 验收
+## 自检与本地演示
 
 ```bash
+npm run node:doctor             # 离线自检（校验核心变量、JSON 运行时配置、脱敏目录与本地 ACP 命令；零费用）
+npm run node:doctor -- --probe  # 额外探活本地 /v1/health 与各就绪厂商的 GET /models（零 token 计费）
 npm run demo:harness
 ```
 

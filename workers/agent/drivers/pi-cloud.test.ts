@@ -347,17 +347,76 @@ describe("PiCloudDriver cost and models", () => {
     expect(events.find((e): e is UsageEvent => e.type === "usage")?.costCents).toBe(2)
   })
 
-  it("gives DashScope endpoints the full explicit Qwen compat", () => {
+  it("pins explicit compat per provider (qwen/maas, deepseek, kimi, zhipu, xai, minimax) and allows overrides", () => {
     const qwen = buildPiModel(spec())
     expect(qwen.compat).toEqual({ thinkingFormat: "qwen", supportsDeveloperRole: false, supportsStore: false, supportsReasoningEffort: false, maxTokensField: "max_tokens" })
     expect(qwen).toMatchObject({ api: "openai-completions", reasoning: true, contextWindow: 131_072, maxTokens: 8192, cost: { input: 0, output: 0 } })
-    // Detected by host as well, whatever the provider key says.
+    // Detected by host as well, whatever the provider key says (including Aliyun MaaS endpoints).
     const gateway = buildPiModel(spec({ provider: "openai-compatible", baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1" }))
     expect(gateway.compat?.thinkingFormat).toBe("qwen")
+    const maas = buildPiModel(spec({ provider: "openai-compatible", baseUrl: "https://llm-test.cn-beijing.maas.aliyuncs.com/compatible-mode/v1" }))
+    expect(maas.compat?.thinkingFormat).toBe("qwen")
+
     const deepseek = buildPiModel(spec({ provider: "deepseek", model: "deepseek-reasoner", baseUrl: "https://api.deepseek.com/v1" }))
-    expect(deepseek.compat).toMatchObject({ thinkingFormat: "deepseek", supportsDeveloperRole: false })
-    expect(buildPiModel(spec({ provider: "kimi", baseUrl: "https://api.moonshot.cn/v1" })).compat).toEqual({ supportsDeveloperRole: false })
+    expect(deepseek.compat).toMatchObject({ thinkingFormat: "deepseek", supportsDeveloperRole: false, requiresReasoningContentOnAssistantMessages: true })
+
+    const kimiK2 = buildPiModel(spec({ provider: "kimi", model: "kimi-k2", baseUrl: "https://api.moonshot.cn/v1" }))
+    expect(kimiK2.compat).toEqual({
+      thinkingFormat: "deepseek",
+      supportsDeveloperRole: false,
+      supportsStore: false,
+      supportsReasoningEffort: false,
+      maxTokensField: "max_tokens",
+      requiresReasoningContentOnAssistantMessages: true,
+    })
+    const kimiK3 = buildPiModel(spec({ provider: "kimi", model: "kimi-k3", baseUrl: "https://api.moonshot.cn/v1" }))
+    expect(kimiK3.compat).toEqual({
+      thinkingFormat: "openai",
+      supportsDeveloperRole: false,
+      supportsStore: false,
+      supportsReasoningEffort: true,
+      maxTokensField: "max_tokens",
+      requiresReasoningContentOnAssistantMessages: true,
+    })
+
+    const zhipu = buildPiModel(spec({ provider: "zhipu", model: "glm-4-plus", baseUrl: "https://open.bigmodel.cn/api/paas/v4" }))
+    expect(zhipu.compat).toEqual({
+      thinkingFormat: "zai",
+      supportsDeveloperRole: false,
+      supportsStore: false,
+      supportsReasoningEffort: false,
+      maxTokensField: "max_tokens",
+    })
+
+    const xai = buildPiModel(spec({ provider: "xai", model: "grok-4", baseUrl: "https://api.x.ai/v1" }))
+    expect(xai.compat).toEqual({
+      supportsDeveloperRole: false,
+      supportsStore: false,
+      supportsReasoningEffort: false,
+      maxTokensField: "max_completion_tokens",
+    })
+
+    const minimax = buildPiModel(spec({ provider: "minimax", model: "MiniMax-Text-01", baseUrl: "https://api.minimax.chat/v1" }))
+    expect(minimax.compat).toEqual({
+      supportsDeveloperRole: false,
+      supportsStore: false,
+      supportsReasoningEffort: false,
+      maxTokensField: "max_tokens",
+    })
+
+    expect(buildPiModel(spec({ provider: "openai-compatible", baseUrl: "https://gateway.example.test/v1" })).compat).toEqual({
+      supportsDeveloperRole: false,
+    })
     expect(buildPiModel(spec({ provider: "openai-compatible", baseUrl: "https://api.openai.com/v1" })).compat).toBeUndefined()
+
+    const overridden = buildPiModel(
+      spec({
+        provider: "openai-compatible",
+        baseUrl: "https://api.openai.com/v1",
+        compat: { supportsReasoningEffort: true, maxTokensField: "max_tokens" },
+      }),
+    )
+    expect(overridden.compat).toEqual({ supportsReasoningEffort: true, maxTokensField: "max_tokens" })
   })
 
   it("refuses an incomplete spec", () => {

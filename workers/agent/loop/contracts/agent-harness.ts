@@ -8,6 +8,7 @@ export type CloudModelProviderKey =
   | "deepseek"
   | "zhipu"
   | "minimax"
+  | "xai"
   | "openai-compatible"
 
 export type LocalAgentCliKey =

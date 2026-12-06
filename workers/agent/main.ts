@@ -5,16 +5,19 @@
  *  - HTTP/SSE (entry/http.ts): chat turns; enabled only when SENSE_HTTP_PORT is set
  * The node reports its runtime catalog on startup and every 5 minutes.
  */
+import path from "node:path"
+
 import { createClient } from "@supabase/supabase-js"
 
 import { createSupabaseUserDataFactory, createSupabaseUserVerifier, NodeChatBackend } from "./backends/chat-db"
 import { NodeBackend, NodeVideoStoryboardStore, supabaseRpc } from "./backends/node-backend"
-import { buildLlmClientFromEnv, readHttpConfig, readWorkerConfig } from "./config"
+import { readHttpConfig, readWorkerConfig, resolveQueueLlmClient } from "./config"
 import { createAcpRuntimeFromEnv, readAcpCliSpecs } from "./drivers/acp-config"
 import { startCapabilityReporting } from "./entry/capabilities"
 import { createChatHttpServer, listen } from "./entry/http"
 import { consoleLogger, runWorkerLoop } from "./entry/queue"
 import { acpCatalogEntries, NodeRuntimeResolver } from "./entry/runtimes"
+import { loadNodeRuntimeConfig } from "./runtime-config"
 import { NodeCapabilityReporter, RuntimeRegistry } from "./runtime-registry"
 import { sourceFetcherFromEnv } from "./fetch-source"
 import { createVideoStoryboardHandler } from "./video-storyboard"
@@ -22,8 +25,22 @@ import { createVideoStoryboardHandler } from "./video-storyboard"
 async function main() {
   const config = readWorkerConfig()
   const http = readHttpConfig()
-  const generator = buildLlmClientFromEnv("SENSE_LLM")
-  if (!generator && !http) throw new Error("缺少 SENSE_LLM_* 生成模型配置（或设置 SENSE_HTTP_PORT 只运行 Chat 入口）")
+  const runtimeConfig = loadNodeRuntimeConfig()
+  const registry = new RuntimeRegistry(runtimeConfig.profiles)
+  const generatorResolved = resolveQueueLlmClient("SENSE_LLM", {
+    registry,
+    defaultProfile: runtimeConfig.defaults.generator,
+  })
+  const generator = generatorResolved.client
+  if (!generator && !http) {
+    throw new Error("缺少 SENSE_LLM_* 生成模型配置（或配置 runtimes.local.json defaults.generator / 设置 SENSE_HTTP_PORT 只运行 Chat 入口）")
+  }
+  consoleLogger.info("runtime config loaded", {
+    config_file: runtimeConfig.sources.configFile ? path.basename(runtimeConfig.sources.configFile) : null,
+    profiles: runtimeConfig.profiles.map((p) => p.profile),
+    disabled_count: runtimeConfig.disabledCount,
+    generator_source: generatorResolved.source,
+  })
 
   // Publishable key + node token only: the database resolves the node and scopes it to its organization.
   const client = createClient(config.supabaseUrl, config.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -37,7 +54,6 @@ async function main() {
   process.once("SIGTERM", () => stop("SIGTERM"))
 
   const nodeChat = new NodeChatBackend(rpc, config.nodeToken)
-  const registry = RuntimeRegistry.fromEnv()
   const acp = http ? createAcpRuntimeFromEnv({ nodeId: http.nodeId }) : null
   const acpSpecs = acp ? readAcpCliSpecs(process.env) : []
 
@@ -81,8 +97,16 @@ async function main() {
     )
   }
   if (generator) {
-    const evaluator = buildLlmClientFromEnv("SENSE_EVAL_LLM") ?? generator
-    if (evaluator === generator) consoleLogger.warn("evaluator uses the generator model; configure SENSE_EVAL_LLM_* for an independent evaluator")
+    const evalResolved = resolveQueueLlmClient("SENSE_EVAL_LLM", {
+      registry,
+      defaultProfile: runtimeConfig.defaults.evaluator,
+      allowUnavailableDefault: true,
+    })
+    if (evalResolved.warning) consoleLogger.warn(evalResolved.warning)
+    const evaluator = evalResolved.client ?? generator
+    if (!evalResolved.client || evalResolved.source === generatorResolved.source) {
+      consoleLogger.warn("evaluator uses the generator model; configure SENSE_EVAL_LLM_* or defaults.evaluator for an independent evaluator")
+    }
     tasks.push(
       runWorkerLoop({
         backend: new NodeBackend(rpc, config.nodeToken),

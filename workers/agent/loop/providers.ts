@@ -53,6 +53,15 @@ export const CLOUD_MODEL_PROVIDERS: readonly CloudModelProviderDefinition[] = [
     notes: "适合故事脚本、角色对话台词与拟人化表达。",
   },
   {
+    key: "xai",
+    name: "xAI (Grok)",
+    vendor: "xAI",
+    defaultBaseUrl: "https://api.x.ai/v1",
+    recommendedModels: ["grok-4", "grok-3", "grok-3-mini"],
+    supportsJsonSchema: true,
+    notes: "适合实时信息分析、长逻辑链推理与英文内容创作。",
+  },
+  {
     key: "openai-compatible",
     name: "通用 OpenAI 兼容网关",
     vendor: "自定义 / OneAPI / LiteLLM",

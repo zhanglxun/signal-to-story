@@ -38,11 +38,21 @@ export interface PiModelPricing {
   outputCentsPer1k: number
 }
 
-/** Plain description of one cloud runtime; the registry builds it from env, no pi types involved. */
+/** Plain compat override (zero pi-* types so runtime-registry / runtime-config stay decoupled). */
+export interface PiCompatOverride {
+  thinkingFormat?: "qwen" | "deepseek" | "zai" | "openai"
+  maxTokensField?: "max_tokens" | "max_completion_tokens"
+  supportsDeveloperRole?: boolean
+  supportsStore?: boolean
+  supportsReasoningEffort?: boolean
+  requiresReasoningContentOnAssistantMessages?: boolean
+}
+
+/** Plain description of one cloud runtime; the registry builds it from env or config, no pi types involved. */
 export interface PiRuntimeSpec {
   /** "api:<provider>:<model>" — matches runtimes[].id in the capability catalog. */
   runtimeId: string
-  /** Registry provider key, e.g. "qwen", "deepseek", "kimi", "zhipu", "minimax", "openai-compatible". */
+  /** Registry provider key, e.g. "qwen", "deepseek", "kimi", "zhipu", "minimax", "xai", "openai-compatible". */
   provider: string
   /** Model id sent to the provider, e.g. "qwen3.8-flash". */
   model: string
@@ -57,6 +67,8 @@ export interface PiRuntimeSpec {
   timeoutMs?: number
   /** Client-side retries of the provider SDK (before any token is streamed). Default 1. */
   maxRetries?: number
+  /** Optional compat overrides merged on top of provider defaults. */
+  compat?: PiCompatOverride
 }
 
 export interface PiCloudDriverOptions {
@@ -84,6 +96,46 @@ const DEEPSEEK_COMPAT: OpenAICompletionsCompat = {
   requiresReasoningContentOnAssistantMessages: true,
 }
 
+const KIMI_COMPAT: OpenAICompletionsCompat = {
+  thinkingFormat: "deepseek",
+  supportsDeveloperRole: false,
+  supportsStore: false,
+  supportsReasoningEffort: false,
+  maxTokensField: "max_tokens",
+  requiresReasoningContentOnAssistantMessages: true,
+}
+
+const KIMI_K3_COMPAT: OpenAICompletionsCompat = {
+  thinkingFormat: "openai",
+  supportsDeveloperRole: false,
+  supportsStore: false,
+  supportsReasoningEffort: true,
+  maxTokensField: "max_tokens",
+  requiresReasoningContentOnAssistantMessages: true,
+}
+
+const ZHIPU_COMPAT: OpenAICompletionsCompat = {
+  thinkingFormat: "zai",
+  supportsDeveloperRole: false,
+  supportsStore: false,
+  supportsReasoningEffort: false,
+  maxTokensField: "max_tokens",
+}
+
+const XAI_COMPAT: OpenAICompletionsCompat = {
+  supportsDeveloperRole: false,
+  supportsStore: false,
+  supportsReasoningEffort: false,
+  maxTokensField: "max_completion_tokens",
+}
+
+const MINIMAX_COMPAT: OpenAICompletionsCompat = {
+  supportsDeveloperRole: false,
+  supportsStore: false,
+  supportsReasoningEffort: false,
+  maxTokensField: "max_tokens",
+}
+
 function hostOf(baseUrl: string): string {
   try {
     return new URL(baseUrl).hostname.toLowerCase()
@@ -92,26 +144,71 @@ function hostOf(baseUrl: string): string {
   }
 }
 
+function hostMatches(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`)
+}
+
 export function isDashScopeEndpoint(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl">): boolean {
   const host = hostOf(spec.baseUrl)
-  return spec.provider === "qwen" || host.endsWith("dashscope.aliyuncs.com") || host.includes("dashscope")
+  return (
+    spec.provider === "qwen" ||
+    hostMatches(host, "dashscope.aliyuncs.com") ||
+    host.includes("dashscope") ||
+    hostMatches(host, "aliyuncs.com")
+  )
 }
 
 export function isDeepSeekEndpoint(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl">): boolean {
-  return spec.provider === "deepseek" || hostOf(spec.baseUrl).endsWith("deepseek.com")
+  return spec.provider === "deepseek" || hostMatches(hostOf(spec.baseUrl), "deepseek.com")
+}
+
+export function isKimiEndpoint(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl">): boolean {
+  const host = hostOf(spec.baseUrl)
+  return spec.provider === "kimi" || hostMatches(host, "moonshot.cn") || hostMatches(host, "moonshot.ai")
+}
+
+export function isZhipuEndpoint(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl">): boolean {
+  const host = hostOf(spec.baseUrl)
+  return spec.provider === "zhipu" || hostMatches(host, "bigmodel.cn") || hostMatches(host, "z.ai")
+}
+
+export function isXaiEndpoint(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl">): boolean {
+  return spec.provider === "xai" || hostMatches(hostOf(spec.baseUrl), "x.ai")
+}
+
+export function isMiniMaxEndpoint(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl">): boolean {
+  const host = hostOf(spec.baseUrl)
+  return (
+    spec.provider === "minimax" ||
+    hostMatches(host, "minimax.chat") ||
+    hostMatches(host, "minimaxi.com") ||
+    hostMatches(host, "minimax.io")
+  )
+}
+
+function baseCompatFor(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl"> & { model?: string }): OpenAICompletionsCompat | undefined {
+  if (isDashScopeEndpoint(spec)) return { ...QWEN_COMPAT }
+  if (isDeepSeekEndpoint(spec)) return { ...DEEPSEEK_COMPAT }
+  if (isKimiEndpoint(spec)) return spec.model && /^kimi-k3/i.test(spec.model) ? { ...KIMI_K3_COMPAT } : { ...KIMI_COMPAT }
+  if (isZhipuEndpoint(spec)) return { ...ZHIPU_COMPAT }
+  if (isXaiEndpoint(spec)) return { ...XAI_COMPAT }
+  if (isMiniMaxEndpoint(spec)) return { ...MINIMAX_COMPAT }
+  if (hostOf(spec.baseUrl) === "api.openai.com") return undefined
+  return { supportsDeveloperRole: false }
 }
 
 /**
- * pi-ai's detectCompat does not know DashScope: without the full explicit compat a reasoning model
- * gets `developer` instead of `system` and DashScope answers 400 (spike 4.2 #1). DeepSeek is detected
- * by host, but behind a gateway it would not be, so it is pinned too. Any other non-OpenAI endpoint
- * keeps the `system` role, the one every OpenAI-compatible server accepts.
+ * Resolves explicit pi-ai OpenAICompletionsCompat per provider/endpoint so non-OpenAI servers
+ * keep the `system` role and use the right thinking/token fields even behind a custom gateway.
  */
-export function piCompatFor(spec: Pick<PiRuntimeSpec, "provider" | "baseUrl">): OpenAICompletionsCompat | undefined {
-  if (isDashScopeEndpoint(spec)) return { ...QWEN_COMPAT }
-  if (isDeepSeekEndpoint(spec)) return { ...DEEPSEEK_COMPAT }
-  if (hostOf(spec.baseUrl) === "api.openai.com") return undefined
-  return { supportsDeveloperRole: false }
+export function piCompatFor(
+  spec: Pick<PiRuntimeSpec, "provider" | "baseUrl"> & { model?: string; compat?: PiCompatOverride },
+): OpenAICompletionsCompat | undefined {
+  const base = baseCompatFor(spec)
+  if (!spec.compat) return base
+  const override = Object.fromEntries(Object.entries(spec.compat).filter(([, v]) => v !== undefined)) as OpenAICompletionsCompat
+  if (Object.keys(override).length === 0) return base
+  return { ...(base ?? {}), ...override }
 }
 
 export function buildPiModel(spec: PiRuntimeSpec): Model<"openai-completions"> {
