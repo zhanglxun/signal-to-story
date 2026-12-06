@@ -83,8 +83,3 @@ export function normalizeKeyword(keyword: string | undefined) {
     .trim()
     .slice(0, MAX_KEYWORD_LENGTH)
 }
-
-export function compareEntries(a: SiteEntry, b: SiteEntry) {
-  if (a.published_at !== b.published_at) return a.published_at < b.published_at ? 1 : -1
-  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0
-}

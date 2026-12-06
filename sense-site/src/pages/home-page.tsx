@@ -1,52 +1,108 @@
-import { ArrowRightIcon } from "lucide-react"
-import { useMemo } from "react"
 import { Link } from "react-router"
 
-import { EntryGrid } from "@/components/site/entry-card"
-import { CardGridSkeleton, EmptyState, ErrorState } from "@/components/site/states"
-import { Button } from "@/components/ui/button"
-import { brandConfig } from "@/config/brand"
-import { useEntries, useSiteInfo } from "@/features/site-queries"
+import {
+  EntryCover,
+  EntryDate,
+  EntryGrid,
+  SectionHeading,
+} from "@/components/site/entry-card"
+import { EmptyState, ErrorState, LoadingState } from "@/components/site/states"
+import { entryFormats } from "@/contracts/site"
+import { useEntries } from "@/features/site-queries"
 import { usePageTitle } from "@/hooks/use-page-title"
 
 export function HomePage() {
   usePageTitle()
-  const site = useSiteInfo()
-  const latest = useEntries({ limit: 6 })
-  const entries = useMemo(() => latest.data?.pages.flatMap((page) => page.items) ?? [], [latest.data])
+  const entries = useEntries({ limit: 4 })
+  const [hero, ...recent] = entries.data?.pages[0].items ?? []
 
   return (
-    <div className="space-y-12">
-      <section className="space-y-4 pt-2">
-        <p className="text-sm text-muted-foreground">{brandConfig.englishName}</p>
-        <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-          {site.data?.name ?? brandConfig.productName}
-        </h1>
-        <p className="max-w-2xl text-base text-muted-foreground">{site.data?.description || brandConfig.tagline}</p>
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button nativeButton={false} render={<Link to="/explore" />}>
-            探索全部内容
-            <ArrowRightIcon />
-          </Button>
+    <>
+      <section className="editorial-intro">
+        <div>
+          <span className="editorial-kicker">SIGNAL TO STORY · EDITORIAL</span>
+          <h1>
+            世界很大，
+            <br />
+            <em>一起看清一点。</em>
+          </h1>
+          <p>
+            关注 AI、创作与真实世界。
+            <br />
+            从纷繁信息中，找到值得讲述的故事。
+          </p>
+          <Link className="editorial-button" to="/explore">
+            开始探索
+          </Link>
+        </div>
+        <div className="editorial-intro-aside">
+          <span>
+            THOUGHTS FOR
+            <br />
+            CURIOUS MINDS
+          </span>
+          <div>✳</div>
+          <p>
+            观察变化，理解当下。
+            <br />
+            然后，创造一点新的可能。
+          </p>
         </div>
       </section>
-
-      <section aria-labelledby="latest-heading" className="space-y-4">
-        <div className="flex items-end justify-between gap-4">
-          <h2 id="latest-heading" className="text-xl font-semibold">最新内容</h2>
-          <Link to="/explore" className="text-sm text-muted-foreground hover:text-foreground">查看全部</Link>
-        </div>
-        {latest.isPending ? (
-          <CardGridSkeleton />
-        ) : latest.isError ? (
-          <ErrorState message={latest.error.message} onRetry={() => void latest.refetch()} />
-        ) : entries.length === 0 ? (
-          <EmptyState>站点还没有上线的内容。</EmptyState>
+      <section className="editorial-section">
+        {entries.isPending ? (
+          <LoadingState label="正在加载内容" />
+        ) : entries.isError ? (
+          <ErrorState
+            message={entries.error.message}
+            onRetry={() => void entries.refetch()}
+          />
+        ) : hero ? (
+          <>
+            <SectionHeading
+              kicker="THE COVER STORY"
+              title="今天，先读这一篇"
+              to="/explore"
+              action="全部内容"
+            />
+            <Link className="editorial-hero-card" to={`/content/${hero.slug}`}>
+              <EntryCover entry={hero} />
+              <div className="editorial-hero-copy">
+                <span className="editorial-kicker">
+                  {entryFormats[hero.format]}
+                </span>
+                <h2>{hero.title}</h2>
+                {hero.summary.trim() && <p>{hero.summary}</p>}
+                <EntryDate entry={hero} className="editorial-hero-meta" />
+                <span className="editorial-text-link">阅读故事</span>
+              </div>
+            </Link>
+          </>
         ) : (
-          <EntryGrid entries={entries} />
+          <EmptyState title="还没有发布的内容">
+            新的故事发布后会显示在这里。
+          </EmptyState>
         )}
       </section>
-
-    </div>
+      {recent.length > 0 && (
+        <section className="editorial-section">
+          <SectionHeading
+            kicker="THE LATEST"
+            title="最近在读"
+            to="/explore"
+            action="查看全部"
+          />
+          <EntryGrid entries={recent} />
+        </section>
+      )}
+      <section className="editorial-endnote">
+        <span>✳</span>
+        <div>
+          <h2>保持好奇，继续创造。</h2>
+          <p>不止于知道发生了什么，更想和你一起探索接下来能做什么。</p>
+        </div>
+        <Link to="/about">关于我们</Link>
+      </section>
+    </>
   )
 }

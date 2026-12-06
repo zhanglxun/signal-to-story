@@ -1,19 +1,21 @@
 import { Link } from "react-router"
 
-import { Button } from "@/components/ui/button"
 import { usePageTitle } from "@/hooks/use-page-title"
 
-export function NotFoundPage({ message = "你访问的页面不存在，或内容已经下线。" }: { message?: string }) {
+export function NotFoundPage({
+  message = "它可能已经移动，或暂时不可用。",
+}: {
+  message?: string
+}) {
   usePageTitle("页面不存在")
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-20 text-center">
-      <p className="text-5xl font-semibold tracking-tight text-muted-foreground/60">404</p>
-      <h1 className="text-xl font-semibold">页面不存在</h1>
-      <p className="text-sm text-muted-foreground">{message}</p>
-      <div className="flex gap-2">
-        <Button nativeButton={false} render={<Link to="/" />}>回到首页</Button>
-        <Button variant="outline" nativeButton={false} render={<Link to="/explore" />}>探索内容</Button>
-      </div>
+    <div className="editorial-page-head">
+      <span className="editorial-kicker">NOT FOUND</span>
+      <h1>没有找到这个页面。</h1>
+      <p>{message}</p>
+      <Link className="editorial-text-link" to="/">
+        返回首页
+      </Link>
     </div>
   )
 }

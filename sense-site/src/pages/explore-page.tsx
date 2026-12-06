@@ -1,94 +1,141 @@
-import { SearchIcon } from "lucide-react"
-import { useMemo, useState, type FormEvent } from "react"
+import { Search } from "lucide-react"
 import { useSearchParams } from "react-router"
 
 import { EntryGrid } from "@/components/site/entry-card"
-import { CardGridSkeleton, EmptyState, ErrorState, NoResultsState } from "@/components/site/states"
+import {
+  CardGridSkeleton,
+  EmptyState,
+  ErrorState,
+  NoResultsState,
+} from "@/components/site/states"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { entryFormats, normalizeKeyword, type EntryFormat } from "@/contracts/site"
+import {
+  entryFormats,
+  MAX_KEYWORD_LENGTH,
+  normalizeKeyword,
+  type EntryFormat,
+} from "@/contracts/site"
 import { useEntries } from "@/features/site-queries"
 import { usePageTitle } from "@/hooks/use-page-title"
-import { cn } from "@/lib/utils"
 
-const isFormat = (v: string | null): v is EntryFormat => Boolean(v && v in entryFormats)
+const formats = Object.keys(entryFormats) as EntryFormat[]
 
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "rounded-full border px-3 py-1 text-sm transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-        active ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-      )}
-    >
-      {children}
-    </button>
-  )
+function isFormat(value: string | null): value is EntryFormat {
+  return value !== null && Object.hasOwn(entryFormats, value)
 }
 
 export function ExplorePage() {
   usePageTitle("探索")
   const [params, setParams] = useSearchParams()
-  const format = isFormat(params.get("format")) ? (params.get("format") as EntryFormat) : undefined
-  const keyword = normalizeKeyword(params.get("q") ?? "")
-  const [draft, setDraft] = useState(keyword)
+  const selected = params.get("format")
+  const format = isFormat(selected) ? selected : undefined
+  const keyword = normalizeKeyword(params.get("q") ?? undefined)
   const entries = useEntries({ format, keyword: keyword || undefined })
-  const items = useMemo(() => entries.data?.pages.flatMap((p) => p.items) ?? [], [entries.data])
-  const filtered = Boolean(format || keyword)
+  const items = entries.data?.pages.flatMap((page) => page.items) ?? []
 
-  // Filters live in the URL so the view is shareable and survives refresh.
-  const update = (key: string, value?: string) => {
+  function update(key: string, value?: string) {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
     setParams(next)
   }
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    update("q", normalizeKeyword(draft) || undefined)
-  }
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">探索</h1>
-        <p className="text-sm text-muted-foreground">按内容形式筛选，或搜索标题与摘要。</p>
+    <>
+      <header className="editorial-page-head">
+        <span className="editorial-kicker">THE READING ROOM</span>
+        <h1>发现值得读的故事。</h1>
+        <p>关于 AI、工作和创造，我们把观察与实践留在这里。</p>
       </header>
-      <form role="search" onSubmit={submit} className="flex max-w-xl gap-2">
-        <label htmlFor="explore-search" className="sr-only">搜索标题或摘要</label>
-        <Input id="explore-search" value={draft} maxLength={50} onChange={(e) => setDraft(e.target.value)} placeholder="搜索标题或摘要" />
-        <Button type="submit"><SearchIcon />搜索</Button>
+      <form
+        key={keyword}
+        role="search"
+        className="editorial-search"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const data = new FormData(event.currentTarget)
+          update("q", normalizeKeyword(String(data.get("q") ?? "")))
+        }}
+      >
+        <Search size={19} aria-hidden="true" />
+        <label className="sr-only" htmlFor="editorial-search">
+          搜索标题或摘要
+        </label>
+        <input
+          id="editorial-search"
+          name="q"
+          defaultValue={keyword}
+          maxLength={MAX_KEYWORD_LENGTH}
+          placeholder="搜索感兴趣的内容"
+        />
+        <button type="submit">搜索</button>
       </form>
-      <div className="space-y-3">
-        <fieldset className="flex flex-wrap items-center gap-2">
-          <legend className="sr-only">内容形式</legend>
-          <Chip active={!format} onClick={() => update("format")}>全部形式</Chip>
-          {(["article", "tutorial", "video", "resource"] as EntryFormat[]).map((f) => (
-            <Chip key={f} active={format === f} onClick={() => update("format", f)}>{entryFormats[f]}</Chip>
-          ))}
-        </fieldset>
+      <div className="editorial-filters" role="group" aria-label="内容形式">
+        <button
+          type="button"
+          aria-pressed={!format}
+          onClick={() => update("format")}
+        >
+          全部内容
+        </button>
+        {formats.map((value) => (
+          <button
+            type="button"
+            key={value}
+            aria-pressed={format === value}
+            onClick={() => update("format", value)}
+          >
+            {entryFormats[value]}
+          </button>
+        ))}
       </div>
       {entries.isPending ? (
         <CardGridSkeleton />
-      ) : entries.isError ? (
-        <ErrorState message={entries.error.message} onRetry={() => void entries.refetch()} />
+      ) : entries.isError && !entries.data ? (
+        <ErrorState
+          message={entries.error.message}
+          onRetry={() => void entries.refetch()}
+        />
       ) : items.length === 0 ? (
-        filtered ? <NoResultsState>换个关键词或清除筛选条件试试。</NoResultsState> : <EmptyState>站点还没有上线的内容。</EmptyState>
+        format || keyword ? (
+          <NoResultsState>换个关键词或清除筛选条件试试。</NoResultsState>
+        ) : (
+          <EmptyState title="还没有发布的内容">
+            新的故事发布后会显示在这里。
+          </EmptyState>
+        )
       ) : (
         <>
+          <h2 className="editorial-list-label">
+            {format ? entryFormats[format] : "全部内容"}
+          </h2>
           <EntryGrid entries={items} />
-          {entries.hasNextPage && (
-            <div className="flex justify-center">
-              <Button variant="outline" disabled={entries.isFetchingNextPage} onClick={() => void entries.fetchNextPage()}>
-                {entries.isFetchingNextPage ? "加载中…" : "加载更多"}
-              </Button>
+          {entries.isError ? (
+            <div className="mt-8">
+              <ErrorState
+                message={entries.error.message}
+                onRetry={() =>
+                  void (entries.isFetchNextPageError
+                    ? entries.fetchNextPage()
+                    : entries.refetch())
+                }
+              />
             </div>
+          ) : (
+            entries.hasNextPage && (
+              <div className="mt-8 flex justify-center">
+                <Button
+                  variant="outline"
+                  disabled={entries.isFetching}
+                  onClick={() => void entries.fetchNextPage()}
+                >
+                  {entries.isFetchingNextPage ? "加载中…" : "加载更多"}
+                </Button>
+              </div>
+            )
           )}
         </>
       )}
-    </div>
+    </>
   )
 }

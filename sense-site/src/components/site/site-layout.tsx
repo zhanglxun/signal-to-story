@@ -1,87 +1,108 @@
-import { MenuIcon, MoonIcon, SunIcon } from "lucide-react"
+import { BookOpen, Compass, Menu, Search, Sparkles, X } from "lucide-react"
 import { useState } from "react"
 import { Link, NavLink, Outlet } from "react-router"
 
-import { BrandMark } from "@/components/site/brand-mark"
-import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { brandConfig } from "@/config/brand"
-import { useTheme } from "@/features/theme/theme"
-import { cn } from "@/lib/utils"
+import { useSiteInfo } from "@/features/site-queries"
+import "./editorial.css"
 
-const primaryNav = [
-  { to: "/", label: "首页", end: true },
-  { to: "/explore", label: "探索" },
-] as const
-
-function navClass({ isActive }: { isActive: boolean }) {
-  return cn(
-    "rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-muted hover:text-foreground",
-    isActive ? "font-medium text-foreground" : "text-muted-foreground"
-  )
-}
-
-function ThemeToggle() {
-  const { theme, toggle } = useTheme()
-  return (
-    <Button variant="ghost" size="icon" onClick={toggle} aria-label={theme === "dark" ? "切换到浅色主题" : "切换到深色主题"}>
-      {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-    </Button>
-  )
-}
+const nav = [
+  { to: "/", label: "首页", icon: Sparkles, end: true },
+  { to: "/explore", label: "全部内容", icon: BookOpen },
+  { to: "/about", label: "关于我们", icon: Compass },
+]
 
 export function SiteLayout() {
   const [open, setOpen] = useState(false)
+  const site = useSiteInfo()
   return (
-    <div className="flex min-h-svh flex-col bg-background">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2">
+    <div className="editorial-shell">
+      <a className="sr-only focus:not-sr-only" href="#editorial-main">
         跳到正文
       </a>
-      <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-          <Link to="/" aria-label={`${brandConfig.productName} 首页`} className="shrink-0 rounded-md">
-            <BrandMark />
+      <aside className={`editorial-sidebar ${open ? "is-open" : ""}`}>
+        <div className="editorial-brand">
+          <Link to="/" onClick={() => setOpen(false)}>
+            <span className="editorial-brand-mark">✳</span>
+            <span>
+              Signal <i>to</i> Story<small>星火工厂 · 读者站</small>
+            </span>
           </Link>
-          <nav aria-label="主导航" className="hidden items-center gap-1 md:flex">
-            {primaryNav.map((item) => (
-              <NavLink key={item.to} to={item.to} end={"end" in item} className={navClass}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-1">
-            <ThemeToggle />
-            <Sheet open={open} onOpenChange={setOpen}>
-              <SheetTrigger render={<Button variant="ghost" size="icon" className="md:hidden" aria-label="打开菜单" />}>
-                <MenuIcon />
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72">
-                <SheetHeader>
-                  <SheetTitle>
-                    <BrandMark />
-                  </SheetTitle>
-                </SheetHeader>
-                <nav aria-label="移动端导航" className="flex flex-col gap-1 px-4">
-                  {primaryNav.map((item) => (
-                    <NavLink key={item.to} to={item.to} end={"end" in item} className={navClass} onClick={() => setOpen(false)}>
-                      {item.label}
-                    </NavLink>
-                  ))}
-                </nav>
-              </SheetContent>
-            </Sheet>
+          <button
+            className="editorial-close"
+            aria-label="关闭菜单"
+            onClick={() => setOpen(false)}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        <div className="editorial-nav-label">发现值得读的故事</div>
+        <nav aria-label="主导航" className="editorial-nav">
+          {nav.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              onClick={() => setOpen(false)}
+              className={({ isActive }) => (isActive ? "active" : "")}
+            >
+              <Icon size={17} />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="editorial-sidebar-note">
+          <span>一封来自未来的信</span>
+          <p>
+            在变化里保持好奇，
+            <br />
+            把想法变成真实的故事。
+          </p>
+          <Link to="/about">认识 Signal to Story</Link>
+        </div>
+        <div className="editorial-sidebar-foot">
+          READ CURIOUSLY. CREATE THOUGHTFULLY.
+        </div>
+      </aside>
+      {open && (
+        <button
+          className="editorial-overlay"
+          aria-label="关闭菜单"
+          onClick={() => setOpen(false)}
+        />
+      )}
+      <div className="editorial-main-wrap">
+        <header className="editorial-topbar">
+          <button
+            className="editorial-menu"
+            aria-label="打开菜单"
+            onClick={() => setOpen(true)}
+          >
+            <Menu size={21} />
+          </button>
+          <Link
+            to="/"
+            className="editorial-top-brand"
+            aria-label={site.data?.name ?? brandConfig.productName}
+          >
+            Signal to Story
+          </Link>
+          <span className="editorial-top-text">IDEAS INTO STORIES</span>
+          <Link className="editorial-top-search" to="/explore" aria-label="搜索内容">
+            <Search size={17} aria-hidden="true" /> <span>搜索内容</span>
+          </Link>
+        </header>
+        <main id="editorial-main" className="editorial-content">
+          <Outlet />
+        </main>
+        <footer className="editorial-footer">
+          <div>
+            <strong>Signal to Story</strong>
+            <p>让值得被看见的想法，成为故事。</p>
           </div>
-        </div>
-      </header>
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        <Outlet />
-      </main>
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:justify-between">
-          <span>{brandConfig.productName} · {brandConfig.tagline}</span>
-          <span>{brandConfig.copyrightText}</span>
-        </div>
-      </footer>
+          <span>星火工厂 · 阅读与创造</span>
+        </footer>
+      </div>
     </div>
   )
 }

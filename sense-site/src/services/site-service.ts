@@ -4,7 +4,6 @@ import type { EntryPage, EntryQuery, SiteEntry, SiteEntryBody, SiteInfo } from "
  * One read surface for every page, backed by Supabase Data API and RLS.
  */
 export interface SiteService {
-  readonly mode: "supabase" | "demo"
   getSite(): Promise<SiteInfo>
   listEntries(query: EntryQuery): Promise<EntryPage>
   getEntry(slug: string): Promise<SiteEntry | null>

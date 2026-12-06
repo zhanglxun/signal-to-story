@@ -39,7 +39,7 @@ npm run test:video-worker                                       # Python 视频 
 npm run demo:harness                                            # 出稿循环，使用假模型
 npm --prefix sense-console run typecheck && npm --prefix sense-console run lint
 npm --prefix sense-console run test && npm --prefix sense-console run build
-npm --prefix sense-site run dev:demo                            # 读者站演示模式
+npm --prefix sense-site run dev                                # 读者站（使用 Supabase 发布数据）
 ```
 
 完整的命令、实现状态和已知断层见 [docs/status.md](docs/status.md)。

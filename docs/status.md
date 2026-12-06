@@ -45,7 +45,7 @@ npm --prefix sense-console run test && npm --prefix sense-console run build
 npm --prefix sense-console run test:e2e -- e2e/console.spec.ts e2e/intake-http.spec.ts
 npm --prefix sense-site run typecheck && npm --prefix sense-site run lint
 npm --prefix sense-site run test && npm --prefix sense-site run build
-npm --prefix sense-site run dev:demo          # 读者站演示数据
+npm --prefix sense-site run dev                                # 读者站（使用 Supabase 发布数据）
 ```
 
 2026-11-25 实测（全部通过）：根目录 vitest **37 个文件 / 349 条**，Python 视频 worker **19 条**；`sense-console` vitest **36 个文件 / 210 条**与 Chat Playwright；`sense-site` vitest **5 个文件 / 29 条**；各项目 typecheck / lint / build 通过。

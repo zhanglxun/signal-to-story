@@ -37,7 +37,7 @@ const text = (v: unknown) => (typeof v === "string" ? v : "")
 
 export function mapEntry(row: EntryRow): SiteEntry {
   const meta = row.published_meta ?? {}
-  const format = text(meta.format) in entryFormats ? (text(meta.format) as EntryFormat) : "article"
+  const format = Object.hasOwn(entryFormats, text(meta.format)) ? (text(meta.format) as EntryFormat) : "article"
   const cover = text(meta.cover_url)
   return {
     id: row.id,
@@ -61,10 +61,10 @@ export function sanitizeBody(markdown: string, meta: Meta | null): SiteEntryBody
       (m): m is SiteEntryBody["media"][number] =>
         typeof m === "object" && m !== null && "url" in m && isSafeMediaUrl(String((m as { url: unknown }).url))
     ),
-    source_refs: refs.filter(
-      (r): r is SiteEntryBody["source_refs"][number] =>
-        typeof r === "object" && r !== null && "url" in r && /^https:/i.test(String((r as { url: unknown }).url))
-    ),
+    source_refs: refs.flatMap((ref) => {
+      if (!ref || typeof ref !== "object" || !isSafeMediaUrl(text(ref.url))) return []
+      return [{ url: text(ref.url), title: text(ref.title) }]
+    }),
   }
 }
 
@@ -79,8 +79,6 @@ export function createSupabaseSiteService(client: SupabaseClient | null = getSit
   }
 
   return {
-    mode: "supabase",
-
     async getSite() {
       return { name: siteEnv.siteName, description: siteEnv.siteDescription }
     },

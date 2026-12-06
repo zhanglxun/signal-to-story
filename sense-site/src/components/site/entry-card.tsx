@@ -1,48 +1,93 @@
-import { PlayCircleIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import { EntryBadges } from "@/components/site/entry-meta"
-import type { SiteEntry } from "@/contracts/site"
+import { entryFormats, type SiteEntry } from "@/contracts/site"
 import { formatDate } from "@/lib/format"
-import { isSafeMediaUrl } from "@/lib/markdown"
+import { cn } from "@/lib/utils"
 
-export function EntryCover({ entry, className = "" }: { entry: SiteEntry; className?: string }) {
-  if (entry.cover_url && isSafeMediaUrl(entry.cover_url))
-    return <img src={entry.cover_url} alt={entry.cover_alt} loading="lazy" referrerPolicy="no-referrer" className={`aspect-[16/9] w-full object-cover ${className}`} />
+export function EntryCover({
+  entry,
+  small = false,
+}: {
+  entry: SiteEntry
+  small?: boolean
+}) {
   return (
-    <div aria-hidden className={`relative grid aspect-[16/9] w-full place-items-center overflow-hidden bg-gradient-to-br from-muted to-secondary ${className}`}>
-      <span className="px-6 text-center text-sm font-medium text-muted-foreground/80 line-clamp-2">{entry.title}</span>
-      {entry.format === "video" && <PlayCircleIcon className="absolute right-3 bottom-3 size-6 text-foreground/60" />}
+    <div className={cn("editorial-art", small && "editorial-art-small")}>
+      {entry.cover_url ? (
+        <img
+          className="editorial-cover"
+          src={entry.cover_url}
+          alt={entry.cover_alt}
+          loading={small ? "lazy" : undefined}
+        />
+      ) : (
+        <div aria-hidden="true" className="contents">
+          <span className="art-orbit orbit-one" />
+          <span className="art-orbit orbit-two" />
+          <span className="art-core">✳</span>
+          <span className="art-caption">SIGNAL / STORY</span>
+        </div>
+      )}
     </div>
   )
 }
 
-export function EntryCard({ entry }: { entry: SiteEntry }) {
+export function EntryDate({
+  entry,
+  className,
+}: {
+  entry: SiteEntry
+  className?: string
+}) {
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-foreground/25">
-      <EntryCover entry={entry} />
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
-        <EntryBadges entry={entry} />
-        <h3 className="text-base leading-snug font-semibold">
-          <Link to={`/content/${entry.slug}`} className="after:absolute after:inset-0 focus-visible:outline-none">
-            {entry.title}
-          </Link>
-        </h3>
-        <p className="line-clamp-3 text-sm text-muted-foreground">{entry.summary}</p>
-        <time dateTime={entry.published_at} className="mt-auto pt-1 text-xs text-muted-foreground">
-          {formatDate(entry.published_at)}
-        </time>
-      </div>
-    </article>
+    <time className={className} dateTime={entry.published_at}>
+      {formatDate(entry.published_at)}
+    </time>
   )
 }
 
 export function EntryGrid({ entries }: { entries: SiteEntry[] }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="editorial-card-grid">
       {entries.map((entry) => (
-        <EntryCard key={entry.id} entry={entry} />
+        <Link
+          key={entry.id}
+          className="editorial-article-card"
+          to={`/content/${entry.slug}`}
+        >
+          <EntryCover entry={entry} small />
+          <div className="editorial-card-meta">
+            {entryFormats[entry.format]}
+          </div>
+          <h3>{entry.title}</h3>
+          {entry.summary.trim() && <p>{entry.summary}</p>}
+          <EntryDate entry={entry} className="editorial-card-date" />
+        </Link>
       ))}
+    </div>
+  )
+}
+
+export function SectionHeading({
+  kicker,
+  title,
+  to,
+  action,
+}: {
+  kicker: string
+  title: string
+  to: string
+  action: string
+}) {
+  return (
+    <div className="editorial-section-heading">
+      <div>
+        <span className="editorial-kicker">{kicker}</span>
+        <h2>{title}</h2>
+      </div>
+      <Link className="editorial-text-link" to={to}>
+        {action}
+      </Link>
     </div>
   )
 }

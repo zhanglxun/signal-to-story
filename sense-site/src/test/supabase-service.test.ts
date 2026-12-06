@@ -61,12 +61,13 @@ describe("supabase site service", () => {
     expect(String(or.args[0])).toBe("published_title.ilike.*a b published at is null*,published_meta->>summary.ilike.*a b published at is null*")
   })
 
-  it("filters unsafe media out of bodies", async () => {
-    const meta = { media: [{ kind: "video", url: "javascript:alert(1)" }, { kind: "video", url: "https://v.example/a.mp4" }], source_refs: [{ title: "t", url: "http://x" }] }
+  it("keeps safe media and source references in published bodies", async () => {
+    const ref = { title: "项目文档", url: "https://example.com/docs" }
+    const meta = { media: [{ kind: "video", url: "javascript:alert(1)" }, { kind: "video", url: "https://v.example/a.mp4" }], source_refs: [{ title: "t", url: "http://x" }, ref] }
     const { client } = fakeClient({ content_documents: { data: { published_body: "x", published_meta: meta }, error: null } })
     const body = await createSupabaseSiteService(client).readEntry(entry)
     expect(body.media.map((m) => m.url)).toEqual(["https://v.example/a.mp4"])
-    expect(body.source_refs).toEqual([])
+    expect(body.source_refs).toEqual([ref])
   })
 
   it("treats a missing body as unpublished", async () => {
