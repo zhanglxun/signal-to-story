@@ -7,6 +7,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import { runtimeStatusHint } from "@/modules/chat/services/runtime-catalog-service"
 import type { RuntimeEntry, RuntimeNodeCatalog } from "@/modules/chat/types"
 
 type NodeState = NonNullable<RuntimeNodeCatalog["state"]>
@@ -145,7 +146,7 @@ export function RuntimeNodeGroups({ kind, nodes, isLoading, error, emptyTitle, e
                         <TableCell>{runtime.capabilities.sessions ? "支持" : "—"}</TableCell>
                       )}
                       <TableCell>
-                        <Badge variant={runtimeStatusVariant[runtime.status]}>{runtimeStatusLabel[runtime.status]}</Badge>
+                        <Badge variant={runtimeStatusVariant[runtime.status]}>{runtimeStatusHint(runtime) ?? runtimeStatusLabel[runtime.status]}</Badge>
                       </TableCell>
                     </TableRow>
                   ))}

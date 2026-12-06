@@ -374,4 +374,29 @@ describe("ChatPage with the node catalog", () => {
     await waitFor(() => expect(selector).toHaveTextContent("DeepSeek B"))
     expect(screen.getByText(/上次使用的运行时（api:qwen:qwen3.8-flash）当前不可用/)).toBeInTheDocument()
   })
+
+  it("switches chat persona and saves persona_key / custom_prompt on the session", async () => {
+    const user = userEvent.setup()
+    const { store } = renderChatPage("/chat", { catalogLoader: async () => REAL_LIKE_CATALOG })
+    const selector = await screen.findByRole("button", { name: "选择模型或本地 CLI" })
+    await waitFor(() => expect(selector).toHaveTextContent("千问 Flash"))
+
+    const personaBtn = screen.getByRole("button", { name: "选择对话角色设定" })
+    expect(personaBtn).toHaveTextContent("通用助手")
+
+    await user.click(personaBtn)
+    await user.click(await screen.findByRole("option", { name: /自定义角色提示词/ }))
+    const customInput = await screen.findByLabelText("自定义角色提示词")
+    await user.type(customInput, "你是极简技术顾问")
+    await user.click(screen.getByRole("button", { name: "应用角色" }))
+
+    await waitFor(async () => {
+      expect(personaBtn).toHaveTextContent("自定义角色")
+      const s1 = (await store.listSessions("mock-org-1")).find((s) => s.id === "mock-session-1")
+      expect(s1?.runtimeConfig).toMatchObject({
+        persona_key: "custom",
+        custom_prompt: "你是极简技术顾问",
+      })
+    })
+  })
 })

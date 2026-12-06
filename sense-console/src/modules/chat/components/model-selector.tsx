@@ -32,8 +32,12 @@ import {
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import {
+  groupRuntimesByAccess,
   isRuntimeSelectable,
   nodeUnavailableReason,
+  RUNTIME_ACCESS_GROUP_LABEL,
+  runtimeAccessTag,
+  runtimeStatusHint,
 } from "@/modules/chat/services/runtime-catalog-service"
 import type {
   RuntimeEntry,
@@ -125,7 +129,7 @@ export function ModelSelector({
           <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
         </PopoverTrigger>
 
-        <PopoverContent align="start" className="w-80 p-0">
+        <PopoverContent align="start" className="w-96 p-0">
           <Command>
             <CommandInput placeholder="搜索云端模型或本地 CLI…" />
             <CommandList>
@@ -135,24 +139,35 @@ export function ModelSelector({
                   还没有执行节点上报运行时。请先启动 workers/agent 节点。
                 </div>
               )}
-              {catalog.map((node) => {
+              {catalog.flatMap((node) => {
                 const nodeReason = nodeUnavailableReason(node)
-                return (
+                const showNodeLabel = catalog.length > 1 || Boolean(nodeReason)
+                return groupRuntimesByAccess(node).map((group) => (
                   <CommandGroup
-                    key={node.nodeId}
-                    heading={`${node.nodeName}${nodeReason ? `（${nodeReason}）` : ""}`}
+                    key={`${node.nodeId}:${group.mode}`}
+                    heading={
+                      <span className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span>{RUNTIME_ACCESS_GROUP_LABEL[group.mode]}</span>
+                        {showNodeLabel && (
+                          <span className="font-normal text-muted-foreground/80">
+                            {`${node.nodeName}${nodeReason ? `（${nodeReason}）` : ""}`}
+                          </span>
+                        )}
+                      </span>
+                    }
                   >
-                    {node.runtimes.map((runtime) => {
+                    {group.runtimes.map((runtime) => {
                       const isAvailable = isRuntimeSelectable(node, runtime)
                       const isSelected =
                         selected?.node.nodeId === node.nodeId &&
                         selected?.runtime.id === runtime.id
                       const ctx = formatContextWindow(runtime.contextWindow)
+                      const statusHint = runtimeStatusHint(runtime)
 
                       return (
                         <CommandItem
                           key={`${node.nodeId}:${runtime.id}`}
-                          value={`${node.nodeName} ${runtime.label} ${runtime.provider} ${runtime.model}`}
+                          value={`${node.nodeName} ${runtime.label} ${runtime.provider} ${runtime.model} ${RUNTIME_ACCESS_GROUP_LABEL[group.mode]}`}
                           disabled={!isAvailable}
                           onSelect={() => {
                             if (!isAvailable) return
@@ -175,11 +190,8 @@ export function ModelSelector({
                                 {runtime.label}
                               </div>
                               <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
-                                <span>{runtime.kind.toUpperCase()}</span>
+                                <span>{runtimeAccessTag(runtime)}</span>
                                 {ctx && <span>· {ctx}</span>}
-                                <span>
-                                  · {runtime.priced ? "计费" : "本地/订阅"}
-                                </span>
                               </div>
                             </div>
                           </div>
@@ -195,12 +207,12 @@ export function ModelSelector({
                                 )}
                                 {nodeReason}
                               </Badge>
-                            ) : runtime.status !== "ready" ? (
+                            ) : statusHint ? (
                               <Badge
                                 variant="outline"
                                 className="h-4 px-1.5 text-[10px]"
                               >
-                                未就绪
+                                {statusHint}
                               </Badge>
                             ) : isSelected ? (
                               <CheckIcon className="size-3.5 text-primary" />
@@ -210,7 +222,7 @@ export function ModelSelector({
                       )
                     })}
                   </CommandGroup>
-                )
+                ))
               })}
             </CommandList>
           </Command>

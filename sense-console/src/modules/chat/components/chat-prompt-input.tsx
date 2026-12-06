@@ -21,9 +21,11 @@ import {
 import { parseCaptureInput } from "@/contracts/quick-capture"
 import { cn } from "@/lib/utils"
 import { ModelSelector } from "@/modules/chat/components/model-selector"
+import { PersonaSelector } from "@/modules/chat/components/persona-selector"
 import { SLASH_COMMANDS } from "@/modules/chat/services/chat-commands-service"
 import type {
   ChatContextRefPart,
+  ChatPersonaKey,
   ContextRefOption,
   RuntimeEntry,
   RuntimeNodeCatalog,
@@ -44,6 +46,9 @@ export interface ChatPromptInputProps {
   thinkingEffort: ThinkingEffort
   onSelectRuntime: (node: RuntimeNodeCatalog, runtime: RuntimeEntry) => void
   onThinkingEffortChange: (effort: ThinkingEffort) => void
+  personaKey?: ChatPersonaKey
+  customPrompt?: string
+  onPersonaChange?: (personaKey: ChatPersonaKey, customPrompt: string) => void
   isStreaming: boolean
   isStopping?: boolean
   disabled?: boolean
@@ -290,6 +295,15 @@ export function ChatPromptInput(props: ChatPromptInputProps) {
               onThinkingEffortChange={props.onThinkingEffortChange}
               disabled={props.isStreaming || props.disabled}
             />
+
+            {props.onPersonaChange && (
+              <PersonaSelector
+                personaKey={props.personaKey ?? "general"}
+                customPrompt={props.customPrompt ?? ""}
+                onChange={props.onPersonaChange}
+                disabled={props.isStreaming || props.disabled}
+              />
+            )}
 
             <InputGroupButton
               type="button"

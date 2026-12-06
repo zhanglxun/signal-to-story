@@ -187,6 +187,23 @@ function resolveBaseUrlRef(raw: string | undefined, env: NodeJS.ProcessEnv, fiel
   return validateHttpUrl(trimmed, fieldName)
 }
 
+function queueCredentialFor(
+  providerKey: string,
+  env: NodeJS.ProcessEnv,
+): { apiKey: string; baseUrl?: string } | null {
+  for (const prefix of ["SENSE_LLM", "SENSE_EVAL_LLM"] as const) {
+    const driver = (env[`${prefix}_DRIVER`] ?? "cloud").trim().toLowerCase()
+    if (driver === "cli") continue
+    if (env[`${prefix}_PROVIDER`]?.trim() !== providerKey) continue
+    const apiKey = env[`${prefix}_API_KEY`]?.trim()
+    if (!apiKey) continue
+    const rawUrl = env[`${prefix}_BASE_URL`]?.trim()
+    const baseUrl = rawUrl ? validateHttpUrl(rawUrl, `${prefix}_BASE_URL`) : undefined
+    return { apiKey, ...(baseUrl ? { baseUrl } : {}) }
+  }
+  return null
+}
+
 function normalizeCompat(compat: z.infer<typeof CompatSchema> | undefined): PiCompatOverride | undefined {
   if (!compat) return undefined
   const entries = Object.entries(compat).filter(([, v]) => v !== undefined)
@@ -259,14 +276,18 @@ export function parseRuntimeConfigJson(
     seenRuntimeIds.add(runtimeId)
 
     const providerPrefix = `SENSE_PROVIDER_${envKey(providerDef.key)}_`
-    const apiKey =
+    const explicitKey =
       resolveKeyFromRef(item, env) ??
       resolveKeyFromRef(providerCfg, env) ??
       (env[`${providerPrefix}API_KEY`]?.trim() || "")
+    // A key already set for the draft queue (SENSE_LLM_* / SENSE_EVAL_LLM_*) with the same provider is reused,
+    // so one provider key does not have to be written twice.
+    const queueCredential = explicitKey ? null : queueCredentialFor(providerDef.key, env)
+    const apiKey = explicitKey || queueCredential?.apiKey || ""
 
     const envBaseUrlRaw = env[`${providerPrefix}BASE_URL`]?.trim()
     const envBaseUrl = envBaseUrlRaw ? validateHttpUrl(envBaseUrlRaw, `${providerPrefix}BASE_URL`) : undefined
-    const baseUrl = itemBaseUrl ?? providerCfgBaseUrl ?? envBaseUrl ?? providerDef.defaultBaseUrl
+    const baseUrl = itemBaseUrl ?? providerCfgBaseUrl ?? envBaseUrl ?? queueCredential?.baseUrl ?? providerDef.defaultBaseUrl
 
     const pricing: PiModelPricing | null =
       !item.pricing || (item.pricing.inputCentsPer1k === undefined && item.pricing.outputCentsPer1k === undefined)

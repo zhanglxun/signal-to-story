@@ -137,12 +137,21 @@ export type ChatStreamEvent =
       status: ChatMessageStatus
     }
 
+export type ChatPersonaKey =
+  | "general"
+  | "editorial"
+  | "coding"
+  | "research"
+  | "custom"
+
 export interface ChatRuntimeConfig {
   node_id?: string
   runtime_id?: string
   driver_kind?: "api" | "acp" | "exec"
   model?: string
   thinking_effort?: ThinkingEffort
+  persona_key?: ChatPersonaKey
+  custom_prompt?: string
 }
 
 export interface ChatSession {

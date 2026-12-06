@@ -343,4 +343,40 @@ describe("localClis configuration and env override", () => {
     ])
     expect(loaded.sources.envLocalClis).toEqual(["acp:grok"])
   })
+
+  it("reuses SENSE_LLM_* / SENSE_EVAL_LLM_* API key and baseUrl when provider key matches", () => {
+    const parsed = parseRuntimeConfigJson(
+      JSON.stringify({
+        version: 1,
+        providers: {
+          deepseek: { apiKey: "${SENSE_PROVIDER_DEEPSEEK_API_KEY}" },
+        },
+        runtimes: [
+          { profile: "deepseek_chat", provider: "deepseek", model: "deepseek-chat" },
+          { profile: "deepseek_reasoner", provider: "deepseek", model: "deepseek-reasoner", reasoning: true },
+        ],
+      }),
+      {
+        env: {
+          SENSE_EVAL_LLM_DRIVER: "cloud",
+          SENSE_EVAL_LLM_PROVIDER: "deepseek",
+          SENSE_EVAL_LLM_API_KEY: FAKE_DS_KEY,
+          SENSE_EVAL_LLM_BASE_URL: "https://api.deepseek.com",
+        },
+      },
+    )
+
+    expect(parsed.profiles).toHaveLength(2)
+    expect(parsed.profiles[0]).toMatchObject({
+      profile: "deepseek_chat",
+      apiKey: FAKE_DS_KEY,
+      baseUrl: "https://api.deepseek.com",
+      status: "ready",
+    })
+    expect(parsed.profiles[1]).toMatchObject({
+      profile: "deepseek_reasoner",
+      apiKey: FAKE_DS_KEY,
+      status: "ready",
+    })
+  })
 })

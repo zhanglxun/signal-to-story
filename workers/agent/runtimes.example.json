@@ -114,6 +114,16 @@
       "key": "pi",
       "protocol": "pi-rpc",
       "enabled": false
+    },
+    {
+      "key": "codex",
+      "protocol": "acp",
+      "enabled": false
+    },
+    {
+      "key": "claude",
+      "protocol": "acp",
+      "enabled": false
     }
   ]
 }

@@ -48,6 +48,7 @@ import { createMockChatTransport } from "@/modules/chat/transport/mock-transport
 import { type ChatTransport, isMockChatMode } from "@/modules/chat/transport/transport"
 import type {
   ChatContextRefPart,
+  ChatPersonaKey,
   ChatRuntimeConfig,
   ContextRefOption,
   RuntimeEntry,
@@ -55,6 +56,14 @@ import type {
   SlashCardItem,
   ThinkingEffort,
 } from "@/modules/chat/types"
+
+const VALID_PERSONAS = new Set<ChatPersonaKey>([
+  "general",
+  "editorial",
+  "coding",
+  "research",
+  "custom",
+])
 
 /** How often the node catalog is re-read (online state follows runner_nodes.last_seen_at). */
 const CATALOG_REFRESH_MS = 30_000
@@ -65,14 +74,20 @@ async function loadMockCatalog(): Promise<RuntimeNodeCatalog[]> {
 
 function runtimeConfigOf(
   target: SelectedRuntimeTarget,
-  thinkingEffort: ThinkingEffort
+  thinkingEffort: ThinkingEffort,
+  persona?: { personaKey: ChatPersonaKey; customPrompt: string }
 ): ChatRuntimeConfig {
+  const customTrimmed = persona?.customPrompt?.trim() ?? ""
   return {
     node_id: target.node.nodeId,
     runtime_id: target.runtime.id,
     driver_kind: target.runtime.kind,
     model: target.runtime.model,
     thinking_effort: thinkingEffort,
+    ...(persona && (persona.personaKey !== "general" || customTrimmed)
+      ? { persona_key: persona.personaKey }
+      : {}),
+    ...(customTrimmed ? { custom_prompt: customTrimmed } : {}),
   }
 }
 
@@ -208,6 +223,9 @@ export function ChatPage(props: ChatPageProps = {}) {
   const [manualNodeId, setManualNodeId] = useState<string | null>(null)
   const [manualRuntimeId, setManualRuntimeId] = useState<string | null>(null)
   const [manualThinking, setManualThinking] = useState<ThinkingEffort>("low")
+  const [manualPersonaKey, setManualPersonaKey] = useState<ChatPersonaKey | null>(null)
+  const [manualCustomPrompt, setManualCustomPrompt] = useState<string | null>(null)
+  const pendingConfigSaveRef = useRef<Promise<unknown> | null>(null)
 
   const savedConfig = activeSession?.runtimeConfig
   const resolvedTarget = useMemo(() => {
@@ -234,6 +252,13 @@ export function ChatPage(props: ChatPageProps = {}) {
   const selectedRuntimeId = resolvedTarget?.runtime.id ?? null
   const thinkingEffort: ThinkingEffort =
     manualRuntimeId !== null ? manualThinking : savedConfig?.thinking_effort ?? "low"
+  const savedPersonaKey: ChatPersonaKey =
+    savedConfig?.persona_key && VALID_PERSONAS.has(savedConfig.persona_key)
+      ? savedConfig.persona_key
+      : "general"
+  const personaKey: ChatPersonaKey = manualPersonaKey ?? savedPersonaKey
+  const customPrompt: string =
+    manualCustomPrompt !== null ? manualCustomPrompt : savedConfig?.custom_prompt ?? ""
 
   // A turn can start in a session created moments earlier (first send), so the settle callback
   // compares against the latest active session, not the one captured when the turn began.
@@ -308,6 +333,8 @@ export function ChatPage(props: ChatPageProps = {}) {
       turnState.clearError()
       setManualNodeId(null)
       setManualRuntimeId(null)
+      setManualPersonaKey(null)
+      setManualCustomPrompt(null)
       sessionState.setActiveSessionId(sessionId)
     },
     [sessionState, turnState]
@@ -319,17 +346,27 @@ export function ChatPage(props: ChatPageProps = {}) {
     }
     turnState.clearError()
     const created = await sessionState.createNewSession({
-      runtimeConfig: resolvedTarget ? runtimeConfigOf(resolvedTarget, thinkingEffort) : undefined,
+      runtimeConfig: resolvedTarget
+        ? runtimeConfigOf(resolvedTarget, thinkingEffort, { personaKey, customPrompt })
+        : personaKey !== "general" || customPrompt.trim()
+          ? {
+              persona_key: personaKey,
+              ...(customPrompt.trim() ? { custom_prompt: customPrompt.trim() } : {}),
+            }
+          : undefined,
     })
     setManualNodeId(null)
     setManualRuntimeId(null)
+    setManualPersonaKey(null)
+    setManualCustomPrompt(null)
     return created
-  }, [resolvedTarget, sessionState, thinkingEffort, turnState])
+  }, [customPrompt, personaKey, resolvedTarget, sessionState, thinkingEffort, turnState])
 
   const persistRuntimeConfig = useCallback(
     (config: ChatRuntimeConfig) => {
       if (!activeSessionId) return
-      void sessionState.setSessionRuntimeConfig(activeSessionId, config).catch(() => undefined)
+      const p = sessionState.setSessionRuntimeConfig(activeSessionId, config).catch(() => undefined)
+      pendingConfigSaveRef.current = p
     },
     [activeSessionId, sessionState]
   )
@@ -340,9 +377,11 @@ export function ChatPage(props: ChatPageProps = {}) {
       setManualRuntimeId(runtime.id)
       const nextEffort: ThinkingEffort = runtime.capabilities.reasoning ? thinkingEffort : "off"
       setManualThinking(nextEffort)
-      persistRuntimeConfig(runtimeConfigOf({ node, runtime }, nextEffort))
+      persistRuntimeConfig(
+        runtimeConfigOf({ node, runtime }, nextEffort, { personaKey, customPrompt })
+      )
     },
-    [persistRuntimeConfig, thinkingEffort]
+    [customPrompt, persistRuntimeConfig, personaKey, thinkingEffort]
   )
 
   const handleThinkingChange = useCallback(
@@ -352,9 +391,35 @@ export function ChatPage(props: ChatPageProps = {}) {
         setManualNodeId(resolvedTarget.node.nodeId)
         setManualRuntimeId(resolvedTarget.runtime.id)
       }
-      if (resolvedTarget) persistRuntimeConfig(runtimeConfigOf(resolvedTarget, effort))
+      if (resolvedTarget) {
+        persistRuntimeConfig(
+          runtimeConfigOf(resolvedTarget, effort, { personaKey, customPrompt })
+        )
+      }
     },
-    [manualRuntimeId, persistRuntimeConfig, resolvedTarget]
+    [customPrompt, manualRuntimeId, persistRuntimeConfig, personaKey, resolvedTarget]
+  )
+
+  const handlePersonaChange = useCallback(
+    (nextKey: ChatPersonaKey, nextCustom: string) => {
+      setManualPersonaKey(nextKey)
+      setManualCustomPrompt(nextCustom)
+      if (resolvedTarget) {
+        persistRuntimeConfig(
+          runtimeConfigOf(resolvedTarget, thinkingEffort, {
+            personaKey: nextKey,
+            customPrompt: nextCustom,
+          })
+        )
+      } else if (activeSessionId) {
+        persistRuntimeConfig({
+          ...(savedConfig ?? {}),
+          persona_key: nextKey,
+          ...(nextCustom.trim() ? { custom_prompt: nextCustom.trim() } : { custom_prompt: undefined }),
+        })
+      }
+    },
+    [activeSessionId, persistRuntimeConfig, resolvedTarget, savedConfig, thinkingEffort]
   )
 
   const turnTarget = useCallback((target: SelectedRuntimeTarget) => {
@@ -378,6 +443,8 @@ export function ChatPage(props: ChatPageProps = {}) {
       if (!sid) {
         const created = await handleCreateSession()
         sid = created.id
+      } else if (pendingConfigSaveRef.current) {
+        await pendingConfigSaveRef.current
       }
       await turnState.sendTurn({
         sessionId: sid,
@@ -403,6 +470,8 @@ export function ChatPage(props: ChatPageProps = {}) {
           const created = await sessionState.clearIntoNewSession(activeSession)
           setManualNodeId(null)
           setManualRuntimeId(null)
+          setManualPersonaKey(null)
+          setManualCustomPrompt(null)
           setSlashCardsBySession((prev) => ({ ...prev, [created.id]: [] }))
           toast.success("已开启新会话（继承当前事项与引擎配置）")
           return
@@ -731,6 +800,9 @@ export function ChatPage(props: ChatPageProps = {}) {
             thinkingEffort={thinkingEffort}
             onSelectRuntime={handleSelectRuntime}
             onThinkingEffortChange={handleThinkingChange}
+            personaKey={personaKey}
+            customPrompt={customPrompt}
+            onPersonaChange={handlePersonaChange}
             isStreaming={isTurnBusy}
             isStopping={Boolean(
               turnState.activeTurn?.isStopping ||

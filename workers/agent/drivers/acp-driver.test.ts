@@ -561,7 +561,7 @@ describe("ACP known CLI specs and sandbox defaults", () => {
 
     const grokSpec = specs[2]
     const grokEnv = buildAcpEnv(BASE_ENV, grokSpec.extraEnv, grokSpec.defaultEnv)
-    expect(grokEnv.GROK_SANDBOX).toBe("enabled")
+    expect(grokEnv.GROK_SANDBOX).toBe("workspace")
     expect(grokEnv.SENSE_NODE_TOKEN).toBeUndefined()
     expect(grokEnv.OPENAI_API_KEY).toBeUndefined()
 

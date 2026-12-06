@@ -294,6 +294,53 @@ export function isRuntimeSelectable(node: RuntimeNodeCatalog, runtime: RuntimeEn
   return nodeUnavailableReason(node) === null && runtime.status === "ready"
 }
 
+/**
+ * How a runtime is reached and paid for: cloud APIs (`api`) are pay-per-use calls with a provider key;
+ * local CLIs (`acp` / `exec`) run on the node and reuse that machine's own CLI login / subscription.
+ */
+export type RuntimeAccessMode = "api" | "local"
+
+export function runtimeAccessMode(runtime: Pick<RuntimeEntry, "kind">): RuntimeAccessMode {
+  return runtime.kind === "api" ? "api" : "local"
+}
+
+export const RUNTIME_ACCESS_GROUP_LABEL: Record<RuntimeAccessMode, string> = {
+  api: "云端 API · 按量计费",
+  local: "本地 CLI · 本机订阅",
+}
+
+/** Short billing / protocol tag for one runtime row. */
+export function runtimeAccessTag(runtime: Pick<RuntimeEntry, "kind" | "priced">): string {
+  if (runtime.kind === "api") return runtime.priced ? "API · 按量计费" : "API · 按量计费（未配单价）"
+  return runtime.kind === "acp" ? "ACP 协议 · 本机订阅" : "RPC 协议 · 本机订阅"
+}
+
+/** Why a runtime is not ready, phrased by access mode; null when ready. */
+export function runtimeStatusHint(runtime: Pick<RuntimeEntry, "kind" | "status">): string | null {
+  if (runtime.status === "ready") return null
+  if (runtime.status === "unverified") return "待验证"
+  return runtime.kind === "api" ? "缺少 Key" : "未安装"
+}
+
+/** Splits a node's runtimes into API and local-CLI groups; selectable entries first, then by label. */
+export function groupRuntimesByAccess(
+  node: RuntimeNodeCatalog
+): Array<{ mode: RuntimeAccessMode; runtimes: RuntimeEntry[] }> {
+  const order: RuntimeAccessMode[] = ["api", "local"]
+  return order
+    .map((mode) => ({
+      mode,
+      runtimes: node.runtimes
+        .filter((r) => runtimeAccessMode(r) === mode)
+        .sort(
+          (a, b) =>
+            Number(isRuntimeSelectable(node, b)) - Number(isRuntimeSelectable(node, a)) ||
+            a.label.localeCompare(b.label)
+        ),
+    }))
+    .filter((group) => group.runtimes.length > 0)
+}
+
 export function findRuntimeTarget(
   catalog: readonly RuntimeNodeCatalog[],
   config?: ChatRuntimeConfig | null

@@ -29,6 +29,21 @@ npm run node:stop               # 优雅退出（加 --force 强制停止）
 
 `SIGINT` / `SIGTERM`：停止认领新任务并中止当前调用；不写失败状态，租约过期后任务重新排队，并从最后一个已落库步骤恢复。
 
+## 快速使用
+
+```bash
+# 1. 复制声明式多模型配置模板（已被 .gitignore 忽略）
+cp workers/agent/runtimes.example.json workers/agent/runtimes.local.json
+
+# 2. 在 workers/agent/.env.local 填入各厂商 API Key（如 SENSE_PROVIDER_DEEPSEEK_API_KEY=...）
+# 3. 离线自检 + 轻量探活（确认密钥和端点可用）
+npm run node:doctor
+npm run node:doctor -- --probe
+
+# 4. 启动节点
+npm run worker:agent
+```
+
 ## 两种部署方式（同一份代码）
 
 1. **云端容器 / Linux systemd 7×24 常驻**：
@@ -46,7 +61,7 @@ npm run node:stop               # 优雅退出（加 --force 强制停止）
 | Cloud（OpenAI 兼容） | 可用 | Qwen / Kimi / DeepSeek / GLM / MiniMax / xAI / 自建网关。429 与“请求未发出”的网络错误可重试；超时、5xx、空输出视为**可能已计费**，不自动重试。 |
 | `codex-cli` | 可用（参数已核对 `codex exec --help`，codex-cli 0.167.2） | 队列无状态批处理兜底：`codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never -C <临时空目录> -o <最终消息文件> -`，prompt 走 **stdin**；子进程 env 为白名单。 |
 | Pi 云端内核（`drivers/pi-cloud.ts`） | 可用 | Chat 回合 `AgentSessionDriver`（`api:*`），配置见下方「运行时目录」。 |
-| 本地 ACP CLI（`drivers/acp-driver.ts`） | `agy` / `opencode` / `grok` 已验证握手；`codex` / `claude` 待装适配器 | 通过 `@agentclientprotocol/sdk` JSON-RPC over stdio 驱动本机 CLI：`agy acp --sandbox`、`opencode acp`、`grok agent --no-leader stdio`（默认 `GROK_SANDBOX=enabled`）。子进程 env 严格白名单过滤，不声明 `fs`/`terminal` 能力。 |
+| 本地 ACP CLI（`drivers/acp-driver.ts`） | `agy` / `opencode` / `grok` 已验证握手；`codex` / `claude` 安装适配器即就绪 | 通过 `@agentclientprotocol/sdk` JSON-RPC over stdio 驱动本机 CLI：`agy acp --sandbox`、`opencode acp`、`grok agent --no-leader stdio`（默认 `GROK_SANDBOX=workspace`）、`codex-acp`、`claude-agent-acp`。子进程 env 严格白名单过滤，不声明 `fs`/`terminal` 能力。 |
 | 本地 Pi RPC（`drivers/pi-rpc-driver.ts`） | 可用（`exec:pi`） | 通过 `pi --mode rpc --no-tools` NDJSON stdio 驱动本机已安装的 `pi` CLI，支持流式推理/正文、单会话隔离目录与 `switch_session` 续接。 |
 
 ## 运行时目录
@@ -62,7 +77,7 @@ cp workers/agent/runtimes.example.json workers/agent/runtimes.local.json
 ```
 
 - 默认读取 `workers/agent/runtimes.local.json`（已被 `.gitignore` 忽略），也可通过 `SENSE_RUNTIMES_FILE=/path/to/runtimes.json` 指定路径；
-- 支持 `providers` 块为同厂商多模型共享 `apiKey` / `baseUrl` / `enabled`，支持单条 `enabled: false` 开关；
+- 支持 `providers` 块为同厂商多模型共享 `apiKey` / `baseUrl` / `enabled`（若未单独填 `SENSE_PROVIDER_<P>_API_KEY`，且 `SENSE_LLM_*` / `SENSE_EVAL_LLM_*` 已配置同厂商的云端 Key，会自动复用），支持单条 `enabled: false` 开关；
 - 支持 `defaults.generator` / `defaults.evaluator` 指定队列出稿默认模型；也可通过 `SENSE_LLM_RUNTIME=<profile>` / `SENSE_EVAL_LLM_RUNTIME=<profile>` 直接复用目录中的配置（优先级：`SENSE_LLM_RUNTIME` > `SENSE_LLM_*` > `defaults.generator`）。
 
 ### 方式 B：纯环境变量（`SENSE_API_RUNTIMES`）
@@ -117,7 +132,8 @@ SENSE_RUNTIME_DEEPSEEK_REASONER_REASONING=true
 | `SENSE_HTTP_MAX_TURNS_PER_USER` | 否 | 每用户同时进行的回合数，默认 2 |
 | `SENSE_HTTP_TURNS_PER_MINUTE` | 否 | 每用户每分钟发起回合数，默认 20 |
 | `SENSE_CHAT_BUDGET_CENTS` / `SENSE_CHAT_MAX_ROUNDS` | 否 | 单轮费用上限（分）/ 模型调用轮次，经 `p_runtime` 传给数据库（夹紧到 1–500 / 1–20）；不设用数据库默认 50 / 8 |
-| `SENSE_ACP_CLIS` / `SENSE_PI_RPC_ENABLED` | 否 | 逗号分隔启用本地 ACP CLI（如 `agy,opencode,grok`），或设 `SENSE_PI_RPC_ENABLED=true` 启用 `pi --mode rpc`（也可统一写在 `runtimes.local.json` 的 `localClis` 中）；仅在 HTTP 入口开启时创建 |
+| `SENSE_CHAT_DEFAULT_PERSONA` / `SENSE_CHAT_SYSTEM_PROMPT` | 否 | 节点级默认对话角色（`general` / `editorial` / `coding` / `research`，默认 `general`）或默认系统角色提示词；用户在控制台对话窗口切换「角色」时，按会话存储在 `chat_sessions.runtime_config` 并优先于节点默认值（平台人审与防注入护栏始终附加） |
+| `SENSE_ACP_CLIS` / `SENSE_PI_RPC_ENABLED` | 否 | 逗号分隔启用本地 ACP CLI（如 `agy,opencode,grok,codex,claude`），或设 `SENSE_PI_RPC_ENABLED=true` 启用 `pi --mode rpc`（也可统一写在 `runtimes.local.json` 的 `localClis` 中）；仅在 HTTP 入口开启时创建 |
 
 示例（占位值）：
 

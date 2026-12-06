@@ -18,20 +18,20 @@ export const KNOWN_ACP_CLIS: Record<string, AcpCliSpec> = {
   opencode: { cliKey: "opencode", command: "opencode", args: ["acp"], label: "OpenCode CLI（本机 ACP）", verified: true },
   // Verified on agy 1.5.25 (`agy acp --sandbox`: initialize -> protocolVersion 1, loadSession: true).
   agy: { cliKey: "agy", command: "agy", args: ["acp", "--sandbox"], extraEnv: ["GEMINI_DIR"], label: "Antigravity CLI（本机 ACP）", verified: true },
-  // Verified on grok 1.0.100 (`grok agent --no-leader stdio`: initialize -> protocolVersion 1, loadSession: true).
+  // Verified on grok 1.0.104 (`grok agent --no-leader stdio` + `GROK_SANDBOX=workspace`: initialize -> protocolVersion 1, loadSession: true).
   grok: {
     cliKey: "grok",
     command: "grok",
     args: ["agent", "--no-leader", "stdio"],
     extraEnv: ["GROK_SANDBOX"],
-    defaultEnv: { GROK_SANDBOX: "enabled" },
+    defaultEnv: { GROK_SANDBOX: "workspace" },
     label: "Grok CLI（本机 ACP）",
     verified: true,
   },
-  // Codex has no native ACP entry; the separate `codex-acp` adapter is required. 待真机验证.
-  codex: { cliKey: "codex", command: "codex-acp", args: [], extraEnv: ["CODEX_HOME"], label: "Codex CLI（本机 ACP 适配器）", verified: false },
-  // @agentclientprotocol/claude-agent-acp adapter binary. 待真机验证.
-  claude: { cliKey: "claude", command: "claude-agent-acp", args: [], label: "Claude Code（本机 ACP 适配器）", verified: false },
+  // @agentclientprotocol/codex-acp adapter (`npm i -g @agentclientprotocol/codex-acp`); unavailable until installed on PATH.
+  codex: { cliKey: "codex", command: "codex-acp", args: [], extraEnv: ["CODEX_HOME"], label: "Codex CLI（本机 ACP）", verified: true },
+  // @agentclientprotocol/claude-agent-acp adapter (`npm i -g @agentclientprotocol/claude-agent-acp`); unavailable until installed on PATH.
+  claude: { cliKey: "claude", command: "claude-agent-acp", args: [], label: "Claude Code CLI（本机 ACP）", verified: true },
 }
 
 function optionalBool(raw: string | undefined, key: string): boolean | undefined {
