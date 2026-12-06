@@ -49,7 +49,13 @@ export function suggestSiteSlug(title: string, documentId: string): string {
   return `post-${suffix}`
 }
 
-/** Extract a 1–140 char plain-text reader summary from Markdown body (or fall back to title). */
+const SUMMARY_MAX = 140
+
+/**
+ * Extract a 1–140 char plain-text reader summary from the Markdown body (or fall back to the title).
+ * Skips the legacy admin block (文档状态 / 适用平台 / 信源说明), source_id markers, [待核实] flags and the
+ * trailing 参考来源 section, and cuts at a sentence end when one fits.
+ */
 export function suggestSiteSummary(body: string, title = ''): string {
   const stripInline = (text: string) =>
     text
@@ -64,8 +70,26 @@ export function suggestSiteSummary(body: string, title = ''): string {
       .replace(/\s+/g, ' ')
       .trim()
 
-  const withoutHeadings = stripInline(body.replace(/^#{1,6}\s+.*$/gm, ''))
-  const plain = withoutHeadings || stripInline(body.replace(/^#{1,6}\s+/gm, ''))
-  if (plain) return Array.from(plain).slice(0, 140).join('')
-  return Array.from(title.trim()).slice(0, 140).join('')
+  const readerBody = body
+    .replace(/^#{1,6}\s*(参考来源|参考链接|附录[:：].*)\s*$[\s\S]*/m, '')
+    .replace(/^[ \t]*>[ \t]*\*\*(文档状态|适用平台|信源说明)\*\*.*$/gm, '')
+    .replace(/[ \t]*(\[source_id[ \t]*[:：][^\]\n]+\]|（source_id[ \t]*[:：][^）\n]+）)/giu, '')
+    .replace(/\[待核实\]/g, '')
+
+  // Prefer the first real paragraph: headings, tables, code and list items rarely read well as a summary.
+  const firstParagraph = readerBody
+    .split(/\n\s*\n/)
+    .map(block => block.trim())
+    .find(block => block && !/^(#|\||```|[-*+]\s|\d+\.\s)/.test(block))
+  const plain =
+    (firstParagraph && stripInline(firstParagraph)) ||
+    stripInline(readerBody.replace(/^#{1,6}\s+.*$/gm, '')) ||
+    stripInline(readerBody.replace(/^#{1,6}\s+/gm, ''))
+  if (!plain) return Array.from(title.trim()).slice(0, SUMMARY_MAX).join('')
+
+  const chars = Array.from(plain)
+  if (chars.length <= SUMMARY_MAX) return plain
+  const head = chars.slice(0, SUMMARY_MAX).join('')
+  const lastStop = Math.max(...['。', '！', '？', '.', '!', '?'].map(mark => head.lastIndexOf(mark)))
+  return lastStop >= 40 ? head.slice(0, lastStop + 1) : head
 }

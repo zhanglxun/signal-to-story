@@ -66,8 +66,9 @@ export function SitePublishPanel({
     queryFn: () => listSitePublishApprovals(document.id),
   })
 
-  const [slug, setSlug] = useState(document.slug ?? "")
-  const [summary, setSummary] = useState("")
+  // Prefill with suggestions so nobody publishes a placeholder summary; the fields stay editable.
+  const [slug, setSlug] = useState(() => document.slug || suggestSiteSlug(document.title, document.id))
+  const [summary, setSummary] = useState(() => suggestSiteSummary(document.body, document.title))
   const [rejectReason, setRejectReason] = useState("")
   const [externalUrl, setExternalUrl] = useState(document.published_url ?? "")
 
@@ -84,6 +85,7 @@ export function SitePublishPanel({
   if (document.status !== "approved" && !everPublished && !document.published_url) return null
 
   const meta = { slug: slug.trim().toLowerCase(), summary: summary.trim() }
+  const summaryLength = Array.from(meta.summary).length
 
   function applySuggestedMeta() {
     setSlug(suggestSiteSlug(document.title, document.id))
@@ -99,7 +101,7 @@ export function SitePublishPanel({
         {(state.step === "request" || state.step === "publish") && (
           <Button type="button" variant="ghost" size="sm" onClick={applySuggestedMeta}>
             <Wand2Icon className="size-3.5" />
-            自动填充建议
+            重新生成建议
           </Button>
         )}
       </div>
@@ -140,7 +142,7 @@ export function SitePublishPanel({
             <FieldDescription>仅小写字母、数字和连字符</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel htmlFor={summaryFieldId}>人工摘要（1–500 字）</FieldLabel>
+            <FieldLabel htmlFor={summaryFieldId}>读者摘要（1–500 字）</FieldLabel>
             <Textarea
               id={summaryFieldId}
               value={summary}
@@ -148,6 +150,10 @@ export function SitePublishPanel({
               rows={3}
               onChange={(e) => setSummary(e.target.value)}
             />
+            <FieldDescription>
+              显示在读者站列表和文章标题下方，已按正文首段预填，请确认或改写（建议 40–140 字，当前 {summaryLength} 字）。
+              {summaryLength > 0 && summaryLength < 20 && " 摘要偏短，读者难以判断这篇讲什么。"}
+            </FieldDescription>
           </Field>
         </FieldGroup>
       )}

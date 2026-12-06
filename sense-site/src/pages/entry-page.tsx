@@ -13,7 +13,11 @@ import { VideoPlayer } from "@/components/site/video-player"
 import { entryFormats, type SiteEntry } from "@/contracts/site"
 import { useEntries, useEntry, useEntryBody } from "@/features/site-queries"
 import { usePageTitle } from "@/hooks/use-page-title"
-import { cleanArticleMarkdown } from "@/lib/clean-article-markdown"
+import {
+  cleanArticleMarkdown,
+  hasReferenceSection,
+  stripLeadingTitle,
+} from "@/lib/clean-article-markdown"
 import { estimateReadingMinutes } from "@/lib/format"
 import { renderMarkdown } from "@/lib/markdown"
 import { NotFoundPage } from "@/pages/not-found-page"
@@ -45,7 +49,9 @@ export function EntryPage() {
   const body = useEntryBody(entry.data)
   const markdown = body.data?.markdown
   const cleaned = useMemo(
-    () => (markdown === undefined ? undefined : cleanArticleMarkdown(markdown)),
+    () => markdown === undefined
+        ? undefined
+        : stripLeadingTitle(cleanArticleMarkdown(markdown)),
     [markdown],
   )
   const rendered = useMemo(
@@ -73,7 +79,11 @@ export function EntryPage() {
   const item = entry.data
   const format = entryFormats[item.format]
   const video = body.data?.media.find((media) => media.kind === "video")
-  const sources = body.data?.source_refs ?? []
+  // Drafts now end with their own 参考来源 section; only add the metadata list when the body lacks one.
+  const sources =
+    cleaned !== undefined && hasReferenceSection(cleaned)
+      ? []
+      : (body.data?.source_refs ?? [])
 
   return (
     <article className="editorial-reading">

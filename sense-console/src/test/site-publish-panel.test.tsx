@@ -55,9 +55,15 @@ describe("SitePublishPanel", () => {
     const { container } = renderPanel({ document: { ...doc, status: "in_review" } as ContentDocument })
     await waitFor(() => expect(container).toBeEmptyDOMElement())
   })
-  it("offers to request approval first, disabled until details are filled", async () => {
+  it("offers to request approval first, prefilled with suggestions and disabled once details are cleared", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event")
+    const user = userEvent.setup()
     renderPanel()
-    expect(await screen.findByRole("button", { name: "请求发布批准" })).toBeDisabled()
+    const request = await screen.findByRole("button", { name: "请求发布批准" })
+    expect(request).toBeEnabled()
+    expect(screen.getByLabelText("站点链接标识（slug）")).toHaveValue("post-d1")
+    await user.clear(screen.getByLabelText("读者摘要（1–500 字）"))
+    expect(request).toBeDisabled()
     expect(screen.queryByRole("button", { name: "发布到读者站" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "批准" })).not.toBeInTheDocument()
   })
@@ -89,17 +95,16 @@ describe("SitePublishPanel", () => {
     expect(await screen.findByText(/发布批准已过期/)).toBeInTheDocument()
   })
 
-  it("auto-fills suggested slug/summary and triggers solo 1-click approve+publish", async () => {
+  it("prefills suggested slug/summary and triggers solo 1-click approve+publish", async () => {
     const { default: userEvent } = await import("@testing-library/user-event")
     const user = userEvent.setup()
     svc.publishWithApproval.mockResolvedValue({ document_id: "d1", revision: 2, slug: "flomo-review", action: "publish", unchanged: false })
     renderPanel({ document: { ...doc, title: "Flomo Review", body: "## 结论\n\nflomo 很好用。" } as ContentDocument })
 
     const oneClick = await screen.findByRole("button", { name: "一键批准并发布" })
-    expect(oneClick).toBeDisabled()
-
-    await user.click(screen.getByRole("button", { name: "自动填充建议" }))
     expect(oneClick).toBeEnabled()
+    expect(screen.getByLabelText("读者摘要（1–500 字）")).toHaveValue("flomo 很好用。")
+    expect(screen.getByText(/摘要偏短/)).toBeInTheDocument()
     await user.click(oneClick)
 
     await waitFor(() =>

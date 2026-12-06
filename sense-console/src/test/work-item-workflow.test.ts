@@ -209,4 +209,26 @@ describe("site publish metadata helpers", () => {
       suggestSiteSummary("## 引言\n\n这是**核心**观点，参考 [官网](https://flomoapp.com)。")
     ).toBe("这是核心观点，参考 官网。")
   })
+
+  it("skips admin blocks, source markers and reference sections when suggesting a summary", () => {
+    const body = [
+      "# NocoBase Core：AI 驱动的企业业务系统开发底座",
+      "",
+      "> **文档状态**：Draft / Proposal  ",
+      "> **信源说明**：本文基于 README 整理。",
+      "",
+      "NocoBase Core 是面向 AI 开发的开源应用底座 [source_id: web:abc]。它内置 30 多项基础能力[待核实]，让 Coding Agent 专注写业务逻辑。",
+      "",
+      "## 参考来源",
+      "",
+      "- https://github.com/nocobase/nocobase",
+    ].join("\n")
+    expect(suggestSiteSummary(body)).toBe(
+      "NocoBase Core 是面向 AI 开发的开源应用底座。它内置 30 多项基础能力，让 Coding Agent 专注写业务逻辑。"
+    )
+    const long = `${"这是一段足够长的导语，用来测试截断规则。".repeat(8)}最后一句不会完整保留下来因为太长了`
+    const summary = suggestSiteSummary(long)
+    expect(Array.from(summary).length).toBeLessThanOrEqual(140)
+    expect(summary.endsWith("。")).toBe(true)
+  })
 })

@@ -86,7 +86,7 @@ export function buildGeneratorMessages(context: HarnessDraftContext, feedback: s
   const system = [
     context.contextPack.systemPrompt,
     "",
-    "输出要求：只输出面向读者的 Markdown 稿件正文，不要输出解释、JSON 或在正文外包裹代码块。省略文档状态、适用平台、信源说明等内部管理区块。改稿时也要删除旧稿中的这些区块及 source_id 标记。",
+    "输出要求：只输出面向读者的 Markdown 稿件正文，不要输出解释、JSON 或在正文外包裹代码块。省略文档状态、适用平台、信源说明等内部管理区块。改稿时也要删除旧稿中的这些区块及 source_id 标记。正文以一级标题开头，紧接一段 60–140 字的导语，用一两句话说清这篇讲什么、对读者有什么用；导语会直接用作读者站摘要。",
   ].join("\n")
   const parts = [
     context.contextPack.userPayloadPrompt,
