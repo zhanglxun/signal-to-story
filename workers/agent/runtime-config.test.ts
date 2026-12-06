@@ -306,3 +306,41 @@ describe("resolveQueueLlmClient", () => {
     ).toThrow(/缺少 API Key/)
   })
 })
+
+describe("localClis configuration and env override", () => {
+  it("parses localClis for ACP and Pi RPC and merges with SENSE_ACP_CLIS / SENSE_PI_RPC_ENABLED", () => {
+    const files = new Map<string, string>([
+      [
+        "/cfg/runtimes.local.json",
+        JSON.stringify({
+          version: 1,
+          runtimes: [],
+          localClis: [
+            { key: "agy", protocol: "acp", enabled: true },
+            { key: "opencode", protocol: "acp", enabled: false },
+            { key: "pi", protocol: "pi-rpc", args: ["--mode", "rpc", "--no-tools"], enabled: true },
+          ],
+        }),
+      ],
+    ])
+
+    const loaded = loadNodeRuntimeConfig({
+      env: {
+        SENSE_ACP_CLIS: "grok",
+      },
+      defaultConfigPath: "/cfg/runtimes.local.json",
+      exists: (p) => files.has(p),
+      readFile: (p) => files.get(p) ?? "",
+    })
+
+    expect(loaded.disabledCount).toBe(1)
+    expect(loaded.acpClis.map((c) => ({ key: c.cliKey, cmd: c.command, verified: c.verified }))).toEqual([
+      { key: "agy", cmd: "agy", verified: true },
+      { key: "grok", cmd: "grok", verified: true },
+    ])
+    expect(loaded.piRpcClis).toMatchObject([
+      { cliKey: "pi", command: "pi", args: ["--mode", "rpc", "--no-tools"], verified: true },
+    ])
+    expect(loaded.sources.envLocalClis).toEqual(["acp:grok"])
+  })
+})

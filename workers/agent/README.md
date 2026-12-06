@@ -13,7 +13,16 @@
 npm install
 # 先在控制台「本地 Agent → 执行节点」新建节点，令牌只显示一次
 cp workers/agent/.env.example workers/agent/.env.local   # 填 SUPABASE_URL、SUPABASE_PUBLISHABLE_KEY、SENSE_NODE_TOKEN 与模型配置；已被 .gitignore 忽略
+
+# 前台运行（适合开发调试）
 npm run worker:agent
+
+# 后台守护与管理（纯 Node，PID 与日志放在已被忽略的 output/agent-node/）
+npm run node:start              # 后台启动并检查 /v1/health
+npm run node:status             # 查看运行状态与健康检查
+npm run node:logs               # 查看最近日志（加 -f 实时跟随）
+npm run node:restart            # 平滑重启
+npm run node:stop               # 优雅退出（加 --force 强制停止）
 ```
 
 `npm run worker:agent` 启动时自动读取 `workers/agent/.env.local`（Node `--env-file-if-exists`），不需要先 `source`。文件不存在时照常启动；终端里已经设置的同名环境变量优先，容器部署由平台注入变量即可。
@@ -22,8 +31,10 @@ npm run worker:agent
 
 ## 两种部署方式（同一份代码）
 
-1. **云端容器（默认）**：`workers/agent/Dockerfile`（构建上下文为仓库根目录），环境变量由平台 Secret 注入。水平扩展＝多跑几个进程/副本（每个进程一次一个任务，`SKIP LOCKED` 保证不重复）。
-2. **个人电脑作为本地算力节点**：在本机直接 `npm run worker:agent`。适合复用本机已登录的 CLI（`SENSE_LLM_DRIVER=cli`）。只需出站网络、无需公网 IP。建议：
+1. **云端容器 / Linux systemd 7×24 常驻**：
+   - Docker Compose：使用仓库根目录 `docker-compose.yml`（构建上下文为仓库根目录），环境变量由 `.env` 或平台 Secret 注入，默认将 HTTP 入口绑定到宿主机 `127.0.0.1:8787` 并附 `/v1/health` 健康检查，外层配 Nginx HTTPS 反代（参考 `workers/agent/deploy/nginx-agent-sse.conf.example`，务必关闭 `proxy_buffering`）。水平扩展＝多跑几个副本（`SKIP LOCKED` 保证队列任务不重复）。
+   - Linux 裸机 systemd：参考 `workers/agent/deploy/signal-to-story-agent.service.example`。
+2. **个人电脑作为本地算力节点**：在本机直接 `npm run node:start`（或前台 `npm run worker:agent`）。适合复用本机已登录的 CLI（ACP 或 Pi RPC）。只需出站网络、无需公网 IP（若需手机/线上控制台直连可配 Cloudflare Tunnel 到 `SENSE_HTTP_PUBLIC_URL`）。建议：
    - 用 `SENSE_WORKER_JOB_TYPES` 只认领需要本机能力的任务类型；
    - 每台机器一个节点（控制台里能看到在线状态，任务表 `node_id` 记录是谁在执行），`SENSE_WORKER_ID` 只用于日志；
    - 机器丢了或令牌泄露：在控制台吊销该节点，令牌立即失效，正在跑的任务租约过期后重新排队。
@@ -32,10 +43,11 @@ npm run worker:agent
 
 | 驱动 | 状态 | 说明 |
 | --- | --- | --- |
-| Cloud（OpenAI 兼容） | 可用 | Qwen / Kimi / DeepSeek / GLM / MiniMax / 自建网关。429 与“请求未发出”的网络错误可重试；超时、5xx、空输出视为**可能已计费**，不自动重试。 |
-| `codex-cli` | 可用（参数已核对 `codex exec --help`，codex-cli 0.167.2） | `codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never -C <临时空目录> -o <最终消息文件> -`，prompt 走 **stdin**；子进程 env 为白名单（`PATH HOME LANG LC_ALL TMPDIR CODEX_HOME`），超时 SIGTERM→SIGKILL。尚未在本仓库测试中真实调用 codex（会产生费用），仅用假 spawn 验证。 |
-| Pi（Chat，`drivers/pi-cloud.ts`） | 已接线，仅假 `streamFn` 测试 | Chat 回合的 `AgentSessionDriver`；配置见下方「运行时目录」。尚未用真实 Key 在 1.5.2 上复测厂商兼容。 |
-| `pi-cli` / `opencode-cli` / `agy-cli` | **未验证参数**，worker 拒绝使用 | 注册表保留；接入前需按各自 `--help` 验证 stdin/无交互参数后把 `verified` 置为 true。 |
+| Cloud（OpenAI 兼容） | 可用 | Qwen / Kimi / DeepSeek / GLM / MiniMax / xAI / 自建网关。429 与“请求未发出”的网络错误可重试；超时、5xx、空输出视为**可能已计费**，不自动重试。 |
+| `codex-cli` | 可用（参数已核对 `codex exec --help`，codex-cli 0.167.2） | 队列无状态批处理兜底：`codex exec --skip-git-repo-check --ephemeral --sandbox read-only --color never -C <临时空目录> -o <最终消息文件> -`，prompt 走 **stdin**；子进程 env 为白名单。 |
+| Pi 云端内核（`drivers/pi-cloud.ts`） | 可用 | Chat 回合 `AgentSessionDriver`（`api:*`），配置见下方「运行时目录」。 |
+| 本地 ACP CLI（`drivers/acp-driver.ts`） | `agy` / `opencode` / `grok` 已验证握手；`codex` / `claude` 待装适配器 | 通过 `@agentclientprotocol/sdk` JSON-RPC over stdio 驱动本机 CLI：`agy acp --sandbox`、`opencode acp`、`grok agent --no-leader stdio`（默认 `GROK_SANDBOX=enabled`）。子进程 env 严格白名单过滤，不声明 `fs`/`terminal` 能力。 |
+| 本地 Pi RPC（`drivers/pi-rpc-driver.ts`） | 可用（`exec:pi`） | 通过 `pi --mode rpc --no-tools` NDJSON stdio 驱动本机已安装的 `pi` CLI，支持流式推理/正文、单会话隔离目录与 `switch_session` 续接。 |
 
 ## 运行时目录
 
@@ -89,7 +101,7 @@ SENSE_RUNTIME_DEEPSEEK_REASONER_MODEL=deepseek-reasoner
 SENSE_RUNTIME_DEEPSEEK_REASONER_REASONING=true
 ```
 
-节点上报的能力目录只含 `id / kind / provider / model / label / capabilities / context_window / max_output_tokens / priced / status`，不含 Key、Base URL 与令牌（构造后再按已配置的 Key 逐一比对兜底）。worker 启动时经 `node_report_capabilities` 上报一次，之后每 5 分钟刷新（`NodeCapabilityReporter` + `entry/capabilities.ts`）；`SENSE_ACP_CLIS` 中的本机 CLI 以 `acp:<cli>`（`status: "unverified"`）一并列出，HTTP 入口开启时带 `supports_http_sse: true` 与 `http_endpoint_hint`。
+节点上报的能力目录只含 `id / kind / provider / model / label / capabilities / context_window / max_output_tokens / priced / status`，不含 Key、Base URL 与令牌（构造后再按已配置的 Key 逐一比对兜底）。worker 启动时经 `node_report_capabilities` 上报一次，之后每 5 分钟刷新（`NodeCapabilityReporter` + `entry/capabilities.ts`）。本地 CLI（`localClis` / `SENSE_ACP_CLIS` / `SENSE_PI_RPC_ENABLED`）在 HTTP 入口开启时一并上报：本机可执行且已验证协议握手的条目（如 `agy`、`opencode`、`grok`、`pi`）标记 `status: "ready"`，未找到可执行文件标记 `"unavailable"`，未核验适配器（如 `codex-acp` / `claude-agent-acp`）标记 `"unverified"`；同时带 `supports_http_sse: true` 与 `http_endpoint_hint`。
 
 ## Chat HTTP 入口
 
@@ -105,7 +117,7 @@ SENSE_RUNTIME_DEEPSEEK_REASONER_REASONING=true
 | `SENSE_HTTP_MAX_TURNS_PER_USER` | 否 | 每用户同时进行的回合数，默认 2 |
 | `SENSE_HTTP_TURNS_PER_MINUTE` | 否 | 每用户每分钟发起回合数，默认 20 |
 | `SENSE_CHAT_BUDGET_CENTS` / `SENSE_CHAT_MAX_ROUNDS` | 否 | 单轮费用上限（分）/ 模型调用轮次，经 `p_runtime` 传给数据库（夹紧到 1–500 / 1–20）；不设用数据库默认 50 / 8 |
-| `SENSE_ACP_CLIS` 等 | 否 | 本机 ACP CLI，见 `drivers/acp-config.ts`；仅在 HTTP 入口开启时创建 |
+| `SENSE_ACP_CLIS` / `SENSE_PI_RPC_ENABLED` | 否 | 逗号分隔启用本地 ACP CLI（如 `agy,opencode,grok`），或设 `SENSE_PI_RPC_ENABLED=true` 启用 `pi --mode rpc`（也可统一写在 `runtimes.local.json` 的 `localClis` 中）；仅在 HTTP 入口开启时创建 |
 
 示例（占位值）：
 
@@ -121,8 +133,8 @@ SENSE_HTTP_ALLOWED_ORIGINS=https://<console-domain>
 ## 自检与本地演示
 
 ```bash
-npm run node:doctor             # 离线自检（校验核心变量、JSON 运行时配置、脱敏目录与本地 ACP 命令；零费用）
-npm run node:doctor -- --probe  # 额外探活本地 /v1/health 与各就绪厂商的 GET /models（零 token 计费）
+npm run node:doctor             # 离线自检（校验核心变量、JSON 运行时配置、脱敏目录与本地 ACP/RPC 命令；零费用）
+npm run node:doctor -- --probe  # 额外探活本地 /v1/health、各就绪厂商 GET /models，以及已就绪本地 CLI 协议握手（零模型调用费用）
 npm run demo:harness
 ```
 

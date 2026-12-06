@@ -48,8 +48,8 @@ function resolveState(node: RuntimeNodeCatalog): NodeState {
 }
 
 export interface RuntimeNodeGroupsProps {
-  kind: "api" | "acp"
-  /** Already filtered to `kind` (see filterCatalogByKind). */
+  kind: "api" | "acp" | "local"
+  /** Already filtered to `kind`. */
   nodes: RuntimeNodeCatalog[]
   isLoading?: boolean
   error?: unknown

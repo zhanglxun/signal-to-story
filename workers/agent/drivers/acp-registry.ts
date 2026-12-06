@@ -30,13 +30,17 @@ const STDERR_TAIL_BYTES = 4_096
 
 /** One local CLI that speaks ACP over stdio. */
 export interface AcpCliSpec {
-  /** Short key, e.g. "opencode" or "codex". Runtime id becomes `acp:<cliKey>`. */
+  /** Short key, e.g. "opencode", "agy", "grok", "codex". Runtime id becomes `acp:<cliKey>`. */
   cliKey: string
   command: string
   args: string[]
   /** Extra env names passed through on top of CLI_ENV_ALLOWLIST (e.g. a CLI config dir or proxy). */
   extraEnv?: string[]
+  /** Safe default env vars applied if absent in baseEnv (also filtered by FORBIDDEN_ENV). */
+  defaultEnv?: Record<string, string>
   label?: string
+  /** True when the launch command/args and ACP handshake were verified. */
+  verified?: boolean
 }
 
 export interface AcpRegistryOptions {
@@ -64,12 +68,20 @@ export class AcpRegistryError extends Error {
 /** Env names that must never reach a local CLI, even when a CLI spec asks for them. */
 const FORBIDDEN_ENV = /^(SENSE_|SUPABASE_)|(API_?KEY|TOKEN|SECRET|PASSWORD|SERVICE_ROLE)/i
 
-export function buildAcpEnv(baseEnv: Record<string, string | undefined>, extra: readonly string[] = []): Record<string, string> {
+export function buildAcpEnv(
+  baseEnv: Record<string, string | undefined>,
+  extra: readonly string[] = [],
+  defaults: Readonly<Record<string, string>> = {},
+): Record<string, string> {
   const env: Record<string, string> = {}
   for (const key of [...CLI_ENV_ALLOWLIST, ...extra]) {
     if (FORBIDDEN_ENV.test(key)) continue
     const value = baseEnv[key]
     if (typeof value === "string") env[key] = value
+  }
+  for (const [key, value] of Object.entries(defaults)) {
+    if (FORBIDDEN_ENV.test(key)) continue
+    if (env[key] === undefined) env[key] = value
   }
   return env
 }
@@ -244,7 +256,7 @@ export class AcpRegistry {
       await this.dispose(idle.sessionKey)
     }
     const cwd = this.sessionCwd(sessionKey)
-    const proc = new AcpProcess(sessionKey, cli, cwd, buildAcpEnv(this.baseEnv, cli.extraEnv))
+    const proc = new AcpProcess(sessionKey, cli, cwd, buildAcpEnv(this.baseEnv, cli.extraEnv, cli.defaultEnv))
     this.processes.set(sessionKey, proc)
     void proc.exited.then(() => {
       if (this.processes.get(sessionKey) === proc) {

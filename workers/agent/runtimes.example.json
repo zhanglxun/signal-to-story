@@ -93,5 +93,27 @@
       "label": "MiniMax Text 01",
       "enabled": false
     }
+  ],
+  "localClis": [
+    {
+      "key": "agy",
+      "protocol": "acp",
+      "enabled": false
+    },
+    {
+      "key": "opencode",
+      "protocol": "acp",
+      "enabled": false
+    },
+    {
+      "key": "grok",
+      "protocol": "acp",
+      "enabled": false
+    },
+    {
+      "key": "pi",
+      "protocol": "pi-rpc",
+      "enabled": false
+    }
   ]
 }

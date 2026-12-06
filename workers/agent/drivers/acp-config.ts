@@ -1,14 +1,12 @@
 /**
  * The only place the ACP side reads the environment (the driver and registry take options).
  *
- *   SENSE_ACP_CLIS            comma-separated CLI keys to enable on this node, e.g. "opencode,codex"
- *   SENSE_ACP_<KEY>_COMMAND   override the adapter binary (KEY upper-cased, "-" → "_")
- *   SENSE_ACP_<KEY>_ARGS      override the adapter arguments (space-separated)
- *   SENSE_ACP_TMPDIR          parent of the per-session working directories (default: os.tmpdir())
- *
- * Launch commands below are NOT verified against real sessions yet (待真机验证); they are the
- * documented adapter entry points as of 2026-11. Pick the CLI's strictest sandbox / approval mode
- * once verified, and record it here (ACP-info §7.2).
+ *   SENSE_ACP_CLIS               comma-separated CLI keys to enable on this node, e.g. "agy,opencode,grok"
+ *   SENSE_ACP_<KEY>_COMMAND      override the adapter binary (KEY upper-cased, "-" → "_")
+ *   SENSE_ACP_<KEY>_ARGS         override the adapter arguments (space-separated)
+ *   SENSE_ACP_<KEY>_LABEL        override the display label
+ *   SENSE_ACP_<KEY>_VERIFIED     override verified status ("true" | "false")
+ *   SENSE_ACP_TMPDIR             parent of the per-session working directories (default: os.tmpdir())
  */
 import { tmpdir } from "node:os"
 
@@ -16,12 +14,31 @@ import { type AcpCliSpec, AcpRegistry } from "./acp-registry"
 import { AcpSessionDriver } from "./acp-driver"
 
 export const KNOWN_ACP_CLIS: Record<string, AcpCliSpec> = {
-  // `opencode acp` exists in opencode v2.4.1 (`opencode acp --help`); session behaviour 待真机验证.
-  opencode: { cliKey: "opencode", command: "opencode", args: ["acp"], label: "OpenCode CLI（本机 ACP）" },
+  // Verified on opencode v2.4.4 (`opencode acp`: initialize -> protocolVersion 1, loadSession: true).
+  opencode: { cliKey: "opencode", command: "opencode", args: ["acp"], label: "OpenCode CLI（本机 ACP）", verified: true },
+  // Verified on agy 1.5.25 (`agy acp --sandbox`: initialize -> protocolVersion 1, loadSession: true).
+  agy: { cliKey: "agy", command: "agy", args: ["acp", "--sandbox"], extraEnv: ["GEMINI_DIR"], label: "Antigravity CLI（本机 ACP）", verified: true },
+  // Verified on grok 1.0.100 (`grok agent --no-leader stdio`: initialize -> protocolVersion 1, loadSession: true).
+  grok: {
+    cliKey: "grok",
+    command: "grok",
+    args: ["agent", "--no-leader", "stdio"],
+    extraEnv: ["GROK_SANDBOX"],
+    defaultEnv: { GROK_SANDBOX: "enabled" },
+    label: "Grok CLI（本机 ACP）",
+    verified: true,
+  },
   // Codex has no native ACP entry; the separate `codex-acp` adapter is required. 待真机验证.
-  codex: { cliKey: "codex", command: "codex-acp", args: [], extraEnv: ["CODEX_HOME"], label: "Codex CLI（本机 ACP 适配器）" },
+  codex: { cliKey: "codex", command: "codex-acp", args: [], extraEnv: ["CODEX_HOME"], label: "Codex CLI（本机 ACP 适配器）", verified: false },
   // @agentclientprotocol/claude-agent-acp adapter binary. 待真机验证.
-  claude: { cliKey: "claude", command: "claude-agent-acp", args: [], label: "Claude Code（本机 ACP 适配器）" },
+  claude: { cliKey: "claude", command: "claude-agent-acp", args: [], label: "Claude Code（本机 ACP 适配器）", verified: false },
+}
+
+function optionalBool(raw: string | undefined, key: string): boolean | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined
+  if (/^(1|true|yes|on)$/i.test(raw.trim())) return true
+  if (/^(0|false|no|off)$/i.test(raw.trim())) return false
+  throw new Error(`${key} 应为 true 或 false`)
 }
 
 export function readAcpCliSpecs(env: Record<string, string | undefined>): AcpCliSpec[] {
@@ -33,16 +50,35 @@ export function readAcpCliSpecs(env: Record<string, string | undefined>): AcpCli
     if (!command) throw new Error(`SENSE_ACP_CLIS 中的 ${key} 不是已知 CLI，请设置 SENSE_ACP_${envKey}_COMMAND`)
     const argsOverride = env[`SENSE_ACP_${envKey}_ARGS`]
     const args = argsOverride !== undefined ? argsOverride.split(/\s+/).filter(Boolean) : (known?.args ?? [])
-    return { ...(known ?? { cliKey: key }), cliKey: key, command, args }
+    const label = env[`SENSE_ACP_${envKey}_LABEL`]?.trim() || known?.label
+    const verified = optionalBool(env[`SENSE_ACP_${envKey}_VERIFIED`], `SENSE_ACP_${envKey}_VERIFIED`) ?? known?.verified ?? false
+    return {
+      ...(known ?? { cliKey: key }),
+      cliKey: key,
+      command,
+      args,
+      ...(label ? { label } : {}),
+      verified,
+    }
   })
 }
 
 /** Builds the node's ACP registry and one driver per enabled CLI; installs the exit cleanup hooks. */
+export function createAcpRuntime(options: { nodeId: string; clis: AcpCliSpec[]; env?: Record<string, string | undefined> }) {
+  const env = options.env ?? process.env
+  const registry = new AcpRegistry({
+    nodeId: options.nodeId,
+    clis: options.clis,
+    baseEnv: env,
+    tempRoot: env.SENSE_ACP_TMPDIR?.trim() || tmpdir(),
+  })
+  registry.installExitHooks()
+  const drivers = options.clis.map((cli) => new AcpSessionDriver({ registry, cliKey: cli.cliKey }))
+  return { registry, drivers }
+}
+
+/** Convenience wrapper that reads `SENSE_ACP_CLIS` directly from env. */
 export function createAcpRuntimeFromEnv(options: { nodeId: string; env?: Record<string, string | undefined> }) {
   const env = options.env ?? process.env
-  const clis = readAcpCliSpecs(env)
-  const registry = new AcpRegistry({ nodeId: options.nodeId, clis, baseEnv: env, tempRoot: env.SENSE_ACP_TMPDIR?.trim() || tmpdir() })
-  registry.installExitHooks()
-  const drivers = clis.map((cli) => new AcpSessionDriver({ registry, cliKey: cli.cliKey }))
-  return { registry, drivers }
+  return createAcpRuntime({ nodeId: options.nodeId, clis: readAcpCliSpecs(env), env })
 }

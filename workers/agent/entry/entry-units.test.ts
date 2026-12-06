@@ -11,7 +11,8 @@ import { mapDbError } from "./errors"
 import { isAllowedOrigin, parseRegenerateRequest, parseTurnRequest, UserRateLimiter } from "./http"
 import { PermissionBroker } from "./permissions"
 import { assertQueueJobTypes, SUPPORTED_JOB_TYPES } from "./queue"
-import { acpCatalogEntries } from "./runtimes"
+import { acpCatalogEntries, NodeRuntimeResolver, piRpcCatalogEntries } from "./runtimes"
+import { RuntimeRegistry } from "../runtime-registry"
 import { formatSseEvent, SSE_PING, type SseSink, SseWriter } from "./sse"
 
 class FakeSink extends EventEmitter implements SseSink {
@@ -180,9 +181,48 @@ describe("HTTP config and ACP catalog entries", () => {
     expect(readHttpConfig({ SENSE_HTTP_PORT: "8787", SENSE_NODE_ID: "00000000-0000-4000-8000-000000000001", SENSE_HTTP_ALLOWED_ORIGINS: "https://story.example.test/" }))
       .toMatchObject({ port: 8787, host: "127.0.0.1", allowedOrigins: ["https://story.example.test"], publicUrl: "http://localhost:8787", maxConcurrentTurnsPerUser: 2 })
   })
-  it("ACP CLIs become acp:<key> catalog entries", () => {
+  it("ACP and Pi RPC CLIs compute readiness cleanly while staying backward-compatible without options", () => {
     expect(acpCatalogEntries([{ cliKey: "opencode", command: "opencode", args: ["acp"], label: "OpenCode" }])).toEqual([
       { id: "acp:opencode", kind: "acp", provider: "opencode", model: "opencode", label: "OpenCode", capabilities: { streaming: true, reasoning: true, tools: false, sessions: true }, status: "unverified" },
     ])
+
+    expect(
+      acpCatalogEntries(
+        [
+          { cliKey: "agy", command: "agy", args: ["acp", "--sandbox"], label: "Antigravity", verified: true },
+          { cliKey: "codex", command: "codex-acp", args: [], label: "Codex", verified: false },
+          { cliKey: "grok", command: "grok", args: ["agent", "--no-leader", "stdio"], label: "Grok", verified: true },
+        ],
+        { commandExists: (cmd) => cmd === "agy" || cmd === "codex-acp" },
+      ).map((e) => ({ id: e.id, status: e.status })),
+    ).toEqual([
+      { id: "acp:agy", status: "ready" },
+      { id: "acp:codex", status: "unverified" },
+      { id: "acp:grok", status: "unavailable" },
+    ])
+
+    expect(
+      piRpcCatalogEntries([{ cliKey: "pi", command: "pi", args: ["--mode", "rpc"], label: "Pi RPC", verified: true }], {
+        commandExists: () => true,
+      }),
+    ).toEqual([
+      { id: "exec:pi", kind: "exec", provider: "pi", model: "pi", label: "Pi RPC", capabilities: { streaming: true, reasoning: true, tools: false, sessions: true }, status: "ready" },
+    ])
+
+    const resolver = new NodeRuntimeResolver({
+      registry: new RuntimeRegistry([]),
+      localStatuses: new Map([["exec:pi", "ready"], ["acp:grok", "unavailable"]]),
+      piRpc: {
+        registry: {} as never,
+        drivers: [{ kind: "exec", runtimeId: "exec:pi", runTurn: async () => ({ status: "completed" }) }],
+      },
+      acp: {
+        registry: {} as never,
+        drivers: [{ kind: "acp", runtimeId: "acp:grok", runTurn: async () => ({ status: "completed" }) }],
+      },
+    })
+    expect(resolver.availability("exec:pi")).toBe("ready")
+    expect(resolver.availability("acp:grok")).toBe("unavailable")
+    expect(resolver.create("exec:pi").kind).toBe("exec")
   })
 })

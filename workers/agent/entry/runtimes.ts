@@ -1,11 +1,14 @@
 /**
  * Which driver runs a chat turn (docs/modules/chat.md 6.3): `api:*` through runtime-registry
- * (PiCloudDriver), `acp:*` through drivers/acp-config + acp-registry. Tests inject their own resolver.
+ * (PiCloudDriver), `acp:*` through drivers/acp-config + acp-registry, and `exec:*` through
+ * drivers/pi-rpc-driver. Tests inject their own resolver.
  */
 import type { AgentSessionDriver } from "../loop/chat/driver"
 import type { ResolvedRuntime } from "../handlers/chat-turn"
 import type { AcpCliSpec, AcpRegistry } from "../drivers/acp-registry"
-import { RUNTIME_ID_PATTERN, type RuntimeCatalogEntry, type RuntimeRegistry } from "../runtime-registry"
+import { isExecutableOnPath } from "../drivers/executable"
+import type { PiRpcCliSpec, PiRpcRegistry } from "../drivers/pi-rpc-driver"
+import { RUNTIME_ID_PATTERN, type RuntimeCatalogEntry, type RuntimeRegistry, type RuntimeStatus } from "../runtime-registry"
 
 export type { ResolvedRuntime }
 export type RuntimeAvailability = "ready" | "unknown" | "unavailable"
@@ -15,14 +18,28 @@ export interface ChatRuntimeResolver {
   /** A driver for one turn. Only called after availability() returned "ready". */
   create(runtimeId: string): ResolvedRuntime
   /**
-   * Regenerating on a runtime that keeps its own session (ACP) must start clean: close the session's
-   * subprocess so the CLI does not continue on a context that still holds the replaced reply (T2 report).
+   * Regenerating on a runtime that keeps its own session (ACP / Pi RPC) must start clean: close
+   * the session's subprocess so the CLI does not continue on a context that still holds the replaced reply.
    */
   prepareRegenerate(sessionId: string, runtimeId: string): Promise<void>
 }
 
-/** Catalog entries for the node's ACP CLIs. Status stays "unverified" until a real session was checked. */
-export function acpCatalogEntries(clis: readonly AcpCliSpec[]): RuntimeCatalogEntry[] {
+export interface LocalCliCatalogOptions {
+  commandExists?: (command: string) => boolean
+  checkExecutable?: boolean
+}
+
+function resolveLocalCliStatus(cli: { command: string; verified?: boolean }, options?: LocalCliCatalogOptions): RuntimeStatus {
+  const checker = options?.commandExists ?? (options?.checkExecutable ? (cmd: string) => isExecutableOnPath(cmd) : null)
+  if (checker) {
+    if (!checker(cli.command)) return "unavailable"
+    return cli.verified ? "ready" : "unverified"
+  }
+  return cli.verified ? "ready" : "unverified"
+}
+
+/** Catalog entries for the node's ACP CLIs (`acp:<cliKey>`). */
+export function acpCatalogEntries(clis: readonly AcpCliSpec[], options?: LocalCliCatalogOptions): RuntimeCatalogEntry[] {
   return clis
     .map((cli): RuntimeCatalogEntry => ({
       id: `acp:${cli.cliKey.toLowerCase()}`,
@@ -31,7 +48,22 @@ export function acpCatalogEntries(clis: readonly AcpCliSpec[]): RuntimeCatalogEn
       model: cli.cliKey,
       label: (cli.label ?? `${cli.cliKey}（本机 ACP）`).slice(0, 120),
       capabilities: { streaming: true, reasoning: true, tools: false, sessions: true },
-      status: "unverified",
+      status: resolveLocalCliStatus(cli, options),
+    }))
+    .filter((entry) => RUNTIME_ID_PATTERN.test(entry.id))
+}
+
+/** Catalog entries for local streaming RPC CLIs such as `pi --mode rpc` (`exec:<cliKey>`). */
+export function piRpcCatalogEntries(clis: readonly PiRpcCliSpec[], options?: LocalCliCatalogOptions): RuntimeCatalogEntry[] {
+  return clis
+    .map((cli): RuntimeCatalogEntry => ({
+      id: `exec:${cli.cliKey.toLowerCase()}`,
+      kind: "exec",
+      provider: cli.cliKey,
+      model: cli.cliKey,
+      label: (cli.label ?? `${cli.cliKey}（本机 RPC）`).slice(0, 120),
+      capabilities: { streaming: true, reasoning: true, tools: false, sessions: true },
+      status: resolveLocalCliStatus(cli, options),
     }))
     .filter((entry) => RUNTIME_ID_PATTERN.test(entry.id))
 }
@@ -39,25 +71,46 @@ export function acpCatalogEntries(clis: readonly AcpCliSpec[]): RuntimeCatalogEn
 export interface NodeRuntimeResolverOptions {
   registry: RuntimeRegistry
   acp?: { registry: AcpRegistry; drivers: AgentSessionDriver[] } | null
+  piRpc?: { registry: PiRpcRegistry; drivers: AgentSessionDriver[] } | null
+  localStatuses?: ReadonlyMap<string, RuntimeStatus>
 }
 
 export class NodeRuntimeResolver implements ChatRuntimeResolver {
   private readonly registry: RuntimeRegistry
   private readonly acpRegistry: AcpRegistry | null
   private readonly acpDrivers: Map<string, AgentSessionDriver>
+  private readonly piRpcRegistry: PiRpcRegistry | null
+  private readonly piRpcDrivers: Map<string, AgentSessionDriver>
+  private readonly localStatuses: ReadonlyMap<string, RuntimeStatus> | null
   private readonly limits: Map<string, { contextWindow: number | null; maxOutputTokens: number | null }>
 
   constructor(options: NodeRuntimeResolverOptions) {
     this.registry = options.registry
     this.acpRegistry = options.acp?.registry ?? null
     this.acpDrivers = new Map((options.acp?.drivers ?? []).map((d) => [d.runtimeId, d]))
+    this.piRpcRegistry = options.piRpc?.registry ?? null
+    this.piRpcDrivers = new Map((options.piRpc?.drivers ?? []).map((d) => [d.runtimeId, d]))
+    this.localStatuses = options.localStatuses ?? null
     this.limits = new Map(
       options.registry.buildCatalog().runtimes.map((r) => [r.id, { contextWindow: r.context_window ?? null, maxOutputTokens: r.max_output_tokens ?? null }]),
     )
   }
 
   availability(runtimeId: string): RuntimeAvailability {
-    if (runtimeId.startsWith("acp:")) return this.acpDrivers.has(runtimeId) ? "ready" : "unknown"
+    if (runtimeId.startsWith("acp:")) {
+      if (!this.acpDrivers.has(runtimeId)) return "unknown"
+      if (this.localStatuses?.has(runtimeId)) {
+        return this.localStatuses.get(runtimeId) === "ready" ? "ready" : "unavailable"
+      }
+      return "ready"
+    }
+    if (runtimeId.startsWith("exec:")) {
+      if (!this.piRpcDrivers.has(runtimeId)) return "unknown"
+      if (this.localStatuses?.has(runtimeId)) {
+        return this.localStatuses.get(runtimeId) === "ready" ? "ready" : "unavailable"
+      }
+      return "ready"
+    }
     if (!this.registry.has(runtimeId)) return "unknown"
     return this.registry.isReady(runtimeId) ? "ready" : "unavailable"
   }
@@ -65,11 +118,21 @@ export class NodeRuntimeResolver implements ChatRuntimeResolver {
   create(runtimeId: string): ResolvedRuntime {
     const acp = this.acpDrivers.get(runtimeId)
     if (acp) return { driver: acp, kind: "acp", contextWindow: null, maxOutputTokens: null }
+    const piRpc = this.piRpcDrivers.get(runtimeId)
+    if (piRpc) return { driver: piRpc, kind: "exec", contextWindow: null, maxOutputTokens: null }
     const limits = this.limits.get(runtimeId)
     return { driver: this.registry.createDriver(runtimeId), kind: "api", contextWindow: limits?.contextWindow ?? null, maxOutputTokens: limits?.maxOutputTokens ?? null }
   }
 
-  async prepareRegenerate(sessionId: string): Promise<void> {
-    await this.acpRegistry?.dispose(sessionId)
+  async prepareRegenerate(sessionId: string, runtimeId?: string): Promise<void> {
+    if (runtimeId?.startsWith("exec:")) {
+      await this.piRpcRegistry?.dispose(sessionId)
+      return
+    }
+    if (runtimeId?.startsWith("acp:")) {
+      await this.acpRegistry?.dispose(sessionId)
+      return
+    }
+    await Promise.all([this.acpRegistry?.dispose(sessionId), this.piRpcRegistry?.dispose(sessionId)])
   }
 }

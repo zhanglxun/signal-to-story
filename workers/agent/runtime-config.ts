@@ -13,6 +13,9 @@ import { fileURLToPath } from "node:url"
 import { z } from "zod"
 
 import type { PiCompatOverride, PiModelPricing } from "./drivers/pi-cloud"
+import { KNOWN_ACP_CLIS, readAcpCliSpecs } from "./drivers/acp-config"
+import type { AcpCliSpec } from "./drivers/acp-registry"
+import { type PiRpcCliSpec, readPiRpcSpecs } from "./drivers/pi-rpc-driver"
 import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_OUTPUT_TOKENS } from "./loop/chat/context"
 import type { CloudModelProviderKey } from "./loop/contracts/agent-harness"
 import { CLOUD_MODEL_PROVIDERS } from "./loop/providers"
@@ -97,6 +100,19 @@ const RuntimeEntrySchema = z
   })
   .strict()
 
+const LocalCliEntrySchema = z
+  .object({
+    key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "localClis.key 仅支持 1–40 位小写字母、数字、- 和 _"),
+    protocol: z.enum(["acp", "pi-rpc"]).default("acp"),
+    command: z.string().trim().min(1).optional(),
+    args: z.array(z.string()).optional(),
+    label: z.string().trim().min(1).optional(),
+    extraEnv: z.array(z.string().regex(ENV_NAME_PATTERN, "extraEnv 元素应为合法环境变量名")).optional(),
+    verified: z.boolean().optional(),
+    enabled: z.boolean().optional(),
+  })
+  .strict()
+
 const RuntimeConfigFileSchema = z
   .object({
     version: z.literal(1),
@@ -109,11 +125,14 @@ const RuntimeConfigFileSchema = z
       .optional(),
     providers: z.partialRecord(z.enum(CLOUD_PROVIDER_KEYS), ProviderConfigSchema).optional(),
     runtimes: z.array(RuntimeEntrySchema),
+    localClis: z.array(LocalCliEntrySchema).optional(),
   })
   .strict()
 
 export interface ParsedRuntimeConfigFile {
   profiles: ApiRuntimeProfile[]
+  acpClis: AcpCliSpec[]
+  piRpcClis: PiRpcCliSpec[]
   disabledCount: number
   defaults: { generator?: string; evaluator?: string }
 }
@@ -122,6 +141,7 @@ export interface LoadedNodeRuntimeConfig extends ParsedRuntimeConfigFile {
   sources: {
     configFile: string | null
     envProfiles: string[]
+    envLocalClis: string[]
   }
 }
 
@@ -278,8 +298,58 @@ export function parseRuntimeConfigJson(
     })
   }
 
+  const acpClis: AcpCliSpec[] = []
+  const piRpcClis: PiRpcCliSpec[] = []
+  const seenLocalKeys = new Set<string>()
+  for (const [index, cli] of (data.localClis ?? []).entries()) {
+    const dedupKey = `${cli.protocol}:${cli.key}`
+    if (seenLocalKeys.has(dedupKey)) {
+      throw new Error(`${fileLabel} 存在重复的 localClis 配置：${dedupKey}`)
+    }
+    seenLocalKeys.add(dedupKey)
+
+    if (cli.protocol === "acp") {
+      const known = KNOWN_ACP_CLIS[cli.key]
+      const command = cli.command ?? known?.command
+      if (!command) {
+        throw new Error(`${fileLabel} localClis[${index}] (${cli.key}) 不是已知 ACP CLI，请填写 command`)
+      }
+      if (cli.enabled === false) {
+        disabledCount += 1
+        continue
+      }
+      const label = cli.label ?? known?.label
+      const extraEnv = cli.extraEnv ?? known?.extraEnv
+      acpClis.push({
+        ...(known ?? { cliKey: cli.key }),
+        cliKey: cli.key,
+        command,
+        args: cli.args ?? known?.args ?? [],
+        ...(extraEnv ? { extraEnv } : {}),
+        ...(label ? { label } : {}),
+        verified: cli.verified ?? known?.verified ?? false,
+      })
+    } else {
+      if (cli.enabled === false) {
+        disabledCount += 1
+        continue
+      }
+      const command = cli.command ?? "pi"
+      piRpcClis.push({
+        cliKey: cli.key,
+        command,
+        args: cli.args ?? ["--mode", "rpc", "--no-tools"],
+        extraEnv: cli.extraEnv ?? ["PI_CODING_AGENT_DIR"],
+        label: cli.label ?? (cli.key === "pi" ? "Pi CLI（本机 RPC）" : `${cli.key}（本机 RPC）`),
+        verified: cli.verified ?? true,
+      })
+    }
+  }
+
   return {
     profiles,
+    acpClis,
+    piRpcClis,
     disabledCount,
     defaults: {
       ...(data.defaults?.generator ? { generator: data.defaults.generator } : {}),
@@ -290,8 +360,7 @@ export function parseRuntimeConfigJson(
 
 /**
  * Loads declarative JSON runtimes (`configPath` / `SENSE_RUNTIMES_FILE` / `workers/agent/runtimes.local.json`)
- * and merges with `SENSE_API_RUNTIMES` env profiles. Env profiles override file profiles sharing the
- * same `runtimeId` or `profile` name.
+ * and merges with `SENSE_API_RUNTIMES`, `SENSE_ACP_CLIS`, and `SENSE_PI_RPC_ENABLED` env overrides (env > file).
  */
 export function loadNodeRuntimeConfig(options: LoadNodeRuntimeConfigOptions = {}): LoadedNodeRuntimeConfig {
   const env = options.env ?? process.env
@@ -314,7 +383,7 @@ export function loadNodeRuntimeConfig(options: LoadNodeRuntimeConfigOptions = {}
 
   const fileResult: ParsedRuntimeConfigFile = configFile
     ? parseRuntimeConfigJson(readFile(configFile), { env, filePath: configFile })
-    : { profiles: [], disabledCount: 0, defaults: {} }
+    : { profiles: [], acpClis: [], piRpcClis: [], disabledCount: 0, defaults: {} }
 
   const envProfiles = readApiRuntimeProfiles(env)
   const envRuntimeIds = new Set(envProfiles.map((p) => p.runtimeId))
@@ -323,13 +392,24 @@ export function loadNodeRuntimeConfig(options: LoadNodeRuntimeConfigOptions = {}
     (p) => !envRuntimeIds.has(p.runtimeId) && !envProfileNames.has(p.profile),
   )
 
+  const envAcpClis = readAcpCliSpecs(env)
+  const envAcpKeys = new Set(envAcpClis.map((c) => c.cliKey))
+  const acpClis = [...fileResult.acpClis.filter((c) => !envAcpKeys.has(c.cliKey)), ...envAcpClis]
+
+  const envPiRpcClis = readPiRpcSpecs(env)
+  const envPiRpcKeys = new Set(envPiRpcClis.map((c) => c.cliKey))
+  const piRpcClis = [...fileResult.piRpcClis.filter((c) => !envPiRpcKeys.has(c.cliKey)), ...envPiRpcClis]
+
   return {
     profiles: [...keptFileProfiles, ...envProfiles],
+    acpClis,
+    piRpcClis,
     disabledCount: fileResult.disabledCount,
     defaults: fileResult.defaults,
     sources: {
       configFile,
       envProfiles: envProfiles.map((p) => p.profile),
+      envLocalClis: [...envAcpClis.map((c) => `acp:${c.cliKey}`), ...envPiRpcClis.map((c) => `exec:${c.cliKey}`)],
     },
   }
 }

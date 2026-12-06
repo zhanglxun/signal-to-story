@@ -20,7 +20,7 @@ import { chatToolSpecs, createChatToolExecutor } from "./chat-tools"
 
 export interface ResolvedRuntime {
   driver: AgentSessionDriver
-  kind: "api" | "acp"
+  kind: "api" | "acp" | "exec"
   /** From the node catalog; null → loop defaults. */
   contextWindow: number | null
   maxOutputTokens: number | null
@@ -194,7 +194,7 @@ export async function handleChatTurn(options: ChatTurnHandlerOptions): Promise<C
     const effort = THINKING.find((t) => t === runtimeJson.thinking_effort) ?? "off"
     // Regenerate on a resumable runtime starts a fresh runtime-side session (the entry already closed the subprocess).
     const stored = ctx.session.exec_session && Object.keys(ctx.session.exec_session).length ? ctx.session.exec_session : null // column default is {}
-    const execSession = ctx.turn.regenerate && runtime.kind === "acp" ? null : stored
+    const execSession = ctx.turn.regenerate && runtime.kind !== "api" ? null : stored
     const firstUserText = ctx.messages.find((m) => m.role === "user")?.content ?? userMessage.content
     const title = ctx.session.title ? null : autoTitle(firstUserText)
     const executeTool = createChatToolExecutor({ user: options.user, organizationId: job.organization_id, jobId: job.id, sessionId: ctx.session.id })

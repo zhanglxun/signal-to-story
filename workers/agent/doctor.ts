@@ -3,14 +3,23 @@
  * Zero-cost offline checks by default; `--probe` pings `/v1/health` and `GET <baseUrl>/models`.
  * Secrets (API keys, node tokens, service_role, URL userinfo) are strictly redacted from output.
  */
-import { accessSync, constants, statSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { tmpdir } from "node:os"
 import path from "node:path"
+import { Readable, Writable } from "node:stream"
 import { fileURLToPath } from "node:url"
+
+import { client, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk"
 
 import { type HttpEntryConfig, readHttpConfig, resolveQueueLlmClient } from "./config"
 import { readAcpCliSpecs } from "./drivers/acp-config"
+import { type AcpCliSpec, buildAcpEnv } from "./drivers/acp-registry"
+import { isExecutableOnPath } from "./drivers/executable"
 import { piCompatFor } from "./drivers/pi-cloud"
-import { acpCatalogEntries } from "./entry/runtimes"
+import { type PiRpcCliSpec, readPiRpcSpecs } from "./drivers/pi-rpc-driver"
+
+export { isExecutableOnPath }
+import { acpCatalogEntries, piRpcCatalogEntries } from "./entry/runtimes"
 import { type LoadedNodeRuntimeConfig, loadNodeRuntimeConfig } from "./runtime-config"
 import { assertCatalogSafe, RuntimeRegistry, sanitizeEndpointHint } from "./runtime-registry"
 
@@ -43,6 +52,15 @@ export interface DoctorReport {
   runtimes: DoctorRuntimeSummary[]
 }
 
+export type LocalCliProbeTarget =
+  | { kind: "acp"; spec: AcpCliSpec }
+  | { kind: "pi-rpc"; spec: PiRpcCliSpec }
+
+export interface LocalCliProbeResult {
+  status: DoctorCheckStatus
+  detail: string
+}
+
 export interface RunNodeDoctorOptions {
   env?: NodeJS.ProcessEnv
   probe?: boolean
@@ -52,6 +70,7 @@ export interface RunNodeDoctorOptions {
   exists?: (filePath: string) => boolean
   fetchImpl?: typeof fetch
   commandExists?: (command: string, pathEnv?: string) => boolean
+  probeLocalCli?: (target: LocalCliProbeTarget, env: NodeJS.ProcessEnv) => Promise<LocalCliProbeResult>
 }
 
 const SECRET_LIKE = /\b(sk-[A-Za-z0-9_-]{6,}|stn_[a-f0-9]{12,}|xai-[A-Za-z0-9_-]{6,}|Bearer\s+[A-Za-z0-9._-]{6,})/gi
@@ -72,29 +91,6 @@ function hostOf(rawUrl: string): string {
   } catch {
     return "(invalid-url)"
   }
-}
-
-export function isExecutableOnPath(command: string, pathEnv: string | undefined = process.env.PATH): boolean {
-  const checkFile = (target: string): boolean => {
-    try {
-      if (!statSync(target).isFile()) return false
-      accessSync(target, constants.X_OK)
-      return true
-    } catch {
-      return false
-    }
-  }
-  if (command.includes("/") || command.includes("\\")) {
-    return checkFile(command)
-  }
-  const dirs = (pathEnv ?? "").split(path.delimiter).filter(Boolean)
-  const exts = process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";").filter(Boolean) : [""]
-  for (const dir of dirs) {
-    for (const ext of exts) {
-      if (checkFile(path.join(dir, `${command}${ext}`))) return true
-    }
-  }
-  return false
 }
 
 export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise<DoctorReport> {
@@ -231,45 +227,78 @@ export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise
     })
   }
 
-  // 4. Local ACP CLIs
-  let acpSpecs: ReturnType<typeof readAcpCliSpecs> = []
-  if (!env.SENSE_ACP_CLIS?.trim()) {
-    checks.push({ name: "acp.clis", status: "ok", detail: "未配置 SENSE_ACP_CLIS（可选）" })
+  // 4. Local CLIs (ACP + Pi RPC)
+  const cmdCheck = options.commandExists ?? isExecutableOnPath
+  let acpSpecs: AcpCliSpec[] = []
+  let piRpcSpecs: PiRpcCliSpec[] = []
+  let localCliLoadFailed = false
+
+  if (loaded) {
+    acpSpecs = loaded.acpClis
+    piRpcSpecs = loaded.piRpcClis
   } else {
     try {
       acpSpecs = readAcpCliSpecs(env)
-      const cmdCheck = options.commandExists ?? isExecutableOnPath
-      const found: string[] = []
-      const missing: string[] = []
-      for (const spec of acpSpecs) {
-        if (cmdCheck(spec.command, env.PATH)) found.push(`${spec.cliKey}(${spec.command})`)
-        else missing.push(`${spec.cliKey}(${spec.command})`)
-      }
-      if (missing.length > 0) {
-        checks.push({
-          name: "acp.clis",
-          status: "warn",
-          detail: `可用：${found.length ? found.join(", ") : "无"}；未在 PATH 中找到：${missing.join(", ")}`,
-        })
-      } else {
-        checks.push({ name: "acp.clis", status: "ok", detail: `命令可执行：${found.join(", ")}` })
-      }
+      piRpcSpecs = readPiRpcSpecs(env)
     } catch (error) {
+      localCliLoadFailed = true
       checks.push({
-        name: "acp.clis",
+        name: "local_clis",
         status: "fail",
         detail: redactSecrets(error instanceof Error ? error.message : String(error), knownSecrets),
       })
     }
   }
 
+  const readyLocalTargets: LocalCliProbeTarget[] = []
+  if (!localCliLoadFailed) {
+    if (acpSpecs.length === 0 && piRpcSpecs.length === 0) {
+      checks.push({ name: "local_clis", status: "ok", detail: "未配置本地 CLI（可选：runtimes.local.json localClis 或 SENSE_ACP_CLIS / SENSE_PI_RPC_ENABLED）" })
+    } else {
+      const readyList: string[] = []
+      const unverifiedList: string[] = []
+      const missingList: string[] = []
+      for (const spec of acpSpecs) {
+        const tag = `acp:${spec.cliKey}(${spec.command})`
+        if (!cmdCheck(spec.command, env.PATH)) missingList.push(tag)
+        else if (!spec.verified) unverifiedList.push(tag)
+        else {
+          readyList.push(tag)
+          readyLocalTargets.push({ kind: "acp", spec })
+        }
+      }
+      for (const spec of piRpcSpecs) {
+        const tag = `exec:${spec.cliKey}(${spec.command})`
+        if (!cmdCheck(spec.command, env.PATH)) missingList.push(tag)
+        else if (!spec.verified) unverifiedList.push(tag)
+        else {
+          readyList.push(tag)
+          readyLocalTargets.push({ kind: "pi-rpc", spec })
+        }
+      }
+      if (missingList.length > 0 || unverifiedList.length > 0) {
+        const parts: string[] = []
+        if (readyList.length) parts.push(`就绪：${readyList.join(", ")}`)
+        if (unverifiedList.length) parts.push(`待验证参数：${unverifiedList.join(", ")}`)
+        if (missingList.length) parts.push(`未在 PATH 找到：${missingList.join(", ")}`)
+        checks.push({ name: "local_clis", status: "warn", detail: parts.join("；") })
+      } else {
+        checks.push({ name: "local_clis", status: "ok", detail: `命令就绪：${readyList.join(", ")}` })
+      }
+    }
+  }
+
   // Verify sanitized catalog builds cleanly with zero secret leaks
   if (loaded) {
     try {
+      const localCatalog = [
+        ...acpCatalogEntries(acpSpecs, { commandExists: (c) => cmdCheck(c, env.PATH) }),
+        ...piRpcCatalogEntries(piRpcSpecs, { commandExists: (c) => cmdCheck(c, env.PATH) }),
+      ]
       const catalog = registry.buildCatalog({
         supportsHttpSse: Boolean(httpConfig),
         httpEndpointHint: httpConfig?.publicUrl ?? "",
-        extraRuntimes: acpCatalogEntries(acpSpecs),
+        extraRuntimes: localCatalog,
       })
       assertCatalogSafe(catalog, knownSecrets)
       checks.push({
@@ -408,6 +437,25 @@ export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise
         })
       }
     }
+
+    const cliProber = options.probeLocalCli ?? defaultProbeLocalCli
+    for (const target of readyLocalTargets) {
+      const runtimeKey = target.kind === "acp" ? `acp.${target.spec.cliKey}` : `exec.${target.spec.cliKey}`
+      try {
+        const res = await cliProber(target, env)
+        checks.push({
+          name: `probe.cli.${runtimeKey}`,
+          status: res.status,
+          detail: redactSecrets(res.detail, knownSecrets),
+        })
+      } catch (error) {
+        checks.push({
+          name: `probe.cli.${runtimeKey}`,
+          status: "fail",
+          detail: `${runtimeKey}: 握手探活失败 (${redactSecrets(error instanceof Error ? error.message : String(error), knownSecrets)})`,
+        })
+      }
+    }
   }
 
   return {
@@ -416,6 +464,139 @@ export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise
     disabledCount: loaded?.disabledCount ?? 0,
     checks,
     runtimes,
+  }
+}
+
+async function stopChildGroup(child: ReturnType<typeof spawn>, exited: Promise<void>): Promise<void> {
+  const sendSig = (sig: NodeJS.Signals) => {
+    try {
+      if (process.platform !== "win32" && child.pid) process.kill(-child.pid, sig)
+      else child.kill(sig)
+    } catch {
+      try {
+        child.kill(sig)
+      } catch {
+        // already exited
+      }
+    }
+  }
+  sendSig("SIGTERM")
+  const timer = setTimeout(() => sendSig("SIGKILL"), 400)
+  timer.unref?.()
+  await Promise.race([exited, new Promise<void>((r) => setTimeout(r, 800))])
+  clearTimeout(timer)
+}
+
+export async function defaultProbeLocalCli(target: LocalCliProbeTarget, env: NodeJS.ProcessEnv): Promise<LocalCliProbeResult> {
+  const childEnv = buildAcpEnv(env, target.spec.extraEnv, target.spec.defaultEnv)
+  if (target.kind === "acp") {
+    const child = spawn(target.spec.command, target.spec.args, {
+      cwd: tmpdir(),
+      env: childEnv,
+      stdio: ["pipe", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+    })
+    let stderr = ""
+    child.stderr?.setEncoding("utf8")
+    child.stderr?.on("data", (d: string) => {
+      stderr = (stderr + d).slice(-1024)
+    })
+    child.stdin?.on("error", () => {})
+    const exited = new Promise<void>((resolve) => {
+      child.once("exit", () => resolve())
+      child.once("error", () => resolve())
+    })
+    const app = client({ name: "signal-to-story-doctor" })
+    const conn = app.connect(
+      ndJsonStream(Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>),
+    )
+    try {
+      const res = await Promise.race([
+        conn.agent.request("initialize", {
+          protocolVersion: PROTOCOL_VERSION,
+          clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+          clientInfo: { name: "signal-to-story-doctor", version: "0.5.0" },
+        }),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("initialize 超时 (5s)")), 5_000)),
+      ])
+      if (res.protocolVersion !== PROTOCOL_VERSION) {
+        return { status: "fail", detail: `acp:${target.spec.cliKey}: ACP 协议版本不兼容 (${res.protocolVersion})` }
+      }
+      const name = res.agentInfo?.name ? `${res.agentInfo.name}${res.agentInfo.version ? ` ${res.agentInfo.version}` : ""}` : target.spec.command
+      const load = res.agentCapabilities?.loadSession === true ? "支持 loadSession" : "无 loadSession"
+      return { status: "ok", detail: `acp:${target.spec.cliKey}: ACP v${res.protocolVersion} 握手成功 (${name}，${load})` }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      return { status: "fail", detail: `acp:${target.spec.cliKey}: ACP 握手失败 (${msg}${stderr ? `；stderr: ${stderr.trim()}` : ""})` }
+    } finally {
+      await stopChildGroup(child, exited)
+    }
+  }
+
+  const args = [...target.spec.args]
+  if (!args.includes("--no-session") && !args.includes("--session-dir")) args.push("--no-session")
+  const child = spawn(target.spec.command, args, {
+    cwd: tmpdir(),
+    env: childEnv,
+    stdio: ["pipe", "pipe", "pipe"],
+    detached: process.platform !== "win32",
+  })
+  let stderr = ""
+  let stdoutBuf = ""
+  child.stderr?.setEncoding("utf8")
+  child.stderr?.on("data", (d: string) => {
+    stderr = (stderr + d).slice(-1024)
+  })
+  child.stdin?.on("error", () => {})
+  const exited = new Promise<void>((resolve) => {
+    child.once("exit", () => resolve())
+    child.once("error", () => resolve())
+  })
+  try {
+    const response = await new Promise<{ success?: boolean; data?: { model?: { id?: string } }; error?: string }>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("get_state 超时 (5s)")), 5_000)
+      timer.unref?.()
+      child.once("exit", (code) => {
+        clearTimeout(timer)
+        reject(new Error(`进程提前退出 (${code ?? "null"})`))
+      })
+      child.once("error", (err) => {
+        clearTimeout(timer)
+        reject(err)
+      })
+      child.stdout?.setEncoding("utf8")
+      child.stdout?.on("data", (chunk: string) => {
+        stdoutBuf += chunk
+        for (;;) {
+          const idx = stdoutBuf.indexOf("\n")
+          if (idx === -1) break
+          const line = stdoutBuf.slice(0, idx).trim()
+          stdoutBuf = stdoutBuf.slice(idx + 1)
+          if (!line) continue
+          try {
+            const msg = JSON.parse(line) as { type?: string; id?: string; success?: boolean; data?: { model?: { id?: string } }; error?: string }
+            if (msg.type === "response" && msg.id === "doctor-1") {
+              clearTimeout(timer)
+              resolve(msg)
+              return
+            }
+          } catch {
+            // ignore non-json noise
+          }
+        }
+      })
+      child.stdin?.write(`${JSON.stringify({ id: "doctor-1", type: "get_state" })}\n`)
+    })
+    if (!response.success) {
+      return { status: "fail", detail: `exec:${target.spec.cliKey}: RPC get_state 返回失败 (${response.error ?? "unknown"})` }
+    }
+    const model = response.data?.model?.id ? `model=${response.data.model.id}` : "ready"
+    return { status: "ok", detail: `exec:${target.spec.cliKey}: Pi RPC 握手成功 (${model})` }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    return { status: "fail", detail: `exec:${target.spec.cliKey}: Pi RPC 握手失败 (${msg}${stderr ? `；stderr: ${stderr.trim()}` : ""})` }
+  } finally {
+    await stopChildGroup(child, exited)
   }
 }
 

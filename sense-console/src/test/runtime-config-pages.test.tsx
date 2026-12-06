@@ -39,6 +39,7 @@ const CATALOG: RuntimeNodeCatalog[] = [
     runtimes: [
       { id: "api:qwen:qwen3.8-flash", kind: "api", provider: "qwen", model: "qwen3.8-flash", label: "Qwen Flash", capabilities: {}, contextWindow: 131072, priced: true, status: "ready" },
       { id: "acp:opencode", kind: "acp", provider: "opencode", model: "local-default", label: "OpenCode ACP", capabilities: { sessions: true }, status: "ready" },
+      { id: "exec:pi", kind: "exec", provider: "pi", model: "pi", label: "Pi RPC", capabilities: { sessions: true }, status: "ready" },
     ],
   },
   {
@@ -111,11 +112,12 @@ describe("configuration pages read the node capability catalog", () => {
     expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("/__sense_bridge/env"))).toBe(false)
   })
 
-  it("cli page shows acp runtimes with revoked nodes greyed", async () => {
+  it("cli page shows acp and exec runtimes with revoked nodes greyed", async () => {
     listRuntimeCatalog.mockResolvedValue(CATALOG)
     renderPage(<CliAgentsPage />)
 
     expect(await screen.findByText("OpenCode ACP")).toBeInTheDocument()
+    expect(screen.getByText("Pi RPC")).toBeInTheDocument()
     const groups = screen.getAllByTestId("runtime-node-group")
     expect(groups.map((g) => g.getAttribute("data-node-state"))).toEqual(["online", "revoked"])
     expect(within(groups[1]).getByText("已吊销")).toBeInTheDocument()

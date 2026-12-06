@@ -549,3 +549,28 @@ describe("AcpSessionDriver · end to end through runChatTurn", () => {
     expect(finished[0].parts.find((p) => p.type === "permission")).toMatchObject({ decision: "timeout" })
   })
 })
+
+describe("ACP known CLI specs and sandbox defaults", () => {
+  it("recognizes verified agy, opencode, and grok specs with GROK_SANDBOX default", () => {
+    const specs = readAcpCliSpecs({ SENSE_ACP_CLIS: "agy,opencode,grok" })
+    expect(specs.map((s) => ({ key: s.cliKey, cmd: s.command, args: s.args, verified: s.verified }))).toEqual([
+      { key: "agy", cmd: "agy", args: ["acp", "--sandbox"], verified: true },
+      { key: "opencode", cmd: "opencode", args: ["acp"], verified: true },
+      { key: "grok", cmd: "grok", args: ["agent", "--no-leader", "stdio"], verified: true },
+    ])
+
+    const grokSpec = specs[2]
+    const grokEnv = buildAcpEnv(BASE_ENV, grokSpec.extraEnv, grokSpec.defaultEnv)
+    expect(grokEnv.GROK_SANDBOX).toBe("enabled")
+    expect(grokEnv.SENSE_NODE_TOKEN).toBeUndefined()
+    expect(grokEnv.OPENAI_API_KEY).toBeUndefined()
+
+    const custom = readAcpCliSpecs({
+      SENSE_ACP_CLIS: "myacp",
+      SENSE_ACP_MYACP_COMMAND: "my-acp-bin",
+      SENSE_ACP_MYACP_ARGS: "--stdio",
+      SENSE_ACP_MYACP_VERIFIED: "true",
+    })
+    expect(custom[0]).toMatchObject({ cliKey: "myacp", command: "my-acp-bin", args: ["--stdio"], verified: true })
+  })
+})

@@ -36,6 +36,21 @@ services:
       SENSE_WORKER_JOB_TYPES: ${SENSE_WORKER_JOB_TYPES:-content_draft,video_storyboard}
       SENSE_WORKER_LEASE_SECONDS: ${SENSE_WORKER_LEASE_SECONDS:-120}
       SENSE_WORKER_POLL_MS: ${SENSE_WORKER_POLL_MS:-5000}
+      SENSE_HTTP_PORT: ${SENSE_HTTP_PORT:-}
+      SENSE_HTTP_HOST: ${SENSE_HTTP_HOST:-0.0.0.0}
+      SENSE_NODE_ID: ${SENSE_NODE_ID:-}
+      SENSE_HTTP_PUBLIC_URL: ${SENSE_HTTP_PUBLIC_URL:-}
+      SENSE_HTTP_ALLOWED_ORIGINS: ${SENSE_HTTP_ALLOWED_ORIGINS:-}
+      SENSE_RUNTIMES_FILE: ${SENSE_RUNTIMES_FILE:-}
+      SENSE_API_RUNTIMES: ${SENSE_API_RUNTIMES:-}
+      SENSE_LLM_RUNTIME: ${SENSE_LLM_RUNTIME:-}
+      SENSE_EVAL_LLM_RUNTIME: ${SENSE_EVAL_LLM_RUNTIME:-}
+      SENSE_PROVIDER_QWEN_API_KEY: ${SENSE_PROVIDER_QWEN_API_KEY:-}
+      SENSE_PROVIDER_DEEPSEEK_API_KEY: ${SENSE_PROVIDER_DEEPSEEK_API_KEY:-}
+      SENSE_PROVIDER_KIMI_API_KEY: ${SENSE_PROVIDER_KIMI_API_KEY:-}
+      SENSE_PROVIDER_ZHIPU_API_KEY: ${SENSE_PROVIDER_ZHIPU_API_KEY:-}
+      SENSE_PROVIDER_MINIMAX_API_KEY: ${SENSE_PROVIDER_MINIMAX_API_KEY:-}
+      SENSE_PROVIDER_XAI_API_KEY: ${SENSE_PROVIDER_XAI_API_KEY:-}
       SENSE_LLM_DRIVER: ${SENSE_LLM_DRIVER:-cloud}
       SENSE_LLM_PROVIDER: ${SENSE_LLM_PROVIDER:-qwen}
       SENSE_LLM_BASE_URL: ${SENSE_LLM_BASE_URL:-}
@@ -50,6 +65,17 @@ services:
       WECOM_NOTIFY_WEBHOOK_URL: ${WECOM_NOTIFY_WEBHOOK_URL:-}
       FEISHU_APP_ID: ${FEISHU_APP_ID:-}
       FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+    ports:
+      - "127.0.0.1:${AGENT_HTTP_PORT:-8787}:${SENSE_HTTP_PORT:-8787}"
+    # 如需挂载声明式多源配置文件，可取消下面两行注释：
+    # volumes:
+    #   - ./workers/agent/runtimes.local.json:/app/workers/agent/runtimes.local.json:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "const p=process.env.SENSE_HTTP_PORT; if(!p) process.exit(0); fetch('http://127.0.0.1:'+p+'/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     restart: unless-stopped
 
   video-worker:

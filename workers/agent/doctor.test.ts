@@ -150,4 +150,39 @@ describe("runNodeDoctor", () => {
     expect(warnProbe.checks.find((c) => c.name === "probe.http_health")?.status).toBe("warn")
     expect(warnProbe.checks.find((c) => c.name === "probe.api.qwen_flash")?.status).toBe("warn")
   })
+
+  it("checks localClis executables and runs local CLI handshake probes under --probe", async () => {
+    const probed: string[] = []
+    const report = await runNodeDoctor({
+      env: baseEnv(),
+      probe: true,
+      defaultConfigPath: "/virtual/runtimes.local.json",
+      exists: (p) => p === "/virtual/runtimes.local.json",
+      readFile: () =>
+        JSON.stringify({
+          version: 1,
+          defaults: { generator: "qwen_flash", evaluator: "deepseek_chat" },
+          runtimes: [
+            { profile: "qwen_flash", provider: "qwen", model: "qwen3.8-flash", apiKey: "${QWEN_KEY}" },
+            { profile: "deepseek_chat", provider: "deepseek", model: "deepseek-chat", apiKey: "${DS_KEY}" },
+          ],
+          localClis: [
+            { key: "agy", protocol: "acp", enabled: true },
+            { key: "pi", protocol: "pi-rpc", enabled: true },
+          ],
+        }),
+      fetchImpl: async () => new Response(JSON.stringify({ protocol_version: 1, node_id: FAKE_UUID }), { status: 200 }),
+      commandExists: (cmd) => cmd === "agy" || cmd === "pi",
+      probeLocalCli: async (target) => {
+        probed.push(`${target.kind}:${target.spec.cliKey}`)
+        return { status: "ok", detail: `${target.kind}:${target.spec.cliKey} handshake ok` }
+      },
+    })
+
+    expect(report.ok).toBe(true)
+    expect(probed).toEqual(["acp:agy", "pi-rpc:pi"])
+    expect(report.checks.find((c) => c.name === "local_clis")?.status).toBe("ok")
+    expect(report.checks.find((c) => c.name === "probe.cli.acp.agy")?.status).toBe("ok")
+    expect(report.checks.find((c) => c.name === "probe.cli.exec.pi")?.status).toBe("ok")
+  })
 })

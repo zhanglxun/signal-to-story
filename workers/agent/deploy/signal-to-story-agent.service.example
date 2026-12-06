@@ -1,0 +1,27 @@
+# systemd service unit template for running Signal to Story Agent Worker on Linux.
+# Copy to /etc/systemd/system/signal-to-story-agent.service and replace placeholder paths/user.
+# Never commit real secrets or host-specific paths.
+
+[Unit]
+Description=Signal to Story Agent Worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=signal-worker
+Group=signal-worker
+WorkingDirectory=/opt/signal-to-story
+EnvironmentFile=/opt/signal-to-story/workers/agent/.env.local
+ExecStart=/usr/bin/env npm run worker:agent
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
