@@ -15,6 +15,7 @@ import { z } from "zod"
 import type { PiCompatOverride, PiModelPricing } from "./drivers/pi-cloud"
 import { KNOWN_ACP_CLIS, readAcpCliSpecs } from "./drivers/acp-config"
 import type { AcpCliSpec } from "./drivers/acp-registry"
+import { type CliJsonlSpec, KNOWN_JSONL_CLIS, readCliJsonlSpecs } from "./drivers/cli-jsonl-driver"
 import { type PiRpcCliSpec, readPiRpcSpecs } from "./drivers/pi-rpc-driver"
 import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_OUTPUT_TOKENS } from "./loop/chat/context"
 import type { CloudModelProviderKey } from "./loop/contracts/agent-harness"
@@ -103,7 +104,7 @@ const RuntimeEntrySchema = z
 const LocalCliEntrySchema = z
   .object({
     key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "localClis.key 仅支持 1–40 位小写字母、数字、- 和 _"),
-    protocol: z.enum(["acp", "pi-rpc"]).default("acp"),
+    protocol: z.enum(["acp", "pi-rpc", "codex-jsonl", "claude-jsonl"]).optional(),
     command: z.string().trim().min(1).optional(),
     args: z.array(z.string()).optional(),
     label: z.string().trim().min(1).optional(),
@@ -133,6 +134,7 @@ export interface ParsedRuntimeConfigFile {
   profiles: ApiRuntimeProfile[]
   acpClis: AcpCliSpec[]
   piRpcClis: PiRpcCliSpec[]
+  cliJsonlClis: CliJsonlSpec[]
   disabledCount: number
   defaults: { generator?: string; evaluator?: string }
 }
@@ -321,15 +323,25 @@ export function parseRuntimeConfigJson(
 
   const acpClis: AcpCliSpec[] = []
   const piRpcClis: PiRpcCliSpec[] = []
+  const cliJsonlClis: CliJsonlSpec[] = []
   const seenLocalKeys = new Set<string>()
   for (const [index, cli] of (data.localClis ?? []).entries()) {
-    const dedupKey = `${cli.protocol}:${cli.key}`
+    const protocol =
+      cli.protocol ??
+      (cli.key === "pi"
+        ? "pi-rpc"
+        : cli.key === "codex"
+          ? "codex-jsonl"
+          : cli.key === "claude"
+            ? "claude-jsonl"
+            : "acp")
+    const dedupKey = `${protocol}:${cli.key}`
     if (seenLocalKeys.has(dedupKey)) {
       throw new Error(`${fileLabel} 存在重复的 localClis 配置：${dedupKey}`)
     }
     seenLocalKeys.add(dedupKey)
 
-    if (cli.protocol === "acp") {
+    if (protocol === "acp") {
       const known = KNOWN_ACP_CLIS[cli.key]
       const command = cli.command ?? known?.command
       if (!command) {
@@ -350,7 +362,7 @@ export function parseRuntimeConfigJson(
         ...(label ? { label } : {}),
         verified: cli.verified ?? known?.verified ?? false,
       })
-    } else {
+    } else if (protocol === "pi-rpc") {
       if (cli.enabled === false) {
         disabledCount += 1
         continue
@@ -364,6 +376,27 @@ export function parseRuntimeConfigJson(
         label: cli.label ?? (cli.key === "pi" ? "Pi CLI（本机 RPC）" : `${cli.key}（本机 RPC）`),
         verified: cli.verified ?? true,
       })
+    } else {
+      if (cli.enabled === false) {
+        disabledCount += 1
+        continue
+      }
+      const known = KNOWN_JSONL_CLIS[cli.key]
+      const command = cli.command ?? known?.command ?? (protocol === "codex-jsonl" ? "codex" : "claude")
+      const defaultExtraEnv = known?.extraEnv ?? (protocol === "codex-jsonl" ? ["CODEX_HOME"] : ["CLAUDE_CONFIG_DIR"])
+      const defaultLabel =
+        known?.label ??
+        (protocol === "codex-jsonl" ? `${cli.key}（本机原生 Codex）` : `${cli.key}（本机原生 Claude）`)
+      cliJsonlClis.push({
+        ...(known ?? {}),
+        cliKey: cli.key,
+        protocol,
+        command,
+        ...(cli.args ? { args: cli.args } : {}),
+        extraEnv: cli.extraEnv ?? defaultExtraEnv,
+        label: cli.label ?? defaultLabel,
+        verified: cli.verified ?? true,
+      })
     }
   }
 
@@ -371,6 +404,7 @@ export function parseRuntimeConfigJson(
     profiles,
     acpClis,
     piRpcClis,
+    cliJsonlClis,
     disabledCount,
     defaults: {
       ...(data.defaults?.generator ? { generator: data.defaults.generator } : {}),
@@ -404,7 +438,7 @@ export function loadNodeRuntimeConfig(options: LoadNodeRuntimeConfigOptions = {}
 
   const fileResult: ParsedRuntimeConfigFile = configFile
     ? parseRuntimeConfigJson(readFile(configFile), { env, filePath: configFile })
-    : { profiles: [], acpClis: [], piRpcClis: [], disabledCount: 0, defaults: {} }
+    : { profiles: [], acpClis: [], piRpcClis: [], cliJsonlClis: [], disabledCount: 0, defaults: {} }
 
   const envProfiles = readApiRuntimeProfiles(env)
   const envRuntimeIds = new Set(envProfiles.map((p) => p.runtimeId))
@@ -421,16 +455,28 @@ export function loadNodeRuntimeConfig(options: LoadNodeRuntimeConfigOptions = {}
   const envPiRpcKeys = new Set(envPiRpcClis.map((c) => c.cliKey))
   const piRpcClis = [...fileResult.piRpcClis.filter((c) => !envPiRpcKeys.has(c.cliKey)), ...envPiRpcClis]
 
+  const envCliJsonlClis = readCliJsonlSpecs(env)
+  const envCliJsonlKeys = new Set(envCliJsonlClis.map((c) => c.cliKey))
+  const cliJsonlClis = [
+    ...fileResult.cliJsonlClis.filter((c) => !envCliJsonlKeys.has(c.cliKey) && !envAcpKeys.has(c.cliKey)),
+    ...envCliJsonlClis,
+  ]
+
   return {
     profiles: [...keptFileProfiles, ...envProfiles],
     acpClis,
     piRpcClis,
+    cliJsonlClis,
     disabledCount: fileResult.disabledCount,
     defaults: fileResult.defaults,
     sources: {
       configFile,
       envProfiles: envProfiles.map((p) => p.profile),
-      envLocalClis: [...envAcpClis.map((c) => `acp:${c.cliKey}`), ...envPiRpcClis.map((c) => `exec:${c.cliKey}`)],
+      envLocalClis: [
+        ...envAcpClis.map((c) => `acp:${c.cliKey}`),
+        ...envPiRpcClis.map((c) => `exec:${c.cliKey}`),
+        ...envCliJsonlClis.map((c) => `exec:${c.cliKey}`),
+      ],
     },
   }
 }

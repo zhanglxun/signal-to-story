@@ -6,6 +6,7 @@
 import type { AgentSessionDriver } from "../loop/chat/driver"
 import type { ResolvedRuntime } from "../handlers/chat-turn"
 import type { AcpCliSpec, AcpRegistry } from "../drivers/acp-registry"
+import type { CliJsonlRegistry, CliJsonlSpec } from "../drivers/cli-jsonl-driver"
 import { isExecutableOnPath } from "../drivers/executable"
 import type { PiRpcCliSpec, PiRpcRegistry } from "../drivers/pi-rpc-driver"
 import { RUNTIME_ID_PATTERN, type RuntimeCatalogEntry, type RuntimeRegistry, type RuntimeStatus } from "../runtime-registry"
@@ -68,10 +69,26 @@ export function piRpcCatalogEntries(clis: readonly PiRpcCliSpec[], options?: Loc
     .filter((entry) => RUNTIME_ID_PATTERN.test(entry.id))
 }
 
+/** Catalog entries for local JSONL stream CLIs such as native `codex` and `claude` (`exec:<cliKey>`). */
+export function cliJsonlCatalogEntries(clis: readonly CliJsonlSpec[], options?: LocalCliCatalogOptions): RuntimeCatalogEntry[] {
+  return clis
+    .map((cli): RuntimeCatalogEntry => ({
+      id: `exec:${cli.cliKey.toLowerCase()}`,
+      kind: "exec",
+      provider: cli.cliKey,
+      model: cli.cliKey,
+      label: (cli.label ?? `${cli.cliKey}（本机原生）`).slice(0, 120),
+      capabilities: { streaming: true, reasoning: true, tools: false, sessions: true },
+      status: resolveLocalCliStatus(cli, options),
+    }))
+    .filter((entry) => RUNTIME_ID_PATTERN.test(entry.id))
+}
+
 export interface NodeRuntimeResolverOptions {
   registry: RuntimeRegistry
   acp?: { registry: AcpRegistry; drivers: AgentSessionDriver[] } | null
   piRpc?: { registry: PiRpcRegistry; drivers: AgentSessionDriver[] } | null
+  cliJsonl?: { registry: CliJsonlRegistry; drivers: AgentSessionDriver[] } | null
   localStatuses?: ReadonlyMap<string, RuntimeStatus>
 }
 
@@ -81,6 +98,8 @@ export class NodeRuntimeResolver implements ChatRuntimeResolver {
   private readonly acpDrivers: Map<string, AgentSessionDriver>
   private readonly piRpcRegistry: PiRpcRegistry | null
   private readonly piRpcDrivers: Map<string, AgentSessionDriver>
+  private readonly cliJsonlRegistry: CliJsonlRegistry | null
+  private readonly cliJsonlDrivers: Map<string, AgentSessionDriver>
   private readonly localStatuses: ReadonlyMap<string, RuntimeStatus> | null
   private readonly limits: Map<string, { contextWindow: number | null; maxOutputTokens: number | null }>
 
@@ -90,6 +109,8 @@ export class NodeRuntimeResolver implements ChatRuntimeResolver {
     this.acpDrivers = new Map((options.acp?.drivers ?? []).map((d) => [d.runtimeId, d]))
     this.piRpcRegistry = options.piRpc?.registry ?? null
     this.piRpcDrivers = new Map((options.piRpc?.drivers ?? []).map((d) => [d.runtimeId, d]))
+    this.cliJsonlRegistry = options.cliJsonl?.registry ?? null
+    this.cliJsonlDrivers = new Map((options.cliJsonl?.drivers ?? []).map((d) => [d.runtimeId, d]))
     this.localStatuses = options.localStatuses ?? null
     this.limits = new Map(
       options.registry.buildCatalog().runtimes.map((r) => [r.id, { contextWindow: r.context_window ?? null, maxOutputTokens: r.max_output_tokens ?? null }]),
@@ -105,7 +126,7 @@ export class NodeRuntimeResolver implements ChatRuntimeResolver {
       return "ready"
     }
     if (runtimeId.startsWith("exec:")) {
-      if (!this.piRpcDrivers.has(runtimeId)) return "unknown"
+      if (!this.piRpcDrivers.has(runtimeId) && !this.cliJsonlDrivers.has(runtimeId)) return "unknown"
       if (this.localStatuses?.has(runtimeId)) {
         return this.localStatuses.get(runtimeId) === "ready" ? "ready" : "unavailable"
       }
@@ -120,19 +141,21 @@ export class NodeRuntimeResolver implements ChatRuntimeResolver {
     if (acp) return { driver: acp, kind: "acp", contextWindow: null, maxOutputTokens: null }
     const piRpc = this.piRpcDrivers.get(runtimeId)
     if (piRpc) return { driver: piRpc, kind: "exec", contextWindow: null, maxOutputTokens: null }
+    const cliJsonl = this.cliJsonlDrivers.get(runtimeId)
+    if (cliJsonl) return { driver: cliJsonl, kind: "exec", contextWindow: null, maxOutputTokens: null }
     const limits = this.limits.get(runtimeId)
     return { driver: this.registry.createDriver(runtimeId), kind: "api", contextWindow: limits?.contextWindow ?? null, maxOutputTokens: limits?.maxOutputTokens ?? null }
   }
 
   async prepareRegenerate(sessionId: string, runtimeId?: string): Promise<void> {
     if (runtimeId?.startsWith("exec:")) {
-      await this.piRpcRegistry?.dispose(sessionId)
+      await Promise.all([this.piRpcRegistry?.dispose(sessionId), this.cliJsonlRegistry?.dispose(sessionId)])
       return
     }
     if (runtimeId?.startsWith("acp:")) {
       await this.acpRegistry?.dispose(sessionId)
       return
     }
-    await Promise.all([this.acpRegistry?.dispose(sessionId), this.piRpcRegistry?.dispose(sessionId)])
+    await Promise.all([this.acpRegistry?.dispose(sessionId), this.piRpcRegistry?.dispose(sessionId), this.cliJsonlRegistry?.dispose(sessionId)])
   }
 }

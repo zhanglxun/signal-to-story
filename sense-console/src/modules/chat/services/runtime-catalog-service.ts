@@ -310,9 +310,12 @@ export const RUNTIME_ACCESS_GROUP_LABEL: Record<RuntimeAccessMode, string> = {
 }
 
 /** Short billing / protocol tag for one runtime row. */
-export function runtimeAccessTag(runtime: Pick<RuntimeEntry, "kind" | "priced">): string {
+export function runtimeAccessTag(
+  runtime: Pick<RuntimeEntry, "kind" | "priced"> & { provider?: string }
+): string {
   if (runtime.kind === "api") return runtime.priced ? "API · 按量计费" : "API · 按量计费（未配单价）"
-  return runtime.kind === "acp" ? "ACP 协议 · 本机订阅" : "RPC 协议 · 本机订阅"
+  if (runtime.kind === "acp") return "ACP 协议 · 本机订阅"
+  return runtime.provider === "pi" ? "RPC 协议 · 本机订阅" : "原生 CLI · 本机订阅"
 }
 
 /** Why a runtime is not ready, phrased by access mode; null when ready. */

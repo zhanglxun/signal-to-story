@@ -14,12 +14,13 @@ import { client, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk
 import { type HttpEntryConfig, readHttpConfig, resolveQueueLlmClient } from "./config"
 import { readAcpCliSpecs } from "./drivers/acp-config"
 import { type AcpCliSpec, buildAcpEnv } from "./drivers/acp-registry"
+import { type CliJsonlSpec, readCliJsonlSpecs } from "./drivers/cli-jsonl-driver"
 import { isExecutableOnPath } from "./drivers/executable"
 import { piCompatFor } from "./drivers/pi-cloud"
 import { type PiRpcCliSpec, readPiRpcSpecs } from "./drivers/pi-rpc-driver"
 
 export { isExecutableOnPath }
-import { acpCatalogEntries, piRpcCatalogEntries } from "./entry/runtimes"
+import { acpCatalogEntries, cliJsonlCatalogEntries, piRpcCatalogEntries } from "./entry/runtimes"
 import { type LoadedNodeRuntimeConfig, loadNodeRuntimeConfig } from "./runtime-config"
 import { assertCatalogSafe, RuntimeRegistry, sanitizeEndpointHint } from "./runtime-registry"
 
@@ -55,6 +56,7 @@ export interface DoctorReport {
 export type LocalCliProbeTarget =
   | { kind: "acp"; spec: AcpCliSpec }
   | { kind: "pi-rpc"; spec: PiRpcCliSpec }
+  | { kind: "cli-jsonl"; spec: CliJsonlSpec }
 
 export interface LocalCliProbeResult {
   status: DoctorCheckStatus
@@ -227,19 +229,22 @@ export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise
     })
   }
 
-  // 4. Local CLIs (ACP + Pi RPC)
+  // 4. Local CLIs (ACP + Pi RPC + native JSONL CLIs)
   const cmdCheck = options.commandExists ?? isExecutableOnPath
   let acpSpecs: AcpCliSpec[] = []
   let piRpcSpecs: PiRpcCliSpec[] = []
+  let cliJsonlSpecs: CliJsonlSpec[] = []
   let localCliLoadFailed = false
 
   if (loaded) {
     acpSpecs = loaded.acpClis
     piRpcSpecs = loaded.piRpcClis
+    cliJsonlSpecs = loaded.cliJsonlClis
   } else {
     try {
       acpSpecs = readAcpCliSpecs(env)
       piRpcSpecs = readPiRpcSpecs(env)
+      cliJsonlSpecs = readCliJsonlSpecs(env)
     } catch (error) {
       localCliLoadFailed = true
       checks.push({
@@ -252,7 +257,7 @@ export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise
 
   const readyLocalTargets: LocalCliProbeTarget[] = []
   if (!localCliLoadFailed) {
-    if (acpSpecs.length === 0 && piRpcSpecs.length === 0) {
+    if (acpSpecs.length === 0 && piRpcSpecs.length === 0 && cliJsonlSpecs.length === 0) {
       checks.push({ name: "local_clis", status: "ok", detail: "未配置本地 CLI（可选：runtimes.local.json localClis 或 SENSE_ACP_CLIS / SENSE_PI_RPC_ENABLED）" })
     } else {
       const readyList: string[] = []
@@ -276,6 +281,15 @@ export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise
           readyLocalTargets.push({ kind: "pi-rpc", spec })
         }
       }
+      for (const spec of cliJsonlSpecs) {
+        const tag = `exec:${spec.cliKey}(${spec.command})`
+        if (!cmdCheck(spec.command, env.PATH)) missingList.push(tag)
+        else if (!spec.verified) unverifiedList.push(tag)
+        else {
+          readyList.push(tag)
+          readyLocalTargets.push({ kind: "cli-jsonl", spec })
+        }
+      }
       if (missingList.length > 0 || unverifiedList.length > 0) {
         const parts: string[] = []
         if (readyList.length) parts.push(`就绪：${readyList.join(", ")}`)
@@ -294,6 +308,7 @@ export async function runNodeDoctor(options: RunNodeDoctorOptions = {}): Promise
       const localCatalog = [
         ...acpCatalogEntries(acpSpecs, { commandExists: (c) => cmdCheck(c, env.PATH) }),
         ...piRpcCatalogEntries(piRpcSpecs, { commandExists: (c) => cmdCheck(c, env.PATH) }),
+        ...cliJsonlCatalogEntries(cliJsonlSpecs, { commandExists: (c) => cmdCheck(c, env.PATH) }),
       ]
       const catalog = registry.buildCatalog({
         supportsHttpSse: Boolean(httpConfig),
@@ -530,6 +545,76 @@ export async function defaultProbeLocalCli(target: LocalCliProbeTarget, env: Nod
       return { status: "fail", detail: `acp:${target.spec.cliKey}: ACP 握手失败 (${msg}${stderr ? `；stderr: ${stderr.trim()}` : ""})` }
     } finally {
       await stopChildGroup(child, exited)
+    }
+  }
+
+  if (target.kind === "cli-jsonl") {
+    const statusArgs = target.spec.protocol === "codex-jsonl" ? ["login", "status"] : ["auth", "status"]
+    const child = spawn(target.spec.command, statusArgs, {
+      cwd: tmpdir(),
+      env: childEnv,
+      stdio: ["ignore", "pipe", "pipe"],
+      detached: process.platform !== "win32",
+    })
+    let stdout = ""
+    let stderr = ""
+    child.stdout?.setEncoding("utf8")
+    child.stdout?.on("data", (d: string) => {
+      stdout = (stdout + d).slice(-2048)
+    })
+    child.stderr?.setEncoding("utf8")
+    child.stderr?.on("data", (d: string) => {
+      stderr = (stderr + d).slice(-2048)
+    })
+    const exited = new Promise<number | null>((resolve) => {
+      child.once("close", (code) => resolve(code))
+      child.once("error", () => resolve(null))
+    })
+    try {
+      const code = await Promise.race([
+        exited,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
+      ])
+      const combined = `${stdout}\n${stderr}`.trim()
+      if (target.spec.protocol === "claude-jsonl") {
+        try {
+          const parsed = JSON.parse(stdout.trim()) as { loggedIn?: boolean; authMethod?: string }
+          if (parsed.loggedIn === true) {
+            return {
+              status: "ok",
+              detail: `exec:${target.spec.cliKey}: Claude Code CLI 已就绪 (${parsed.authMethod ?? "logged_in"})`,
+            }
+          }
+          if (parsed.loggedIn === false) {
+            return {
+              status: "warn",
+              detail: `exec:${target.spec.cliKey}: Claude Code CLI 已安装，但当前未登录（请在终端运行 \`claude auth login\`）`,
+            }
+          }
+        } catch {
+          // fall through to exit-code check
+        }
+      } else {
+        if (/not logged in|unauthenticated|logged out/i.test(combined)) {
+          return {
+            status: "warn",
+            detail: `exec:${target.spec.cliKey}: Codex CLI 已安装，但当前未登录（请在终端运行 \`codex login\`）`,
+          }
+        }
+        if (code === 0) {
+          const line = combined.split(/\r?\n/).map((s) => s.trim()).find(Boolean) ?? "logged_in"
+          return { status: "ok", detail: `exec:${target.spec.cliKey}: Codex CLI 已就绪 (${line})` }
+        }
+      }
+      if (code === 0) {
+        return { status: "ok", detail: `exec:${target.spec.cliKey}: 本机 CLI 状态正常` }
+      }
+      return {
+        status: "warn",
+        detail: `exec:${target.spec.cliKey}: 本机 CLI 已安装，登录状态检查返回 ${code ?? "timeout"}（${combined.slice(0, 120) || "无输出"}）`,
+      }
+    } finally {
+      await stopChildGroup(child, exited.then(() => undefined))
     }
   }
 

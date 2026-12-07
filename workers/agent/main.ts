@@ -13,11 +13,12 @@ import { createSupabaseUserDataFactory, createSupabaseUserVerifier, NodeChatBack
 import { NodeBackend, NodeVideoStoryboardStore, supabaseRpc } from "./backends/node-backend"
 import { readHttpConfig, readWorkerConfig, resolveQueueLlmClient } from "./config"
 import { createAcpRuntime } from "./drivers/acp-config"
+import { createCliJsonlRuntime } from "./drivers/cli-jsonl-driver"
 import { createPiRpcRuntime } from "./drivers/pi-rpc-driver"
 import { startCapabilityReporting } from "./entry/capabilities"
 import { createChatHttpServer, listen } from "./entry/http"
 import { consoleLogger, runWorkerLoop } from "./entry/queue"
-import { acpCatalogEntries, NodeRuntimeResolver, piRpcCatalogEntries } from "./entry/runtimes"
+import { acpCatalogEntries, cliJsonlCatalogEntries, NodeRuntimeResolver, piRpcCatalogEntries } from "./entry/runtimes"
 import { loadNodeRuntimeConfig } from "./runtime-config"
 import { NodeCapabilityReporter, RuntimeRegistry } from "./runtime-registry"
 import { sourceFetcherFromEnv } from "./fetch-source"
@@ -57,10 +58,12 @@ async function main() {
   const nodeChat = new NodeChatBackend(rpc, config.nodeToken)
   const acp = http && runtimeConfig.acpClis.length ? createAcpRuntime({ nodeId: http.nodeId, clis: runtimeConfig.acpClis }) : null
   const piRpc = http && runtimeConfig.piRpcClis.length ? createPiRpcRuntime({ nodeId: http.nodeId, clis: runtimeConfig.piRpcClis }) : null
+  const cliJsonl = http && runtimeConfig.cliJsonlClis.length ? createCliJsonlRuntime({ nodeId: http.nodeId, clis: runtimeConfig.cliJsonlClis }) : null
   const localCatalogEntries = http
     ? [
         ...acpCatalogEntries(runtimeConfig.acpClis, { checkExecutable: true }),
         ...piRpcCatalogEntries(runtimeConfig.piRpcClis, { checkExecutable: true }),
+        ...cliJsonlCatalogEntries(runtimeConfig.cliJsonlClis, { checkExecutable: true }),
       ]
     : []
   const localStatuses = new Map(localCatalogEntries.map((entry) => [entry.id, entry.status]))
@@ -80,7 +83,7 @@ async function main() {
       node: nodeChat,
       verifyUser: createSupabaseUserVerifier(config.supabaseUrl, config.publishableKey),
       userData: createSupabaseUserDataFactory(config.supabaseUrl, config.publishableKey),
-      runtimes: new NodeRuntimeResolver({ registry, acp, piRpc, localStatuses }),
+      runtimes: new NodeRuntimeResolver({ registry, acp, piRpc, cliJsonl, localStatuses }),
       allowedOrigins: http.allowedOrigins,
       leaseSeconds: config.leaseSeconds,
       maxConcurrentTurnsPerUser: http.maxConcurrentTurnsPerUser,
@@ -97,7 +100,7 @@ async function main() {
           entry.server.close()
           // Running turns see the abort, persist as cancelled, then the server finishes closing.
           void entry.idle().then(async () => {
-            await Promise.all([acp?.registry.shutdownAll(), piRpc?.registry.shutdownAll()])
+            await Promise.all([acp?.registry.shutdownAll(), piRpc?.registry.shutdownAll(), cliJsonl?.registry.shutdownAll()])
             resolve()
           })
         }, { once: true })

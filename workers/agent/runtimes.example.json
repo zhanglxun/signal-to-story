@@ -60,11 +60,20 @@
       "maxOutputTokens": 8192
     },
     {
-      "profile": "kimi_k2",
+      "profile": "kimi_k3",
       "provider": "kimi",
-      "model": "kimi-k2",
-      "label": "Kimi K2",
-      "reasoning": false,
+      "model": "kimi-k3",
+      "label": "Kimi K3",
+      "reasoning": true,
+      "contextWindow": 131072,
+      "maxOutputTokens": 8192
+    },
+    {
+      "profile": "kimi_k3_pro",
+      "provider": "kimi",
+      "model": "kimi-k3.1-pro",
+      "label": "Kimi K3.1 Pro",
+      "reasoning": true,
       "contextWindow": 131072,
       "maxOutputTokens": 8192
     },
@@ -117,12 +126,12 @@
     },
     {
       "key": "codex",
-      "protocol": "acp",
+      "protocol": "codex-jsonl",
       "enabled": false
     },
     {
       "key": "claude",
-      "protocol": "acp",
+      "protocol": "claude-jsonl",
       "enabled": false
     }
   ]

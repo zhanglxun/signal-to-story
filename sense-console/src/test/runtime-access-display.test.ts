@@ -36,11 +36,12 @@ describe("runtime access display", () => {
     expect(runtimeAccessTag({ ...unpriced, priced: true })).toBe("API · 按量计费")
   })
 
-  it("labels ACP and RPC CLIs as local subscriptions", () => {
+  it("labels ACP, RPC, and native JSONL CLIs as local subscriptions", () => {
     expect(runtimeAccessMode({ kind: "acp" })).toBe("local")
     expect(runtimeAccessMode({ kind: "exec" })).toBe("local")
     expect(runtimeAccessTag({ kind: "acp" })).toBe("ACP 协议 · 本机订阅")
-    expect(runtimeAccessTag({ kind: "exec" })).toBe("RPC 协议 · 本机订阅")
+    expect(runtimeAccessTag({ kind: "exec", provider: "pi" })).toBe("RPC 协议 · 本机订阅")
+    expect(runtimeAccessTag({ kind: "exec", provider: "codex" })).toBe("原生 CLI · 本机订阅")
   })
 
   it("explains why a runtime is not ready", () => {
