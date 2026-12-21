@@ -9,13 +9,11 @@
 
 ```bash
 npm install
-npm run dev             # 配置 .env.local 后连接 Supabase（只用 URL + publishable key）
+npm run dev             # 本地离线 JSON 原型，无需 .env.local
 npm run typecheck && npm run lint && npm run test && npm run build
 ```
 
-首页、全部内容和详情读取 Supabase 中已发布的内容。关于页为静态页面。专题入口和页面暂不开放，等待后台方案审核。页面和后台支持需求分别见 [页面规划](docs/site-redesign-plan.md) 与 [接口审核稿](docs/backend-interface-plan.md)。
-
-构建前必须配置 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`；缺少时构建失败。数据库出错时页面显示重试，不使用示例数据。
+当前默认入口为离线评审版，开发和构建均不连接 Supabase。修改 [site.json](src/reader/site.json) 调整栏目和内容，媒体放在 public/art。收藏和课程保存在本机浏览器。问答、会员、订阅和联系表单只做演示。原联网路由保留在 src/app/published-routes.tsx，仅供旧版回归测试。请勿将离线版当作正式内容站部署。
 
 ## 结构
 
@@ -28,12 +26,13 @@ src/
 ├── contracts/site.ts  读者侧契约（与数据库公开列集合一致）
 ├── features/          主题、React Query hooks
 ├── lib/               env、Supabase 客户端、markdown-it（html:false）
+├── reader/            离线评审版页面、样式和内容数据
 ├── pages/             首页、全部内容、内容详情、关于、404
 ├── services/          SiteService 接口及 Supabase 实现
 └── test/              vitest；test/db 为 PGlite 权限隔离测试
 ```
 
-数据库迁移不在本目录：站点读取 `content_documents` 的发布列，定义在仓库根目录 `supabase/migrations/20261126100000_publish_on_documents.sql`；权限测试为 `src/test/db/site-permissions.test.ts` 与 `supabase/tests/db/publish-document-db.test.ts`。
+数据库迁移不在本目录：旧版站点读取 `content_documents` 的发布列，定义在仓库根目录 `supabase/migrations/20261126100000_publish_on_documents.sql`；权限测试为 `src/test/db/site-permissions.test.ts` 与 `supabase/tests/db/publish-document-db.test.ts`。
 
 `src/test/db/` 使用 PGlite 在进程内应用 `supabase/migrations` 的全部迁移，并以 anon / 注册读者 / 后台成员身份真实执行 RLS 与 GRANT；不连接任何远程数据库。
 

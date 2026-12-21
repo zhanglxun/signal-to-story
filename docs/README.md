@@ -26,6 +26,7 @@
 
 专项任务：
 
+- [site-navigation.md](tasks/site-navigation.md)：读者站品牌、16 个栏目与页面评审记录（讨论中）
 - [iteration-1.md](tasks/iteration-1.md)：**当前迭代**（0.5.0 之后的打磨与优化，含部署与启停命令）
 - [read-to-publish.md](tasks/read-to-publish.md)：1.0.0 第一件事，读 → 想 → 写 → 发主线（不加表，以事项为主线）
 - [draft-evidence-plan.md](tasks/draft-evidence-plan.md)：AI 出稿信源准备与事实评估改造（1a 已完成，1b 与第二阶段待评审）

@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { AppProviders } from "@/app/providers"
-import { routes } from "@/app/routes"
+import { routes } from "@/app/published-routes"
 import type { EntryQuery, SiteEntry, SiteEntryBody } from "@/contracts/site"
 import {
   setSiteServiceForTests,
