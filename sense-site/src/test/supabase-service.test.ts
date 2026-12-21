@@ -45,7 +45,7 @@ describe("supabase site service", () => {
 
   it("selects explicit published columns and only published rows", async () => {
     const { client, calls } = fakeClient({ content_documents: { data: [row], error: null } })
-    const page = await createSupabaseSiteService(client).listEntries({ limit: 12 })
+    const page = await createSupabaseSiteService(client,"org").listEntries({ limit: 12 })
     expect(page.items).toHaveLength(1)
     const select = calls.find((c) => c.method === "select")!
     expect(select.args[0]).toBe(ENTRY_COLUMNS)
@@ -56,7 +56,7 @@ describe("supabase site service", () => {
 
   it("sanitizes keywords before building PostgREST filters", async () => {
     const { client, calls } = fakeClient({ content_documents: { data: [], error: null } })
-    await createSupabaseSiteService(client).listEntries({ keyword: "a,b),published_at.is.null" })
+    await createSupabaseSiteService(client,"org").listEntries({ keyword: "a,b),published_at.is.null" })
     const or = calls.find((c) => c.method === "or")!
     expect(String(or.args[0])).toBe("published_title.ilike.*a b published at is null*,published_meta->>summary.ilike.*a b published at is null*")
   })
@@ -65,18 +65,40 @@ describe("supabase site service", () => {
     const ref = { title: "项目文档", url: "https://example.com/docs" }
     const meta = { media: [{ kind: "video", url: "javascript:alert(1)" }, { kind: "video", url: "https://v.example/a.mp4" }], source_refs: [{ title: "t", url: "http://x" }, ref] }
     const { client } = fakeClient({ content_documents: { data: { published_body: "x", published_meta: meta }, error: null } })
-    const body = await createSupabaseSiteService(client).readEntry(entry)
+    const body = await createSupabaseSiteService(client,"org").readEntry(entry)
     expect(body.media.map((m) => m.url)).toEqual(["https://v.example/a.mp4"])
     expect(body.source_refs).toEqual([ref])
   })
 
   it("treats a missing body as unpublished", async () => {
     const { client } = fakeClient({ content_documents: { data: null, error: null } })
-    await expect(createSupabaseSiteService(client).readEntry(entry)).rejects.toThrow("内容不存在或已下线。")
+    await expect(createSupabaseSiteService(client,"org").readEntry(entry)).rejects.toThrow("内容不存在或已下线。")
   })
 
   it("maps database errors to reader-safe messages", async () => {
     const { client } = fakeClient({ content_documents: { data: null, error: { message: "relation internal_x does not exist", code: "42P01" } } })
-    await expect(createSupabaseSiteService(client).listEntries({})).rejects.toThrow("内容服务暂时不可用，请稍后重试。")
+    await expect(createSupabaseSiteService(client,"org").listEntries({})).rejects.toThrow("内容服务暂时不可用，请稍后重试。")
   })
+})
+
+it("requires organization scoping even when the public client exists",()=>{
+const {client}=fakeClient({})
+expect(()=>createSupabaseSiteService(client,"")).toThrow("所属组织")
+})
+it("pins list, slug and body to one organization and guards revision changes", async()=>{
+const {client,calls}=fakeClient({content_documents:[{data:[row],error:null},{data:row,error:null},{data:null,error:null}]})
+const service=createSupabaseSiteService(client,"org-1")
+await service.listEntries({format:'video',ids:['e1']})
+await service.getEntry(row.slug)
+await expect(service.readEntry(entry)).rejects.toThrow("下线")
+expect(calls.filter(c=>c.method==='eq'&&c.args[0]==='organization_id'&&c.args[1]==='org-1')).toHaveLength(3)
+expect(calls).toContainEqual({table:'content_documents',method:'eq',args:['published_revision',3]})
+expect(calls).toContainEqual({table:'content_documents',method:'in',args:['id',['e1']]})
+})
+
+it("filters the channel before pagination and reads the latest dated issue",async()=>{
+ const {client,calls}=fakeClient({content_documents:{data:[],error:null}})
+ await createSupabaseSiteService(client,"org").listEntries({channel:"daily",newestIssue:true})
+ expect(calls).toContainEqual({table:"content_documents",method:"eq",args:["published_meta->>channel","daily"]})
+ expect(calls.find(c=>c.method==="order")?.args[0]).toBe("published_meta->>issue_date")
 })

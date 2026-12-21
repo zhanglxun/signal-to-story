@@ -1,3 +1,4 @@
+import { Classification } from "./site-classification"
 import { useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { RocketIcon, Wand2Icon } from "lucide-react"
@@ -16,7 +17,12 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import type { ContentDocument } from "@/contracts/content"
-import { isLiveOnSite } from "@/contracts/site-publish"
+import {
+  SiteDisplayFields,
+  SitePreview,
+  type DisplayFields,
+} from "./site-display-fields"
+import { isLiveOnSite, sitePublishMetaSchema } from "@/contracts/site-publish"
 import { useContentAction } from "@/hooks/use-content-action"
 import {
   sitePublishState,
@@ -45,46 +51,155 @@ const stepHint = {
  * Publish an approved revision to the reader site (copied into the document's published_* columns) and record
  * the link of a manual publication elsewhere. The database enforces the Mandate (approval bound to the revision).
  */
-export function SitePublishPanel({
-  document,
-  canRequest,
-  canPublish,
-  embedded = false,
-}: {
+type PanelProps = {
+  suggestedChannel?: string
   document: ContentDocument
   canRequest: boolean
   canPublish: boolean
   embedded?: boolean
-}) {
-  const slugFieldId = useId()
-  const summaryFieldId = useId()
-  const urlFieldId = useId()
-
-  const { busy, run } = useContentAction()
+}
+export function SitePublishPanel(props: PanelProps) {
+  const { document } = props
+  const [editing, setEditing] = useState("")
+  const snapshot = [document.id, document.revision, document.published_at].join(
+    ":"
+  )
   const approvals = useQuery({
     queryKey: ["document-history", document.id, "site-approvals"],
     queryFn: () => listSitePublishApprovals(document.id),
   })
 
-  // Prefill with suggestions so nobody publishes a placeholder summary; the fields stay editable.
-  const [slug, setSlug] = useState(() => document.slug || suggestSiteSlug(document.title, document.id))
-  const [summary, setSummary] = useState(() => suggestSiteSummary(document.body, document.title))
-  const [rejectReason, setRejectReason] = useState("")
-  const [externalUrl, setExternalUrl] = useState(document.published_url ?? "")
-
+  const latest = approvals.data?.find(
+    (a) => a.targetRevision === document.revision
+  )
+  const newerRequest =
+    latest &&
+    document.published_at &&
+    Date.parse(latest.createdAt) > Date.parse(document.published_at) &&
+    (latest.status === "pending" || latest.status === "approved")
+  const revising = editing === snapshot || newerRequest
   const state = sitePublishState({
     documentStatus: document.status,
     revision: document.revision,
-    approvals: approvals.data ?? [],
+    approvals: revising && !newerRequest ? [] : (approvals.data ?? []),
     publishedRevision: document.published_revision ?? null,
-    publishedAt: document.published_at ?? null,
+    publishedAt: revising ? null : (document.published_at ?? null),
   })
+
+  if (document.status === "approved" && approvals.isPending)
+    return <p>正在读取发布信息…</p>
+  if (document.status === "approved" && approvals.isError)
+    return (
+      <Button onClick={() => void approvals.refetch()}>重新读取发布信息</Button>
+    )
+  return (
+    <>
+      {state.step === "published" && props.canRequest && (
+        <Button
+          variant="outline"
+          type="button"
+          onClick={() => setEditing(snapshot)}
+        >
+          调整展示信息
+        </Button>
+      )}
+      {editing === snapshot && !newerRequest && (
+        <Button variant="ghost" type="button" onClick={() => setEditing("")}>
+          取消调整
+        </Button>
+      )}
+      <PublishForm
+        key={[
+          document.id,
+          document.revision,
+          document.published_at,
+          state.approval?.id,
+          state.step,
+        ].join(":")}
+        {...props}
+        state={state}
+      />
+    </>
+  )
+}
+function PublishForm({
+  suggestedChannel,
+  document,
+  canRequest,
+  canPublish,
+  embedded,
+  state,
+}: PanelProps & { state: ReturnType<typeof sitePublishState> }) {
+  const slugFieldId = useId()
+  const summaryFieldId = useId()
+  const urlFieldId = useId()
+
+  const { busy, run } = useContentAction()
+  const requested =
+    state.step === "publish" || state.step === "wait_decision"
+      ? state.approval?.payload.site_meta
+      : undefined
+  const pending = sitePublishMetaSchema.safeParse(requested)
+  const initial = pending.data ?? document.published_meta
+  const [display, setDisplay] = useState<DisplayFields>(() => ({
+    ...(pending.success
+      ? {
+          channel: initial?.channel,
+          tags: initial?.tags,
+          related_ids: initial?.related_ids,
+          issue_date: initial?.issue_date,
+        }
+      : {
+          channel: initial?.channel,
+          tags: initial?.tags ?? [],
+          related_ids: initial?.related_ids ?? [],
+          issue_date: initial?.issue_date,
+        }),
+    format: initial?.format ?? "article",
+    cover_url: initial?.cover_url ?? "",
+    cover_alt: initial?.cover_alt ?? "",
+    media: initial?.media ?? [],
+    source_refs: initial?.source_refs ?? [],
+  }))
+  // Prefill with suggestions so nobody publishes a placeholder summary; the fields stay editable.
+  const [slug, setSlug] = useState(
+    () =>
+      pending.data?.slug ||
+      document.slug ||
+      suggestSiteSlug(document.title, document.id)
+  )
+  const [summary, setSummary] = useState(
+    () => initial?.summary || suggestSiteSummary(document.body, document.title)
+  )
+  const [rejectReason, setRejectReason] = useState("")
+  const [externalUrl, setExternalUrl] = useState(document.published_url ?? "")
+
   const live = isLiveOnSite(document)
   const everPublished = document.published_revision != null
 
-  if (document.status !== "approved" && !everPublished && !document.published_url) return null
+  if (
+    document.status !== "approved" &&
+    !everPublished &&
+    !document.published_url
+  )
+    return null
 
-  const meta = { slug: slug.trim().toLowerCase(), summary: summary.trim() }
+  const meta = {
+    ...display,
+    ...(state.step === "request"
+      ? { channel: display.channel ?? suggestedChannel ?? "" }
+      : {}),
+    slug: slug.trim().toLowerCase(),
+    summary: summary.trim(),
+  }
+  const validation = sitePublishMetaSchema.safeParse(meta)
+  const changedAfterApproval =
+    pending.success &&
+    JSON.stringify(validation.data) !== JSON.stringify(pending.data)
+  const invalid =
+    changedAfterApproval ||
+    !validation.success ||
+    (requested !== undefined && !pending.success)
   const summaryLength = Array.from(meta.summary).length
 
   function applySuggestedMeta() {
@@ -98,8 +213,14 @@ export function SitePublishPanel({
         <p data-testid="site-step" className="text-sm text-muted-foreground">
           {stepHint[state.step]}
         </p>
-        {(state.step === "request" || state.step === "publish") && (
-          <Button type="button" variant="ghost" size="sm" onClick={applySuggestedMeta}>
+        {(state.step === "request" ||
+          (state.step === "publish" && !pending.success)) && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={applySuggestedMeta}
+          >
             <Wand2Icon className="size-3.5" />
             重新生成建议
           </Button>
@@ -128,7 +249,8 @@ export function SitePublishPanel({
         </Alert>
       )}
 
-      {(state.step === "request" || state.step === "publish") && (
+      {(state.step === "request" ||
+        (state.step === "publish" && !pending.success)) && (
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor={slugFieldId}>站点链接标识（slug）</FieldLabel>
@@ -142,7 +264,9 @@ export function SitePublishPanel({
             <FieldDescription>仅小写字母、数字和连字符</FieldDescription>
           </Field>
           <Field>
-            <FieldLabel htmlFor={summaryFieldId}>读者摘要（1–500 字）</FieldLabel>
+            <FieldLabel htmlFor={summaryFieldId}>
+              读者摘要（1–500 字）
+            </FieldLabel>
             <Textarea
               id={summaryFieldId}
               value={summary}
@@ -151,17 +275,46 @@ export function SitePublishPanel({
               onChange={(e) => setSummary(e.target.value)}
             />
             <FieldDescription>
-              显示在读者站列表和文章标题下方，已按正文首段预填，请确认或改写（建议 40–140 字，当前 {summaryLength} 字）。
-              {summaryLength > 0 && summaryLength < 20 && " 摘要偏短，读者难以判断这篇讲什么。"}
+              显示在读者站列表和文章标题下方，已按发布记录或正文预填，请确认或改写（建议
+              40–140 字，当前 {summaryLength} 字）。
+              {summaryLength > 0 &&
+                summaryLength < 20 &&
+                " 摘要偏短，读者难以判断这篇讲什么。"}
             </FieldDescription>
           </Field>
+          <Classification
+            org={document.organization_id}
+            id={document.id}
+            value={{ ...display, channel: meta.channel }}
+            onChange={setDisplay}
+          />
+          <SiteDisplayFields
+            value={{ ...display, channel: meta.channel }}
+            onChange={setDisplay}
+          />
         </FieldGroup>
       )}
 
+      {["request", "publish", "wait_decision"].includes(state.step) &&
+        (invalid ? (
+          <p role="alert" className="text-sm text-destructive">
+            {changedAfterApproval
+              ? "展示信息与批准请求不符，请恢复已批准的内容。"
+              : (validation.error?.issues[0]?.message ??
+                "审批信息无效，请重新提交。")}
+          </p>
+        ) : (
+          <SitePreview
+            org={document.organization_id}
+            id={document.id}
+            title={document.title}
+            meta={validation.data!}
+          />
+        ))}
       <div className="flex flex-wrap items-center gap-2">
         {state.step === "request" && canRequest && canPublish && (
           <Button
-            disabled={busy || !meta.slug || !meta.summary}
+            disabled={busy || invalid}
             onClick={() =>
               void run(async () => {
                 await publishWithApproval({
@@ -182,7 +335,7 @@ export function SitePublishPanel({
         {state.step === "request" && (
           <Button
             variant={canRequest && canPublish ? "outline" : "default"}
-            disabled={busy || !canRequest || !meta.slug || !meta.summary}
+            disabled={busy || !canRequest || invalid}
             onClick={() =>
               void run(
                 () =>
@@ -192,6 +345,7 @@ export function SitePublishPanel({
                     revision: document.revision,
                     slug: meta.slug,
                     summary: meta.summary,
+                    meta,
                   }),
                 "已提交发布批准请求"
               )
@@ -204,9 +358,13 @@ export function SitePublishPanel({
         {state.step === "wait_decision" && state.approval && (
           <>
             <Button
-              disabled={busy || !canPublish}
+              disabled={busy || !canPublish || invalid}
               onClick={() =>
-                void run(() => decideSitePublishApproval(state.approval!.id, "approved"), "已批准发布")
+                void run(
+                  () =>
+                    decideSitePublishApproval(state.approval!.id, "approved"),
+                  "已批准发布"
+                )
               }
             >
               批准
@@ -222,7 +380,12 @@ export function SitePublishPanel({
               disabled={busy || !canPublish || !rejectReason.trim()}
               onClick={() =>
                 void run(
-                  () => decideSitePublishApproval(state.approval!.id, "rejected", rejectReason.trim()),
+                  () =>
+                    decideSitePublishApproval(
+                      state.approval!.id,
+                      "rejected",
+                      rejectReason.trim()
+                    ),
                   "已拒绝"
                 )
               }
@@ -230,14 +393,16 @@ export function SitePublishPanel({
               拒绝
             </Button>
             {!canPublish && (
-              <span className="text-xs text-muted-foreground">批准需要发布权限（content.publish）。</span>
+              <span className="text-xs text-muted-foreground">
+                批准需要发布权限（content.publish）。
+              </span>
             )}
           </>
         )}
 
         {state.step === "publish" && (
           <Button
-            disabled={busy || !canPublish || !meta.slug || !meta.summary}
+            disabled={busy || !canPublish || invalid}
             onClick={() =>
               void run(async () => {
                 await publishDocument(document.id, document.revision, meta)
@@ -249,10 +414,14 @@ export function SitePublishPanel({
         )}
 
         {state.step === "request" && !canRequest && (
-          <span className="text-xs text-muted-foreground">请求批准需要内容管理权限。</span>
+          <span className="text-xs text-muted-foreground">
+            请求批准需要内容管理权限。
+          </span>
         )}
         {state.step === "publish" && !canPublish && (
-          <span className="text-xs text-muted-foreground">发布需要发布权限（content.publish）。</span>
+          <span className="text-xs text-muted-foreground">
+            发布需要发布权限（content.publish）。
+          </span>
         )}
       </div>
 
@@ -263,18 +432,28 @@ export function SitePublishPanel({
             <Badge>{live ? "读者站已上线" : "读者站已下线"}</Badge>
             <span>稿件 v{document.published_revision}</span>
             <span className="text-muted-foreground">
-              {document.slug ? `/${document.slug}` : ""}
-              {document.published_at ? ` · ${new Date(document.published_at).toLocaleString()}` : ""}
+              {document.slug ? `/content/${document.slug}` : ""}
+              {document.published_at
+                ? ` · ${new Date(document.published_at).toLocaleString()}`
+                : ""}
             </span>
             {live && document.published_revision !== document.revision && (
-              <span className="text-xs text-muted-foreground">线上仍是 v{document.published_revision}，当前稿件修改不影响已发布内容。</span>
+              <span className="text-xs text-muted-foreground">
+                线上仍是 v{document.published_revision}
+                ，当前稿件修改不影响已发布内容。
+              </span>
             )}
             {live && canPublish && (
               <Button
                 size="sm"
                 variant="outline"
                 disabled={busy}
-                onClick={() => void run(() => unpublishDocument(document.id), "已从读者站下线")}
+                onClick={() =>
+                  void run(
+                    () => unpublishDocument(document.id),
+                    "已从读者站下线"
+                  )
+                }
               >
                 下线
               </Button>
@@ -285,7 +464,9 @@ export function SitePublishPanel({
 
       <Separator />
       <Field>
-        <FieldLabel htmlFor={urlFieldId}>外部平台发布链接（人工发布后回填）</FieldLabel>
+        <FieldLabel htmlFor={urlFieldId}>
+          外部平台发布链接（人工发布后回填）
+        </FieldLabel>
         <div className="flex flex-wrap gap-2">
           <Input
             id={urlFieldId}
@@ -297,8 +478,17 @@ export function SitePublishPanel({
           />
           <Button
             variant="outline"
-            disabled={busy || !canPublish || externalUrl.trim() === (document.published_url ?? "")}
-            onClick={() => void run(() => setPublishedUrl(document.id, externalUrl), externalUrl.trim() ? "已登记发布链接" : "已清除发布链接")}
+            disabled={
+              busy ||
+              !canPublish ||
+              externalUrl.trim() === (document.published_url ?? "")
+            }
+            onClick={() =>
+              void run(
+                () => setPublishedUrl(document.id, externalUrl),
+                externalUrl.trim() ? "已登记发布链接" : "已清除发布链接"
+              )
+            }
           >
             保存链接
           </Button>

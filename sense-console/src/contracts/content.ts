@@ -12,6 +12,7 @@ export type ContentDocument = {
   id: string; organization_id: string; work_item_id: string; platform: Platform | 'master'; title: string;
   body: string; revision: number; status: DocumentStatus; review_note: string; updated_at: string
   /** Reader-site snapshot (written only by publish_document); published_at null = not on the site. */
+  published_meta?: Partial<Omit<import("./site-publish").SitePublishMeta, "slug">>
   published_revision?: number | null; published_title?: string | null; published_at?: string | null
   /** Link to the manual publication on an external platform ('' when none). */
   published_url?: string; slug?: string | null

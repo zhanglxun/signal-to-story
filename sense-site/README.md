@@ -13,7 +13,18 @@ npm run dev             # 本地离线 JSON 原型，无需 .env.local
 npm run typecheck && npm run lint && npm run test && npm run build
 ```
 
-当前默认入口为离线评审版，开发和构建均不连接 Supabase。修改 [site.json](src/reader/site.json) 调整栏目和内容，媒体放在 public/art。收藏和课程保存在本机浏览器。问答、会员、订阅和联系表单只做演示。原联网路由保留在 src/app/published-routes.tsx，仅供旧版回归测试。请勿将离线版当作正式内容站部署。
+默认使用离线样例。修改 [groups.json](src/reader/groups.json) 调整菜单，[site.json](src/reader/site.json) 调整样例内容。离线问答、会员、订阅和联系表单只做演示，禁止用该构建代替线上站点。
+
+## 真实发布数据
+
+在本目录的 .env.live.local 中按 [.env.example](.env.example) 提供 VITE_SUPABASE_URL、VITE_SUPABASE_PUBLISHABLE_KEY、VITE_SITE_ORGANIZATION_ID。仅使用公开客户端密钥。
+
+```bash
+npm run dev:live -- --host 127.0.0.1 --port 5197
+npm run build:live
+```
+
+两个构建命令都写入 dist，最后一次构建生效。live 通过匿名 Data API 读取指定组织的已发布快照，缺少配置或查询失败时显示错误，不混用样例。支持 16 个栏目、标签筛选、日报和专题。栏目及首页配置见[站点模块](../docs/modules/site.md)，搜索仅匹配标题和摘要。书架是浏览器本地收藏，按组织与演示数据隔离。旧版路由仅供回归测试。
 
 ## 结构
 

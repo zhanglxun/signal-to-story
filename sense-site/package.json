@@ -11,7 +11,9 @@
     "test:watch": "vitest",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:live": "vite --mode live",
+    "build:live": "tsc -b && vite build --mode live"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

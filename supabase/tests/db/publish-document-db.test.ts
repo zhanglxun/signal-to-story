@@ -157,3 +157,45 @@ describe("published columns", () => {
     await expectCode(publish(s.owner, second, 1, "same-slug"), "23505")
   })
 })
+
+it("publishes ordered reader metadata only with matching approval and preserves it on retries",async()=>{
+ const {owner,org,doc}=await setup()
+ const data={slug:"ai",summary:"摘要",format:"article",cover_url:"",cover_alt:"",source_refs:[],media:[],channel:"daily",issue_date:"2026-12-21",tags:["工程"],related_ids:[]}
+ const submit=(fields:object)=>db.asUser(owner,tx=>tx.query<{r:{unchanged:boolean}}>("select public.publish_document($1,1,$2::jsonb) r",[doc,JSON.stringify(fields)]))
+ const id=await db.asUser(owner,async tx=>(await tx.query<{id:string}>("select (public.create_approval_request($1,'publish_site','content_document',$2,1,'t',$3::jsonb)).id id",[org.organizationId,doc,JSON.stringify({site_meta:data})])).rows[0].id)
+ await decide(owner,id)
+ await expectCode(submit({...data,channel:"invalid"}),"22023")
+ await expectCode(submit({...data,tags:["X","x"]}),"22023")
+ await expectCode(submit({...data,related_ids:[doc]}),"22023")
+ await expectCode(submit({...data,channel:"weekly"}),"MD001")
+ expect((await submit(data)).rows[0].r.unchanged).toBe(false)
+ expect((await submit({slug:"ai",summary:"摘要"})).rows[0].r.unchanged).toBe(true)
+})
+
+it("accepts same-organization references, rejects foreign and offline IDs, and keeps only public targets on read",async()=>{
+ const {owner,org,doc}=await setup()
+ const foreign=await setup()
+ await decide(foreign.owner,await request(foreign.owner,foreign.org.organizationId,foreign.doc,1))
+ await publish(foreign.owner,foreign.doc,1)
+ const child=await db.asUser(owner,async tx=>{
+ const w=await tx.query<{id:string}>("insert into public.work_items(organization_id,title) values($1,'Another') returning id",[org.organizationId])
+ const id=(await tx.query<{id:string}>("insert into public.content_documents(organization_id,work_item_id,platform,title,body) values($1,$2,'x','Child','Body') returning id",[org.organizationId,w.rows[0].id])).rows[0].id
+ await tx.query("update public.content_documents set status='in_review' where id=$1",[id])
+ await tx.query("update public.content_documents set status='approved',review_note='ok' where id=$1",[id])
+ return id
+ })
+ const input={slug:"topic",summary:"专题",channel:"topic",tags:["AI"],format:"article",media:[],source_refs:[],cover_url:"",cover_alt:"",related_ids:[child]}
+ const submit=(ids:string[])=>db.asUser(owner,tx=>tx.query("select public.publish_document($1,1,$2::jsonb)",[doc,JSON.stringify({...input,related_ids:ids})]))
+ await expectCode(submit([foreign.doc]),'22023')
+ await expectCode(submit([child]),'22023')
+ await decide(owner,await request(owner,org.organizationId,child,1))
+ await publish(owner,child,1,'child')
+ await expectCode(submit([child,child]),'22023')
+ const approved=await db.asUser(owner,async tx=>(await tx.query<{id:string}>("select (public.create_approval_request($1,'publish_site','content_document',$2,1,'t',$3::jsonb)).id id",[org.organizationId,doc,JSON.stringify({site_meta:input})])).rows[0].id)
+ await decide(owner,approved)
+ await submit([child])
+ const visible=()=>db.asAnon(async tx=>(await tx.query("select id from public.content_documents where organization_id=$1 and id in (select jsonb_array_elements_text(published_meta->'related_ids')::uuid from public.content_documents where id=$2)",[org.organizationId,doc])).rows)
+ expect(await visible()).toEqual([{id:child}])
+ await db.asUser(owner,tx=>tx.query("select public.unpublish_document($1,'test')",[child]))
+ expect(await visible()).toEqual([])
+})

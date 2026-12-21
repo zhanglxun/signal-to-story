@@ -1,3 +1,4 @@
+import {suggestChannel} from "@/lib/site-channel"
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
@@ -611,6 +612,7 @@ export function WorkItemDetailPage() {
                         selected.published_revision != null ||
                         Boolean(selected.published_url) ? (
                           <SitePublishPanel
+                            suggestedChannel={suggestChannel(selected.organization_id,item.category_id,categoryName)}
                             document={selected}
                             canRequest={canManage}
                             canPublish={canPublish}

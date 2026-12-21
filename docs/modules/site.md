@@ -8,18 +8,30 @@
 
 ## 2. 页面（导航最多两级）
 
-首页 `/` · 全部内容 `/explore`（内容形式筛选、标题 / 摘要搜索、分页）→ 内容 `/content/:slug` · 关于 `/about`（静态）。专题入口和页面暂不开放，等待后台方案审核。资源库、读者注册登录和收藏已随 DB4 下线（DB-D17）。
+真实模式通过 `npm run dev:live` 和 `npm run build:live` 启用。首页 `/`、全部内容 `/explore`、搜索 `/search`、栏目 `/browse/:code`、内容 `/content/:slug`。离线样例与真实模式隔离，真实接口报错不会回退到样例。
+
+- [栏目字典](../../sense-console/src/config/site-channels.json)按编码保存名称、分组、布局与顺序。两端独立构建，更新后同步到 [读者站副本](../../sense-site/src/config/site-channels.json)。根测试校验两份配置与 D1 编码列表。改名称或顺序无需迁移；增加合法编码需新迁移并更新对应校验。
+- [后台分类映射](../../sense-console/src/config/site-category-map.json)优先使用 byOrganization 下的组织与分类 ID 映射，其次匹配 byName、栏目名。事项页只做建议，最终由编辑选择。无映射时必须选择。已发布稿件页可筛选未归类内容。
+- [首页配置](../../sense-site/src/config/home.json)的 headline、featured、topics、hidden 分别为有序候选头条、优先显示、专题和首页隐藏的已发布文档 UUID 列表。前三项合计最多配置 30 个不同 ID。空配置自动使用最新内容、最近一期日报与最新专题。每次修改配置需重新构建。隐藏不等同于下线。
+- 日报和周报在发布时填写期刊日期，关联内容按编辑顺序显示。专题采用同一关联机制。详情批量读取当前仍可见的关联稿件。旧稿保留原地址和全部内容入口，未归类的视频与教程可按原格式展示。没有自动重发或批量改稿。
 
 ## 3. 边界
 
-- **纳入**：公开阅读已发布的文章；人工发布与下线。
-- **后置**：读者账号、注册可读、收藏、专题、资源下载、支付、评论、SSR / SEO（首版是 SPA）。
+- **纳入**：公开阅读已发布的文章、专题、图文资源和音视频，浏览器本地收藏；人工发布与下线。
+- **后置**：读者账号、注册可读、跨设备收藏、受限资源下载、支付、评论、SSR / SEO（首版是 SPA）。
 - **读取状态**：首页、列表与详情读取 Supabase 已发布快照。无已发布内容时显示空状态，读取失败时提供重试。
 
 ## 4. 数据与权限（DB4）
 
 - 站点直接读 `content_documents` 的发布列：`id, slug, published_revision, published_title, published_body, published_meta, published_at`。`published_meta` 存摘要、形式、封面、媒体与来源引用。
-- `anon` 只被授予这些列的 SELECT，RLS 只放行 `published_at is not null` 的行；`select *`、草稿正文、审核意见一律拒绝。可选环境变量 `VITE_SITE_ORGANIZATION_ID` 只显示某个组织的内容。
+- `anon` 只被授予这些列的 SELECT，RLS 只放行 `published_at is not null` 的行；`select *`、草稿正文、审核意见一律拒绝。真实模式必填环境变量 `VITE_SITE_ORGANIZATION_ID` 只显示某个组织的内容。
 - 发布只能经 `publish_document`：登录、`content.publish`、稿件为当前 approved 版本、并有绑定该版本的已批准 `publish_site` 请求（MD001 缺批准 / MD002 已过期）。发布把当前版本复制进发布列，之后改稿不影响线上；`unpublish_document` 清空 `published_at` 即下线。发布列只能由这些 RPC 写（触发器拦截直接更新）。
 - 外部平台人工发布后用 `set_document_published_url` 回填链接，不抓数据。
 - 测试：`supabase/tests/db/publish-document-db.test.ts`、`sense-site/src/test/db/site-permissions.test.ts`（真实迁移上的 anon 权限）。
+
+
+## 5. 第二批发布顺序
+
+1. 先在目标环境应用 [D1 迁移](../../supabase/migrations/20261221091119_site_channel_metadata.sql)，再启用新版控制台。旧函数会丢弃未知键。迁移只替换发布函数并重申授权，未新增表、列或索引。读者站部署需显式使用 live 构建和组织参数。
+2. 发布面板提交 channel、tags（最多 10 个）、related_ids（最多 30 个）和期刊专用 issue_date。媒体可包含 audio。扩展快照必须匹配同组织、同文档、同版本、有效人工批准的 payload.site_meta，包含 slug 和完整规范化展示信息。历史请求没有这些键时只能沿用原有未扩展流程。新增关联不可跨组织、自引、重复或指向已下线稿件。
+3. 在授权测试环境由编辑选稿、设置栏目、预览并提交审批。人工确认后检查详情、搜索、栏目、日报和专题，再试改稿、重新发布与下线。2026-12-21 已在当前关联项目应用 D1，核对函数、授权和原有快照，并用本地 live 前端验证真实读取。新栏目写入仍待人工批准、发布后验收。若前端回退，保留兼容迁移并暂停旧后台对扩展稿件的写入，避免还原旧函数导致元数据丢失。

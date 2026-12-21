@@ -26,6 +26,7 @@
 
 专项任务：
 
+- [site-data-plan.md](tasks/site-data-plan.md)：读者站接入发布快照、配置字典、数据质检与后台任务拆分（D1 已迁移，待人工发布验收）
 - [site-navigation.md](tasks/site-navigation.md)：读者站品牌、16 个栏目与页面评审记录（讨论中）
 - [iteration-1.md](tasks/iteration-1.md)：**当前迭代**（0.5.0 之后的打磨与优化，含部署与启停命令）
 - [read-to-publish.md](tasks/read-to-publish.md)：1.0.0 第一件事，读 → 想 → 写 → 发主线（不加表，以事项为主线）

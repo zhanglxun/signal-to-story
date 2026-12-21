@@ -1,3 +1,6 @@
+import channels from "@/config/site-channels.json"
+import {qualityNotes} from "@/lib/site-channel"
+import {NativeSelect,NativeSelectOption} from "@/components/ui/native-select"
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router"
@@ -28,6 +31,7 @@ export function ContentOverviewPage({
 }: {
   mode?: "overview" | "reviews" | "pipeline" | "analytics"
 }) {
+  const [channel,setChannel]=useState("")
   const content = useContentData()
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all")
   const queryClient = useQueryClient()
@@ -60,6 +64,7 @@ export function ContentOverviewPage({
     (r) => r.kind === "submitted"
   ).length
   const published = documents.filter((d) => d.published_at || d.published_url)
+  const visiblePublications=published.filter(d=>!channel||d.published_at&&(d.published_meta?.channel??"missing")===channel)
 
   const titles = {
     overview: "创作工作台",
@@ -260,15 +265,20 @@ export function ContentOverviewPage({
             <p className="text-sm text-muted-foreground">
               读者站上线来自发布操作；外部平台为人工发布后回填的链接。系统不抓取阅读数据。
             </p>
+            <NativeSelect aria-label="按栏目筛选" value={channel} onChange={e=>setChannel(e.target.value)}>
+            <NativeSelectOption value="">全部栏目</NativeSelectOption><NativeSelectOption value="missing">待归类</NativeSelectOption>
+            {Object.entries(channels).map(([k,v])=><NativeSelectOption key={k} value={k}>{v.label}</NativeSelectOption>)}</NativeSelect>
+            {!!published.length&&!visiblePublications.length&&<p>此栏目暂无已发布的稿件。</p>}
             {!published.length && (
               <p className="text-sm">还没有已发布的稿件。稿件定稿后可在事项详情页发布或回填链接。</p>
             )}
-            {published.map((doc) => (
+            {visiblePublications.map((doc) => (
               <div key={doc.id} className="rounded-lg border p-4">
                 <Link className="font-medium hover:underline" to={`/work-items/${doc.work_item_id}`}>
                   {doc.published_title ?? doc.title}
                 </Link>
                 <p className="mt-2 text-sm text-muted-foreground">
+                  {doc.published_at&& <span>{channels[doc.published_meta?.channel as keyof typeof channels]?.label} {qualityNotes(doc.published_meta).join(" · ")} · </span>}
                   {doc.platform === "master" ? "母稿" : platforms[doc.platform]}
                   {doc.published_at ? ` · 读者站 v${doc.published_revision} · ${new Date(doc.published_at).toLocaleString()}` : ""}
                   {doc.published_url ? " · 外部链接已登记" : ""}

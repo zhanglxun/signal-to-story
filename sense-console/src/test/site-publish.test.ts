@@ -25,3 +25,11 @@ describe('site publish contract', () => {
     expect(() => siteError({ code: 'XX000', message: 'internal relation' })).toThrow('发布操作未完成')
   })
 })
+
+it('checks channel, issue date, media and unique tags',()=>{
+const base={slug:'site-test',summary:'测试'}
+for(const bad of [{channel:'unknown'},{channel:'daily'},{channel:'podcast'},{channel:'video'},{tags:['Test','test']},{related_ids:['invalid']}]){
+expect(sitePublishMetaSchema.safeParse({...base,...bad}).success).toBe(false)
+}
+expect(sitePublishMetaSchema.safeParse({...base,channel:'weekly',issue_date:'2026-12-21'}).success).toBe(true)
+})

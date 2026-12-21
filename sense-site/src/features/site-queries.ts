@@ -9,7 +9,7 @@ export const siteKeys = {
   site: ["site"] as const,
   entries: (query: EntryQuery) => ["site", "entries", query] as const,
   entry: (slug: string) => ["site", "entry", slug] as const,
-  body: (entryId: string, revision: number) => ["site", "body", entryId, revision] as const,
+  body: (entryId: string, revision: number, publishedAt: string) => ["site", "body", entryId, revision, publishedAt] as const,
 }
 
 export const useSiteInfo = () => useQuery({ queryKey: siteKeys.site, queryFn: async () => (await service()).getSite() })
@@ -24,7 +24,7 @@ export const useEntry = (slug: string) =>
   useQuery({ queryKey: siteKeys.entry(slug), queryFn: async () => (await service()).getEntry(slug) })
 export const useEntryBody = (entry: SiteEntry | null | undefined) =>
   useQuery({
-    queryKey: siteKeys.body(entry?.id ?? "", entry?.revision ?? 0),
+    queryKey: siteKeys.body(entry?.id ?? "", entry?.revision ?? 0,entry?.published_at ?? ""),
     queryFn: async () => (await service()).readEntry(entry as SiteEntry),
     enabled: Boolean(entry),
   })

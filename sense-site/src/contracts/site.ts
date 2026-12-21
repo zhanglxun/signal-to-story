@@ -28,11 +28,15 @@ export type SiteEntry = {
   cover_alt: string
   /** The approved document revision this snapshot was copied from. */
   revision: number
+  channel?:string
+  tags?:string[]
+  related_ids?:string[]
+  issue_date?:string
   published_at: string
 }
 
 export type SiteMedia = {
-  kind: "image" | "video"
+  kind: "image" | "video" | "audio"
   url: string
   alt?: string
   poster?: string
@@ -47,6 +51,10 @@ export type SiteEntryBody = {
 }
 
 export type EntryQuery = {
+  ids?: string[]
+  channel?:string
+  tag?:string
+  newestIssue?:boolean
   format?: EntryFormat
   keyword?: string
   cursor?: string | null

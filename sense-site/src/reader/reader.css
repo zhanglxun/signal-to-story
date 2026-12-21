@@ -490,3 +490,9 @@ header,
     font-size: 16px;
   }
 }
+.hero h1,.hero p{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.hero h1{-webkit-line-clamp:3}
+.hero p{-webkit-line-clamp:2}
+.reader article,.story a {overflow-wrap:anywhere;min-width:0}
+.reader article .site-prose{line-height:1.9}
+.reader article .site-prose p{margin:1.2em 0}

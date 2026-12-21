@@ -45,11 +45,21 @@ export async function listSitePublishApprovals(documentId: string): Promise<Appr
 }
 
 /** Ask a human with content.publish to approve publishing this exact revision. */
-export function requestSitePublishApproval(input: { organizationId: string; documentId: string; revision: number; slug: string; summary?: string }) {
-  return createApprovalRequest({
+export async function requestSitePublishApproval(input: { organizationId: string; documentId: string; revision: number; slug: string; summary?: string; meta?: SitePublishMetaInput }) {
+  const request = await createApprovalRequest({
     organizationId: input.organizationId, action: 'publish_site', targetType: 'content_document', targetId: input.documentId,
-    targetRevision: input.revision, summary: input.summary ?? `发布到读者站：${input.slug}`, payload: { slug: input.slug },
+    targetRevision: input.revision, summary: input.summary ?? `发布到读者站：${input.slug}`, payload: { slug: input.slug, ...(input.meta && {site_meta: sitePublishMetaSchema.parse(input.meta)}) },
   })
+  // The RPC can return another editor's already-pending request for this revision.
+  if (input.meta) checkDisplay(request, input.meta)
+  return request
+}
+
+function checkDisplay(request: ApprovalRequest, meta: SitePublishMetaInput) {
+  const submitted = sitePublishMetaSchema.safeParse(request.payload.site_meta)
+  if (!submitted.success || JSON.stringify(submitted.data) !== JSON.stringify(sitePublishMetaSchema.parse(meta))) {
+    throw new Error("已有发布请求的展示信息不同，请刷新后重新核对。")
+  }
 }
 export const decideSitePublishApproval = decideApprovalRequest
 
@@ -72,13 +82,14 @@ export async function publishWithApproval(input: {
   const existing = input.existingApproval
   const sameRevision = existing && existing.targetRevision === input.revision
   const validApproved = sameRevision && existing.status === 'approved' && Date.parse(existing.expiresAt) > Date.now()
+  if (sameRevision && (validApproved || existing.status === "pending")) checkDisplay(existing, parsed.data)
   if (!validApproved) {
     if (sameRevision && existing.status === 'pending') {
       await decideSitePublishApproval(existing.id, 'approved')
     } else {
       const req = await requestSitePublishApproval({
         organizationId: input.organizationId, documentId: input.documentId, revision: input.revision,
-        slug: parsed.data.slug, summary: parsed.data.summary,
+        slug: parsed.data.slug, summary: parsed.data.summary, meta:parsed.data,
       })
       await decideSitePublishApproval(req.id, 'approved')
     }
