@@ -1,12 +1,9 @@
-import { useState } from "react"
 import { Link } from "react-router"
 import { ArrowRight, Newspaper, MoveUpRight } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { collect, site } from "@/services/reader"
 import { Hero, Rows, type Saves } from "./cards"
 export function Home({ saves }: { saves: Saves }) {
-  const [filter, set] = useState<keyof typeof site.filters>("最新发布")
   const hero = site.entries[0]
   const issue = site.entries.find((i) => i.channel === "AI 日报")
   const topic = site.entries.find((i) => i.channel === "专题")
@@ -16,25 +13,13 @@ export function Home({ saves }: { saves: Saves }) {
       {hero && <Hero hero={hero} />}{" "}
       <div className="columns-reader">
         <section className="min-w-0">
-          <div className="tabs">
-            {Object.keys(site.filters).map((f) => (
-              <Button
-                key={f}
-                variant="ghost"
-                aria-pressed={filter === f}
-                onClick={() => set(f as keyof typeof site.filters)}
-              >
-                {f}
-              </Button>
-            ))}
-          </div>
+          <h2>最新发布</h2>
           <Rows
             saves={saves}
-            items={
-              filter === "最新发布"
-                ? site.entries.slice(1, 8)
-                : collect(site.filters[filter])
-            }
+            items={site.entries
+              .slice(1)
+              .filter((i) => !site.daily.includes(i.id) && i !== issue)
+              .slice(0, 7)}
           />
           <Link className="more" to="/explore">
             浏览全部内容 <ArrowRight />

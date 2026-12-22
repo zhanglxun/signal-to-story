@@ -26,7 +26,7 @@ export function KnowledgeBasePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="知识库"
+        title="写作规范"
         description="知识条目来自仓库的 knowledge-base/ 目录，经 git 审阅后即为可信，Agent 执行节点直接读取这些文件。要修改请在仓库中编辑 Markdown。"
       />
       <div className="flex flex-wrap gap-3">

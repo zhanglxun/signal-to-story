@@ -68,7 +68,7 @@ export function ContentOverviewPage({
 
   const titles = {
     overview: "创作工作台",
-    reviews: "审核中心",
+    reviews: "待审核稿件",
     pipeline: "内容生产流程",
     analytics: "发布记录",
   }
@@ -79,7 +79,7 @@ export function ContentOverviewPage({
         title={titles[mode]}
         description={
           mode === "pipeline"
-            ? "固定流程：收件箱 → 事项 → 母稿 → 平台版本 → 人工审核 → 发布。视频执行独立接入。"
+            ? "三段：收集与事项 → 写稿与审核 → 发布到读者站。视频执行独立接入。"
             : mode === "reviews"
               ? "统一汇聚 AI 刚写完待审阅的草稿与已提交待审核的稿件，进入详情页可一键定稿。"
               : "所有状态来自云端实际记录。"

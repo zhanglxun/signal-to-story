@@ -1,4 +1,3 @@
-import {suggestChannel} from "@/lib/site-channel"
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
@@ -80,6 +79,8 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CategorySelect } from "@/components/source-categories/category-select"
+import { ChannelSelect } from "@/components/source-categories/channel-select"
 import { WorkItemForm } from "@/components/work-items/work-item-form"
 import { WorkItemStepper } from "@/components/work-items/work-item-stepper"
 import {
@@ -90,6 +91,7 @@ import {
 } from "@/contracts/content"
 import {
   briefExtras,
+  workItemChannel,
   intakeSourceLabels,
   workItemFormValues,
   workItemKindLabels,
@@ -99,6 +101,8 @@ import {
 } from "@/contracts/work-item"
 import { downloadText, useContentAction } from "@/hooks/use-content-action"
 import { useDocumentDraftJobs } from "@/hooks/use-document-draft-jobs"
+import { categoryChannel, channelLabel, suggestChannel } from "@/lib/site-channel"
+import { siteArticleUrl } from "@/lib/site-url"
 import { deriveWorkItemWorkflow } from "@/lib/work-item-workflow"
 import { enqueueContentDraftJob } from "@/services/agent-job-service"
 import {
@@ -112,6 +116,8 @@ import {
   getWorkItem,
   listWorkItemDocuments,
   listWorkItemInputs,
+  setWorkItemCategory,
+  setWorkItemChannel,
   setWorkItemStatus,
   updateWorkItem,
 } from "@/services/work-item-service"
@@ -205,10 +211,10 @@ export function WorkItemDetailPage() {
     draftJobs: draftJobsQuery.data ?? [],
   })
 
-  const categoryName =
-    item.category_id != null
-      ? (categories.data ?? []).find((c) => c.id === item.category_id)?.name
-      : undefined
+  const categoryList = categories.data ?? []
+  const defaultChannel = channelLabel(
+    categoryChannel(categoryList, item.category_id)
+  )
   const extras = briefExtras(item.brief)
   const briefText = typeof item.brief.text === "string" ? item.brief.text : ""
   const availablePlatforms = platformKeys.filter(
@@ -320,7 +326,7 @@ export function WorkItemDetailPage() {
       setConfirmDoneOpen(true)
       return
     }
-    void run(() => setWorkItemStatus(item, nextStatus), "看板状态已更新")
+    void run(() => setWorkItemStatus(item, nextStatus), "状态已更新")
   }
 
   return (
@@ -346,8 +352,34 @@ export function WorkItemDetailPage() {
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Badge variant="outline">{workItemKindLabels[item.kind]}</Badge>
-            {categoryName && <Badge variant="secondary">{categoryName}</Badge>}
             <span>更新于 {new Date(item.updated_at).toLocaleString()}</span>
+          </div>
+          {/* 写稿、审核、发布前都可以改 */}
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <span>分类</span>
+            <CategorySelect
+              className="h-8 w-40 text-foreground"
+              ariaLabel="事项分类"
+              categories={categoryList}
+              value={item.category_id}
+              disabled={!canManage || busy}
+              onChange={(id) =>
+                void run(() => setWorkItemCategory(item, id), "分类已更新")
+              }
+            />
+            <span>发到</span>
+            <ChannelSelect
+              className="w-48 text-foreground"
+              ariaLabel="读者站栏目"
+              emptyLabel={
+                defaultChannel ? `跟随分类（${defaultChannel}）` : "待选栏目"
+              }
+              value={workItemChannel(item)}
+              disabled={!canManage || busy}
+              onChange={(channel) =>
+                void run(() => setWorkItemChannel(item, channel), "栏目已更新")
+              }
+            />
           </div>
         </div>
 
@@ -359,7 +391,7 @@ export function WorkItemDetailPage() {
               disabled={busy}
               onValueChange={handleBoardStatusChange}
             >
-              <SelectTrigger aria-label="看板状态" className="w-36">
+              <SelectTrigger aria-label="事项状态" className="w-36">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -458,6 +490,7 @@ export function WorkItemDetailPage() {
       </header>
 
       <WorkItemStepper
+        siteUrl={siteArticleUrl(master?.published_at ? master.slug : null)}
         workflow={workflow}
         canManage={canManage}
         canReview={canReview}
@@ -594,7 +627,7 @@ export function WorkItemDetailPage() {
               {showPublishSection && (
                 <Card id="publish-distribution">
                   <CardHeader>
-                    <CardTitle>第 3 步：发布与外部交接</CardTitle>
+                    <CardTitle>发布</CardTitle>
                     <CardDescription>
                       发布到自有读者站，或导出各平台演练包、人工发布后回填链接。
                     </CardDescription>
@@ -612,7 +645,8 @@ export function WorkItemDetailPage() {
                         selected.published_revision != null ||
                         Boolean(selected.published_url) ? (
                           <SitePublishPanel
-                            suggestedChannel={suggestChannel(selected.organization_id,item.category_id,categoryName)}
+                            chosenChannel={workItemChannel(item)}
+                            suggestedChannel={suggestChannel(categoryList, item)}
                             document={selected}
                             canRequest={canManage}
                             canPublish={canPublish}
@@ -731,7 +765,7 @@ export function WorkItemDetailPage() {
                           </EmptyMedia>
                           <EmptyTitle>暂无关联来源</EmptyTitle>
                           <EmptyDescription>
-                            可在收件箱中将外部文章、IM
+                            可在「待整理」中将外部文章、IM
                             消息或速记归入此事项。
                           </EmptyDescription>
                         </EmptyHeader>
@@ -839,8 +873,7 @@ export function WorkItemDetailPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>稿件尚未定稿，确定将事项标为完成？</AlertDialogTitle>
             <AlertDialogDescription>
-              改变看板状态只会移动这张卡片，不会审核通过稿件、完成 AI
-              出稿任务，也无法发布到读者站。建议先回到主画布点击「确认并定稿」。
+              手动改状态不会让稿件通过审核，也不会发布到读者站。正常流程里，定稿后自动变为「待发布」，发布后自动变为「完成」。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -850,7 +883,7 @@ export function WorkItemDetailPage() {
                 setConfirmDoneOpen(false)
                 void run(
                   () => setWorkItemStatus(item, "done"),
-                  "已将看板状态标记为完成"
+                  "已将事项标记为完成"
                 )
               }}
             >

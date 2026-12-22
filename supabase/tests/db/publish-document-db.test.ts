@@ -38,11 +38,13 @@ async function setup() {
   return { org, other, owner, editor, doc }
 }
 
-const meta = (slug = "post-one") => JSON.stringify({ slug, summary: "摘要" })
+// Going live needs a channel, and the approval must carry exactly the metadata that is published.
+const siteMeta = (slug = "post-one") => ({ slug, summary: "摘要", format: "article", cover_url: "", cover_alt: "", media: [], source_refs: [], channel: "analysis", tags: [], related_ids: [] })
+const meta = (slug?: string) => JSON.stringify(siteMeta(slug))
 const publish = (user: string, doc: string, rev: number, slug?: string) =>
   db.asUser(user, (tx) => tx.query<{ r: { unchanged: boolean; action: string } }>("select public.publish_document($1,$2,$3::jsonb) as r", [doc, rev, meta(slug)]))
-const request = (user: string, orgId: string, doc: string, rev: number) =>
-  db.asUser(user, (tx) => tx.query<{ id: string }>("select (public.create_approval_request($1,'publish_site','content_document',$2,$3,'t')).id as id", [orgId, doc, rev])).then((r) => r.rows[0].id)
+const request = (user: string, orgId: string, doc: string, rev: number, slug?: string) =>
+  db.asUser(user, (tx) => tx.query<{ id: string }>("select (public.create_approval_request($1,'publish_site','content_document',$2,$3,'t',$4::jsonb)).id as id", [orgId, doc, rev, JSON.stringify({ site_meta: siteMeta(slug) })])).then((r) => r.rows[0].id)
 const decide = (user: string, id: string) => db.asUser(user, (tx) => tx.query("select public.decide_approval_request($1,'approved')", [id]))
 const reapprove = (user: string, doc: string, body: string) =>
   db.asUser(user, async (tx) => {
@@ -120,7 +122,7 @@ describe("published columns", () => {
   it("anon sees only published rows through column grants; unpublish hides the row again", async () => {
     const s = await setup()
     expect((await anonRead()).some((r) => r.id === s.doc)).toBe(false)
-    await decide(s.owner, await request(s.owner, s.org.organizationId, s.doc, 1))
+    await decide(s.owner, await request(s.owner, s.org.organizationId, s.doc, 1, `post-${s.doc.slice(0, 8)}`))
     await publish(s.owner, s.doc, 1, `post-${s.doc.slice(0, 8)}`)
     expect((await anonRead()).some((r) => r.id === s.doc)).toBe(true)
     await expectCode(db.asAnon((tx) => tx.query("select body from public.content_documents")), "42501")
@@ -151,8 +153,8 @@ describe("published columns", () => {
       await tx.query("update public.content_documents set status='approved', review_note='ok' where id=$1", [d.rows[0].id])
       return d.rows[0].id
     })
-    await decide(s.owner, await request(s.owner, s.org.organizationId, s.doc, 1))
-    await decide(s.owner, await request(s.owner, s.org.organizationId, second, 1))
+    await decide(s.owner, await request(s.owner, s.org.organizationId, s.doc, 1, "same-slug"))
+    await decide(s.owner, await request(s.owner, s.org.organizationId, second, 1, "same-slug"))
     await publish(s.owner, s.doc, 1, "same-slug")
     await expectCode(publish(s.owner, second, 1, "same-slug"), "23505")
   })
@@ -188,7 +190,7 @@ it("accepts same-organization references, rejects foreign and offline IDs, and k
  const submit=(ids:string[])=>db.asUser(owner,tx=>tx.query("select public.publish_document($1,1,$2::jsonb)",[doc,JSON.stringify({...input,related_ids:ids})]))
  await expectCode(submit([foreign.doc]),'22023')
  await expectCode(submit([child]),'22023')
- await decide(owner,await request(owner,org.organizationId,child,1))
+ await decide(owner,await request(owner,org.organizationId,child,1,'child'))
  await publish(owner,child,1,'child')
  await expectCode(submit([child,child]),'22023')
  const approved=await db.asUser(owner,async tx=>(await tx.query<{id:string}>("select (public.create_approval_request($1,'publish_site','content_document',$2,1,'t',$3::jsonb)).id id",[org.organizationId,doc,JSON.stringify({site_meta:input})])).rows[0].id)

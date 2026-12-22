@@ -3,6 +3,10 @@ import { LiveReader } from "@/reader/live"
 export const routes = [
   {
     path: "/:section?/:slug?",
-    element: import.meta.env.MODE === "live" ? <LiveReader /> : <Reader />,
+    element: ["live", "preview"].includes(import.meta.env.MODE) ? (
+        <LiveReader />
+      ) : (
+        <Reader />
+      ),
   },
 ]

@@ -46,6 +46,8 @@ export type NavigationGroup = {
   items: NavigationItem[]
 }
 
+export const CONSOLE_VERSION = "0.5.0"
+
 export type NavigationModule = {
   id: string
   label: string
@@ -104,21 +106,29 @@ export function getNavigationIcon(icon: string) {
   return iconMap[icon] ?? CircleIcon
 }
 
+function normalizePathname(pathname: string) {
+  if (!pathname || pathname === "/") return "/"
+  return pathname.replace(/\/+$/, "") || "/"
+}
+
 function matchesPath(pathname: string, configuredPath: string) {
   return pathname === configuredPath || pathname.startsWith(`${configuredPath}/`)
 }
 
 export function resolveNavigation(pathname: string) {
+  const normalizedPath = normalizePathname(pathname)
   const matchedEntries = navigationConfig.modules.flatMap((module) =>
     module.groups.flatMap((group) => group.items)
-      .filter((item) => matchesPath(pathname, item.path))
+      .filter((item) => matchesPath(normalizedPath, item.path))
       .map((item) => ({ module, item })),
   )
   const matched = matchedEntries.sort((left, right) => right.item.path.length - left.item.path.length)[0]
 
   if (matched) return { activeModule: matched.module, activeItem: matched.item }
 
-  const auxiliaryRoute = navigationConfig.auxiliaryRoutes.find((route) => matchesPath(pathname, route.path))
+  const auxiliaryRoute = [...navigationConfig.auxiliaryRoutes]
+    .filter((route) => matchesPath(normalizedPath, route.path))
+    .sort((left, right) => right.path.length - left.path.length)[0]
   const auxiliaryModule = auxiliaryRoute
     ? navigationConfig.modules.find((module) => module.id === auxiliaryRoute.moduleId)
     : undefined

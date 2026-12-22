@@ -8,10 +8,10 @@
 
 ## 2. 页面（导航最多两级）
 
-真实模式通过 `npm run dev:live` 和 `npm run build:live` 启用。首页 `/`、全部内容 `/explore`、搜索 `/search`、栏目 `/browse/:code`、内容 `/content/:slug`。离线样例与真实模式隔离，真实接口报错不会回退到样例。
+菜单以[读者站 README](../../sense-site/README.md#菜单结构2026-12-22-定稿) 为准。真实模式通过 `npm run dev:live` 和 `npm run build:live` 启用。首页 `/`、全部内容 `/explore`、搜索 `/search`、栏目 `/browse/:code`、内容 `/content/:slug`。离线样例与真实模式隔离，真实接口报错不会回退到样例。
 
-- [栏目字典](../../sense-console/src/config/site-channels.json)按编码保存名称、分组、布局与顺序。两端独立构建，更新后同步到 [读者站副本](../../sense-site/src/config/site-channels.json)。根测试校验两份配置与 D1 编码列表。改名称或顺序无需迁移；增加合法编码需新迁移并更新对应校验。
-- [后台分类映射](../../sense-console/src/config/site-category-map.json)优先使用 byOrganization 下的组织与分类 ID 映射，其次匹配 byName、栏目名。事项页只做建议，最终由编辑选择。无映射时必须选择。已发布稿件页可筛选未归类内容。
+- [栏目字典](../../sense-console/src/config/site-channels.json)按编码保存名称、分组、布局、顺序与是否启用（`enabled`）。停用的栏目不进菜单、后台不能新选，已发布的旧稿仍可打开。两端独立构建，更新后同步到 [读者站副本](../../sense-site/src/config/site-channels.json)。根测试校验两份配置与 D1 编码列表。改名称或顺序无需迁移；增加合法编码需新迁移并更新对应校验。
+- 分类的默认栏目存 `source_categories.default_channel`，在后台「来源分类」页维护，子分类沿用上级。事项的 `brief.target_channel` 优先。没有栏目不能发布（数据库拦截）。已发布稿件页可筛选未归类内容。
 - [首页配置](../../sense-site/src/config/home.json)的 headline、featured、topics、hidden 分别为有序候选头条、优先显示、专题和首页隐藏的已发布文档 UUID 列表。前三项合计最多配置 30 个不同 ID。空配置自动使用最新内容、最近一期日报与最新专题。每次修改配置需重新构建。隐藏不等同于下线。
 - 日报和周报在发布时填写期刊日期，关联内容按编辑顺序显示。专题采用同一关联机制。详情批量读取当前仍可见的关联稿件。旧稿保留原地址和全部内容入口，未归类的视频与教程可按原格式展示。没有自动重发或批量改稿。
 
@@ -35,3 +35,10 @@
 1. 先在目标环境应用 [D1 迁移](../../supabase/migrations/20261221091119_site_channel_metadata.sql)，再启用新版控制台。旧函数会丢弃未知键。迁移只替换发布函数并重申授权，未新增表、列或索引。读者站部署需显式使用 live 构建和组织参数。
 2. 发布面板提交 channel、tags（最多 10 个）、related_ids（最多 30 个）和期刊专用 issue_date。媒体可包含 audio。扩展快照必须匹配同组织、同文档、同版本、有效人工批准的 payload.site_meta，包含 slug 和完整规范化展示信息。历史请求没有这些键时只能沿用原有未扩展流程。新增关联不可跨组织、自引、重复或指向已下线稿件。
 3. 在授权测试环境由编辑选稿、设置栏目、预览并提交审批。人工确认后检查详情、搜索、栏目、日报和专题，再试改稿、重新发布与下线。2026-12-21 已在当前关联项目应用 D1，核对函数、授权和原有快照，并用本地 live 前端验证真实读取。新栏目写入仍待人工批准、发布后验收。若前端回退，保留兼容迁移并暂停旧后台对扩展稿件的写入，避免还原旧函数导致元数据丢失。
+
+## 6. AI 封面
+
+- 入口：发布面板「AI 生成封面」→ 执行节点 `POST /v1/covers`（用户 JWT，每人每分钟 3 次）→ 先写 `agent_jobs`（`kind = cover_image`，不挂事项，因此不影响状态）→ 生图 → 用用户身份上传到公开桶 `site-covers/<组织>/` → 地址和替代文本填进表单。
+- AI 只给候选图；封面随 `site_meta` 一起由人批准后才上线。每次生成按张计费，失败不自动重试。
+- 画风写在 `workers/agent/covers/style.ts`，描述自 `sense-site/public/art`：扁平层叠山脊、橙红大太阳、米白云带、小黑鸟、披橙色斗篷的旅人背影、胶片颗粒；暖桃与青绿两套配色按稿件固定。比例 10:7，画面不出现文字。
+- 模型配置见 `workers/agent/README.md` 的 `SENSE_IMAGE_*`。

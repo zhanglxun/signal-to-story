@@ -1,7 +1,7 @@
 import { Classification } from "./site-classification"
 import { useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { RocketIcon, Wand2Icon } from "lucide-react"
+import { ExternalLinkIcon, RocketIcon, Wand2Icon } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -17,12 +17,14 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import type { ContentDocument } from "@/contracts/content"
+import { CoverField } from "./cover-field"
 import {
   SiteDisplayFields,
   SitePreview,
   type DisplayFields,
 } from "./site-display-fields"
 import { isLiveOnSite, sitePublishMetaSchema } from "@/contracts/site-publish"
+import { siteArticleUrl } from "@/lib/site-url"
 import { useContentAction } from "@/hooks/use-content-action"
 import {
   sitePublishState,
@@ -52,6 +54,9 @@ const stepHint = {
  * the link of a manual publication elsewhere. The database enforces the Mandate (approval bound to the revision).
  */
 type PanelProps = {
+  /** Channel picked on the item itself; wins over what was published last time. */
+  chosenChannel?: string | null
+  /** Default of the item's category; used when nothing was picked or published. */
   suggestedChannel?: string
   document: ContentDocument
   canRequest: boolean
@@ -123,6 +128,7 @@ export function SitePublishPanel(props: PanelProps) {
   )
 }
 function PublishForm({
+  chosenChannel,
   suggestedChannel,
   document,
   canRequest,
@@ -150,7 +156,7 @@ function PublishForm({
           issue_date: initial?.issue_date,
         }
       : {
-          channel: initial?.channel,
+          channel: undefined,
           tags: initial?.tags ?? [],
           related_ids: initial?.related_ids ?? [],
           issue_date: initial?.issue_date,
@@ -186,9 +192,16 @@ function PublishForm({
 
   const meta = {
     ...display,
-    ...(state.step === "request"
-      ? { channel: display.channel ?? suggestedChannel ?? "" }
-      : {}),
+    ...(pending.success
+      ? {}
+      : {
+          channel:
+            display.channel ??
+            chosenChannel ??
+            initial?.channel ??
+            suggestedChannel ??
+            "",
+        }),
     slug: slug.trim().toLowerCase(),
     summary: summary.trim(),
   }
@@ -287,6 +300,14 @@ function PublishForm({
             id={document.id}
             value={{ ...display, channel: meta.channel }}
             onChange={setDisplay}
+          />
+          <CoverField
+            organizationId={document.organization_id}
+            documentId={document.id}
+            summary={meta.summary}
+            coverUrl={display.cover_url}
+            coverAlt={display.cover_alt}
+            onGenerated={(cover) => setDisplay((v) => ({ ...v, ...cover }))}
           />
           <SiteDisplayFields
             value={{ ...display, channel: meta.channel }}
@@ -442,6 +463,22 @@ function PublishForm({
                 线上仍是 v{document.published_revision}
                 ，当前稿件修改不影响已发布内容。
               </span>
+            )}
+            {live && siteArticleUrl(document.slug) && (
+              <Button
+                size="sm"
+                nativeButton={false}
+                render={
+                  <a
+                    href={siteArticleUrl(document.slug)!}
+                    target="_blank"
+                    rel="noreferrer"
+                  />
+                }
+              >
+                在读者站查看
+                <ExternalLinkIcon className="size-4" />
+              </Button>
             )}
             {live && canPublish && (
               <Button

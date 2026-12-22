@@ -4,19 +4,20 @@ import type { SiteEntry } from "@/contracts/site"
 
 export const channels: Record<
   string,
-  { label: string; group: string; layout: string }
+  { label: string; group: string; layout: string; enabled: boolean }
 > = config
 export function channelCode(code: string) {
   return Object.hasOwn(channels, code)
     ? code
     : Object.keys(channels).find((k) => channels[k].label === code)
 }
-export const channelGroups = Object.values(channels).reduce<
-  Record<string, string[]>
->((groups, row) => {
-  ;(groups[row.group] ??= []).push(row.label)
-  return groups
-}, {})
+/** Menu groups. Disabled channels keep resolving for existing articles but leave the menu. */
+export const channelGroups = Object.values(channels)
+  .filter((row) => row.enabled)
+  .reduce<Record<string, string[]>>((groups, row) => {
+    ;(groups[row.group] ??= []).push(row.label)
+    return groups
+  }, {})
 export function ordered(ids: string[], rows: SiteEntry[]) {
   const byId = new Map(rows.map((row) => [row.id, row]))
   return [...new Set(ids)].flatMap((id) => byId.get(id) ?? [])

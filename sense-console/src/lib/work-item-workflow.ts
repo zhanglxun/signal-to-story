@@ -137,9 +137,9 @@ export function deriveWorkItemWorkflow(input: {
         ...base,
         currentStep: 4,
         substate: 'done_unapproved_mismatch',
-        headline: '事项已归档，但稿件尚未定稿',
+        headline: '事项已标完成，但稿件尚未定稿',
         description:
-          '将看板状态选为「完成」仅会移动卡片，不会审核通过稿件、完成出稿任务或解锁发布。请点击「补做定稿」或切回「待审核」。',
+          '手动把状态改为「完成」不会让稿件通过审核，也不会发布。请点击「补做定稿」或切回「待审核」。',
         steps: makeSteps(4, {
           1: { visual: activeDoc?.body.trim() ? 'done' : 'attention', detail: activeDoc?.body.trim() ? '已有草稿' : '缺少正文' },
           2: { visual: 'attention', detail: '尚未定稿' },
@@ -220,9 +220,9 @@ export function deriveWorkItemWorkflow(input: {
       ...base,
       currentStep: 3,
       substate: published ? 'approved_published' : 'approved_ready_to_publish',
-      headline: published ? '稿件已定稿并上线，可以归档完成' : '稿件已定稿，可以发布或导出',
+      headline: published ? '稿件已定稿并上线' : '稿件已定稿，可以发布或导出',
       description: published
-        ? '已生成线上发布记录，可直接归档为「完成」，或继续生成各平台适配版本。'
+        ? '可在下方「在读者站查看」，或继续生成各平台适配版本。'
         : '现在可一键发布到读者站、添加平台版本，或复制/导出 Markdown 后将事项标记完成。',
       steps: makeSteps(3, {
         1: { visual: 'done', detail: '已成稿' },
@@ -285,6 +285,21 @@ export function deriveWorkItemWorkflow(input: {
       2: { visual: 'current', detail: '待提交/定稿' },
     }),
   }
+}
+
+export type WorkflowStage = Omit<WorkflowStepItem, 'number'> & { number: 1 | 2 | 3; current: boolean }
+
+/** 界面只显示三段：收集 → 写稿与审核 → 发布。写稿、审核的细分只体现在说明文字里。 */
+export function workflowStages(state: Pick<WorkItemWorkflowState, 'currentStep' | 'steps'>): WorkflowStage[] {
+  const { currentStep, steps } = state
+  const [draft, review, publish, finish] = steps
+  const writing = currentStep <= 2 ? steps[currentStep - 1] : review.visual === 'done' ? review : draft.visual === 'done' ? review : draft
+  const publishing = currentStep === 4 && finish.visual === 'attention' ? finish : publish
+  return [
+    { number: 1, title: '收集', visual: 'done', detail: '已转为事项', current: false },
+    { number: 2, title: '写稿与审核', visual: writing.visual, detail: writing.detail, current: currentStep <= 2 },
+    { number: 3, title: '发布', visual: publishing.visual, detail: publishing.detail, current: currentStep >= 3 },
+  ]
 }
 
 export type ReviewQueueEntry = {

@@ -15,7 +15,6 @@ import { KnowledgeBasePage } from "@/pages/knowledge-base-page"
 import { ForbiddenPage } from "@/pages/forbidden-page"
 import { ForgotPasswordPage } from "@/pages/forgot-password-page"
 import { IntegrationsPage } from "@/pages/integrations-page"
-import { IntakePage } from "@/pages/intake-page"
 import { LoginPage } from "@/pages/login-page"
 import { ModelsIntegrationPage } from "@/pages/models-integration-page"
 import { NotFoundPage } from "@/pages/not-found-page"
@@ -59,7 +58,7 @@ export default function App() {
           <Route path="/content/reviews" element={<ContentOverviewPage mode="reviews" />} />
           <Route path="/production/flow" element={<ContentOverviewPage mode="pipeline" />} />
           <Route path="/analytics" element={<ContentOverviewPage mode="analytics" />} />
-          <Route path="/intake" element={<IntakePage />} />
+          <Route path="/intake" element={<Navigate to="/work-items?tab=inbox" replace />} />
           <Route path="/intake/prompts" element={<PromptExamplesPage />} />
           <Route path="/sources/categories" element={<SourceCategoriesPage />} />
           <Route path="/tasks" element={<TasksPage />} />

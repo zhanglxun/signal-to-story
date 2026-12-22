@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { hasNavigationIcon, navigationConfig, resolveNavigation } from "@/config/navigation"
+import { CONSOLE_VERSION, hasNavigationIcon, navigationConfig, resolveNavigation } from "@/config/navigation"
 
 describe("console navigation", () => {
   it("keeps the JSON menu at two levels with unique ids and paths", () => {
@@ -54,5 +54,18 @@ describe("console navigation", () => {
     const resolved = resolveNavigation("/account")
     expect(resolved.activeModule.id).toBe("system")
     expect(resolved.activeItem).toBeUndefined()
+  })
+
+  it("exposes the console version for the AppRail footer badge", () => {
+    expect(CONSOLE_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
+  })
+
+  it("normalizes trailing slashes and resolves legacy/auxiliary routes consistently", () => {
+    expect(resolveNavigation("/work-items/item-1/").activeModule.id).toBe("content")
+    expect(resolveNavigation("/work-items/item-1/").activeItem?.id).toBe("work-items")
+    expect(resolveNavigation("/intake/prompts/").activeModule.id).toBe("knowledge")
+    expect(resolveNavigation("/intake/prompts/").activeItem?.id).toBe("prompt-examples")
+    expect(resolveNavigation("/content/projects/p-1").activeModule.id).toBe("content")
+    expect(resolveNavigation("/topics/t-1").activeModule.id).toBe("content")
   })
 })

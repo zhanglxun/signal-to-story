@@ -12,7 +12,6 @@ import {
 } from "lucide-react"
 
 import { Field } from "@/components/content/content-common"
-import { PageHeader } from "@/components/page-header"
 import { PaginationBar } from "@/components/pagination-bar"
 import { TruncatedText } from "@/components/shared/truncated-text"
 import { CategorySelect } from "@/components/source-categories/category-select"
@@ -55,6 +54,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import type { SourceCategory } from "@/contracts/source-category"
 import {
+  intakeEditValues,
   intakeEventCategoryId,
   intakeEventSummary,
   intakeEventTitle,
@@ -105,7 +105,8 @@ function formatCreatedAt(value: string) {
   return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}-${md}`
 }
 
-export function IntakePage() {
+/** 事项页「待整理」标签的内容：收进来、还没变成事项的输入。 */
+export function IntakeInbox() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState("")
   const [sourceFilter, setSourceFilter] = useState<IntakeSource | "all">("all")
@@ -131,7 +132,6 @@ export function IntakePage() {
     enabled: Boolean(org),
   })
   const categories = categoriesQuery.data ?? []
-  const categoryNameById = new Map(categories.map((c) => [c.id, c.name]))
 
   const inbox = useQuery({
     queryKey: ["intake-inbox", org, page, search, sourceFilter, categoryFilter],
@@ -154,12 +154,12 @@ export function IntakePage() {
   })
 
   if (workspace.isLoading) {
-    return <p className="text-sm text-muted-foreground">正在加载收件箱…</p>
+    return <p className="text-sm text-muted-foreground">正在加载待整理内容…</p>
   }
   if (workspace.isError) {
     return (
       <Alert variant="destructive">
-        <AlertTitle>无法加载收件箱</AlertTitle>
+        <AlertTitle>无法加载待整理内容</AlertTitle>
         <AlertDescription>{workspace.error.message}</AlertDescription>
       </Alert>
     )
@@ -208,22 +208,9 @@ export function IntakePage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="收件箱"
-        description="速记、IM 和外部接口收到的每一条输入都先放在这里。转为事项、归入已有事项，或忽略。"
-        actions={
-          canManage ? (
-            <Button onClick={() => setCreateOpen(true)}>
-              <PlusIcon className="size-4" />
-              新建输入
-            </Button>
-          ) : undefined
-        }
-      />
-
       {inbox.isError && (
         <Alert variant="destructive">
-          <AlertTitle>无法读取收件箱</AlertTitle>
+          <AlertTitle>无法读取待整理内容</AlertTitle>
           <AlertDescription>{inbox.error.message}</AlertDescription>
         </Alert>
       )}
@@ -234,7 +221,7 @@ export function IntakePage() {
           <Input
             value={search}
             placeholder="搜索标题、摘要或链接…"
-            aria-label="搜索收件箱"
+            aria-label="搜索待整理内容"
             className="h-8 w-full sm:w-64"
             onChange={(e) => {
               setSearch(e.target.value)
@@ -296,6 +283,12 @@ export function IntakePage() {
           )}
         </div>
 
+        {canManage && activeSelectedIds.length === 0 && (
+          <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
+            <PlusIcon className="size-4" />
+            新建输入
+          </Button>
+        )}
         {canManage && activeSelectedIds.length > 0 && (
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">
@@ -317,7 +310,7 @@ export function IntakePage() {
 
       {/* 标准数据表格：一行一条，长文本截断，悬停看全文 */}
       <div className="overflow-hidden rounded-md border">
-        <Table className="table-fixed">
+        <Table className="min-w-[860px] table-fixed">
           <TableHeader>
             <TableRow>
               {canManage && (
@@ -333,7 +326,7 @@ export function IntakePage() {
               <TableHead className="w-[18%]">链接</TableHead>
               <TableHead className="hidden lg:table-cell">摘要</TableHead>
               <TableHead className="w-20">来源</TableHead>
-              <TableHead className="hidden w-28 md:table-cell">分类</TableHead>
+              <TableHead className="w-36">分类</TableHead>
               <TableHead className="hidden w-28 sm:table-cell">创建时间</TableHead>
               {canManage && (
                 <TableHead className="w-48 text-right">操作</TableHead>
@@ -356,12 +349,12 @@ export function IntakePage() {
                   <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                     <InboxIcon className="size-6 opacity-60" />
                     <p className="text-sm font-medium text-foreground">
-                      {hasFilters ? "没有符合筛选条件的输入" : "收件箱是空的"}
+                      {hasFilters ? "没有符合筛选条件的输入" : "没有待整理的内容"}
                     </p>
                     <p className="text-xs">
                       {hasFilters
                         ? "尝试清空搜索词或切换来源与分类筛选。"
-                        : "点击右上角「新建输入」，或通过速记与 IM 收集线索。"}
+                        : "点击「新建输入」，或通过速记与 IM 收集线索。"}
                     </p>
                   </div>
                 </TableCell>
@@ -372,8 +365,6 @@ export function IntakePage() {
                 const summary = intakeEventSummary(event)
                 const url = safeUrl(event.url)
                 const catId = intakeEventCategoryId(event)
-                const categoryName =
-                  catId != null ? categoryNameById.get(catId) ?? "—" : "—"
                 const selected = activeSelectedIds.includes(event.id)
                 return (
                   <TableRow
@@ -405,8 +396,25 @@ export function IntakePage() {
                         {intakeSourceLabels[event.source]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="hidden text-muted-foreground md:table-cell">
-                      <TruncatedText text={categoryName} />
+                    <TableCell>
+                      <CategorySelect
+                        className="h-8 w-full"
+                        ariaLabel={`${title} 的分类`}
+                        categories={categories}
+                        value={catId}
+                        disabled={!canManage || busy}
+                        placeholder="选分类"
+                        onChange={(categoryId) =>
+                          void run(
+                            () =>
+                              editInput(event, {
+                                ...intakeEditValues(event),
+                                categoryId,
+                              }),
+                            "分类已更新"
+                          )
+                        }
+                      />
                     </TableCell>
                     <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
                       {formatCreatedAt(event.created_at)}
@@ -561,7 +569,7 @@ function CreateInputDialog({
           url: url.trim(),
           categoryId,
         }),
-      "已记入收件箱"
+      "已放进待整理"
     ).then((ok) => {
       if (ok) {
         setTitle("")
@@ -579,7 +587,7 @@ function CreateInputDialog({
         <DialogHeader>
           <DialogTitle>新建输入</DialogTitle>
           <DialogDescription>
-            记一条链接、想法或摘录到收件箱。填上标题和摘要，以后才认得出它是什么；之后可随时转为事项。
+            记一条链接、想法或摘录，先放进待整理。填上标题和摘要，以后才认得出它是什么；之后可随时转为事项。
           </DialogDescription>
         </DialogHeader>
         <form
@@ -674,7 +682,7 @@ function EditInputDialog({
         <DialogHeader>
           <DialogTitle>编辑输入</DialogTitle>
           <DialogDescription>
-            修改收件箱里显示的标题、摘要和分类。收到的原始内容保留不变。
+            修改列表里显示的标题、摘要和分类。收到的原始内容保留不变。
           </DialogDescription>
         </DialogHeader>
         <form id="edit-intake-form" className="space-y-4" onSubmit={handleSubmit}>

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { describe, expect, it, vi } from "vitest"
 
-import { IntakePage } from "@/pages/intake-page"
+import { IntakeInbox } from "@/pages/intake-page"
 
 const mockRecordManualInput = vi.fn().mockResolvedValue({
   id: "e-new",
@@ -41,6 +41,7 @@ vi.mock("@/services/source-category-service", () => ({
       sortOrder: 1,
       isActive: true,
       description: null,
+      defaultChannel: null,
       createdBy: "u-1",
       createdAt: "2026-11-19T00:00:00Z",
       updatedBy: "u-1",
@@ -99,7 +100,7 @@ function renderIntake() {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/intake"]}>
-        <IntakePage />
+        <IntakeInbox />
       </MemoryRouter>
     </QueryClientProvider>
   )
@@ -110,10 +111,7 @@ describe("IntakePage table & create dialog", () => {
     const user = userEvent.setup()
     renderIntake()
 
-    expect(
-      await screen.findByRole("heading", { name: "收件箱" })
-    ).toBeInTheDocument()
-    expect(screen.getByRole("table")).toBeInTheDocument()
+    expect(await screen.findByRole("table")).toBeInTheDocument()
     expect(await screen.findByText("AI Agent 工作流拆解")).toBeInTheDocument()
     expect(screen.getByText("IM")).toBeInTheDocument()
     expect(await screen.findByText("AI 工程")).toBeInTheDocument()

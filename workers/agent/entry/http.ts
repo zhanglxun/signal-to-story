@@ -5,6 +5,7 @@
  *   POST /v1/chat/turns                                     send one turn and stream it
  *   POST /v1/chat/turns/regenerate                          regenerate the answer to a user message
  *   POST /v1/chat/turns/{job_id}/permissions/{request_id}  answer a permission_request (204)
+ *   POST /v1/covers                                         generate one cover for a document (JSON answer)
  *   GET  /v1/health                                         { protocol_version: 1, node_id } (no auth)
  *
  * Per turn: verify the JWT → as the USER (RLS) send_chat_message / regenerate_chat_turn with
@@ -15,6 +16,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { ClaimedChatJob, NodeChatApi, UserDataApi, VerifiedUser } from "../backends/chat-db"
 import { type ChatTurnLogger, handleChatTurn } from "../handlers/chat-turn"
+import { type CoverDeps, type CoverRequest, handleCoverImage } from "../handlers/cover-image"
 import { RUNTIME_ID_PATTERN } from "../runtime-registry"
 import { HttpError, mapDbError } from "./errors"
 import { PermissionBroker } from "./permissions"
@@ -32,6 +34,10 @@ export interface ChatHttpOptions {
   /** Data access as the requesting user (publishable key + their JWT). */
   userData(accessToken: string, user: VerifiedUser): UserDataApi
   runtimes: ChatRuntimeResolver
+  /** AI covers; absent when this node has no image model. */
+  covers?: CoverDeps
+  /** Cover requests per user per minute (default 3): every one is billed. */
+  coversPerMinute?: number
   /** Exact origins allowed besides localhost / 127.0.0.1 / [::1] (any port), e.g. the console domain. */
   allowedOrigins?: readonly string[]
   leaseSeconds?: number
@@ -127,6 +133,17 @@ export function parseRegenerateRequest(body: unknown): RegenerateRequest {
   return { ...base, userMessageId: body.user_message_id }
 }
 
+export function parseCoverRequest(body: unknown): CoverRequest {
+  if (!isObj(body)) throw bad("请求体应为 JSON 对象")
+  if (typeof body.document_id !== "string" || !UUID.test(body.document_id)) throw bad("document_id 应为 uuid")
+  const text = (key: string, max: number) => {
+    const value = body[key] ?? ""
+    if (typeof value !== "string" || value.length > max) throw bad(`${key} 应为不超过 ${max} 字的文本`)
+    return value.trim()
+  }
+  return { documentId: body.document_id, summary: text("summary", 500), direction: text("direction", 200) }
+}
+
 // ── Rate limiting ────────────────────────────────────────────────────────────────────────────────
 
 /** Sliding one-minute window per user. */
@@ -182,6 +199,7 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
   const lease = options.leaseSeconds ?? 120
   const maxConcurrent = options.maxConcurrentTurnsPerUser ?? 2
   const limiter = new UserRateLimiter(options.turnsPerMinute ?? 20)
+  const coverLimiter = new UserRateLimiter(options.coversPerMinute ?? 3)
   const maxBody = options.maxBodyBytes ?? 512 * 1024
   const broker = new PermissionBroker({ timeoutMs: options.permissionTimeoutMs })
   const activeByUser = new Map<string, number>()
@@ -321,6 +339,24 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
     }
   }
 
+  const createCover = async (req: IncomingMessage, res: ServerResponse) => {
+    const { token, user } = await authenticate(req)
+    if (!options.covers) throw new HttpError("runtime_unavailable", "本节点没有配置生图模型")
+    const request = parseCoverRequest(await readJson(req, 8192))
+    if (!coverLimiter.take(user.id)) throw new HttpError("rate_limited", "封面生成过于频繁，请稍后再试")
+    // Finishes and is recorded even if the browser leaves: the picture has been paid for.
+    const work = handleCoverImage({
+      request, accessToken: token, nodeId: options.nodeId, user: options.userData(token, user), node: options.node,
+      deps: options.covers, shutdownSignal: options.shutdownSignal, warn: (message, fields) => log.warn(message, fields),
+    })
+    running.add(work)
+    try {
+      sendJson(req, res, 200, await work)
+    } finally {
+      running.delete(work)
+    }
+  }
+
   const answerPermission = async (req: IncomingMessage, res: ServerResponse, jobId: string, requestId: string) => {
     const { user } = await authenticate(req)
     const body = await readJson(req, 4096)
@@ -363,6 +399,11 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
     if (path === "/v1/chat/turns" || path === "/v1/chat/turns/regenerate") {
       if (req.method !== "POST") throw new HttpError("method_not_allowed", "只支持 POST")
       await runTurn(req, res, path.endsWith("/regenerate"))
+      return
+    }
+    if (path === "/v1/covers") {
+      if (req.method !== "POST") throw new HttpError("method_not_allowed", "只支持 POST")
+      await createCover(req, res)
       return
     }
     const perm = /^\/v1\/chat\/turns\/([^/]+)\/permissions\/([^/]+)$/.exec(path)

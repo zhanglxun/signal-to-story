@@ -26,8 +26,9 @@
 
 专项任务：
 
+- [console-to-site-alignment.md](tasks/console-to-site-alignment.md)：后台分类、菜单与读者站栏目的对应关系，三段流程，以及工作包 T1～T5（T1 本地已完成）
 - [site-data-plan.md](tasks/site-data-plan.md)：读者站接入发布快照、配置字典、数据质检与后台任务拆分（D1 已迁移，待人工发布验收）
-- [site-navigation.md](tasks/site-navigation.md)：读者站品牌、16 个栏目与页面评审记录（讨论中）
+- [site-navigation.md](tasks/site-navigation.md)：读者站各栏目设计重点与权益的评审记录（菜单已定稿，见 [读者站 README](../sense-site/README.md)）
 - [iteration-1.md](tasks/iteration-1.md)：**当前迭代**（0.5.0 之后的打磨与优化，含部署与启停命令）
 - [read-to-publish.md](tasks/read-to-publish.md)：1.0.0 第一件事，读 → 想 → 写 → 发主线（不加表，以事项为主线）
 - [draft-evidence-plan.md](tasks/draft-evidence-plan.md)：AI 出稿信源准备与事实评估改造（1a 已完成，1b 与第二阶段待评审）

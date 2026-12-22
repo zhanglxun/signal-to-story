@@ -37,6 +37,8 @@
 
 首版设一个仓库内 JSON 源，以构建时校验或生成方式供两个独立前端使用，不跨工程导入 React 代码。公共字段限 code、label、group、order、layout、enabled 和标签选项。内部分类映射只留后台。改显示名不改 code，停用项保留历史解析但禁止新选。字典随构建发布，不能承诺后台即时生效。
 
+> 2026-12-22：菜单已定稿，显示名、分组和停用项以[读者站 README](../../sense-site/README.md#菜单结构2026-12-22-定稿) 为准。下面的 code 仍全部有效，其中 `flash` 停用，`workflow` 显示为 Skills，课程并入 `tutorial`。
+
 16 个候选 code 按分组排列：
 
 - 发现：daily、flash、analysis、weekly、topic

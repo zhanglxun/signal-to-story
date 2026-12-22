@@ -2,81 +2,97 @@
   "daily": {
     "label": "AI 日报",
     "group": "发现",
-    "layout": "list"
+    "layout": "list",
+    "enabled": true
   },
   "flash": {
     "label": "AI 速递",
     "group": "发现",
-    "layout": "timeline"
+    "layout": "timeline",
+    "enabled": false
   },
   "analysis": {
-    "label": "深度解读",
+    "label": "AI 解读",
     "group": "发现",
-    "layout": "list"
+    "layout": "list",
+    "enabled": true
   },
   "weekly": {
     "label": "AI 周报",
     "group": "发现",
-    "layout": "list"
+    "layout": "list",
+    "enabled": true
   },
   "topic": {
     "label": "专题",
     "group": "发现",
-    "layout": "grid"
+    "layout": "grid",
+    "enabled": true
   },
   "coding": {
     "label": "AI 编程",
     "group": "开发与实践",
-    "layout": "list"
+    "layout": "list",
+    "enabled": true
   },
   "open-source": {
     "label": "开源项目",
     "group": "开发与实践",
-    "layout": "grid"
+    "layout": "grid",
+    "enabled": true
   },
   "tutorial": {
-    "label": "实战教程",
+    "label": "教程课程",
     "group": "开发与实践",
-    "layout": "list"
+    "layout": "list",
+    "enabled": true
   },
   "case": {
     "label": "案例库",
     "group": "开发与实践",
-    "layout": "list"
+    "layout": "list",
+    "enabled": true
   },
   "tool": {
     "label": "AI 工具",
     "group": "工具与创意",
-    "layout": "grid"
+    "layout": "grid",
+    "enabled": true
   },
   "prompt": {
-    "label": "提示词库",
+    "label": "提示词",
     "group": "工具与创意",
-    "layout": "grid"
+    "layout": "grid",
+    "enabled": true
   },
   "workflow": {
-    "label": "工作流",
+    "label": "Skills",
     "group": "工具与创意",
-    "layout": "grid"
+    "layout": "grid",
+    "enabled": true
   },
   "inspiration": {
-    "label": "创意灵感",
+    "label": "灵感库",
     "group": "工具与创意",
-    "layout": "grid"
+    "layout": "grid",
+    "enabled": true
   },
   "video": {
     "label": "视频",
-    "group": "视听与主理人",
-    "layout": "grid"
+    "group": "视听主理人",
+    "layout": "grid",
+    "enabled": true
   },
   "podcast": {
     "label": "播客",
-    "group": "视听与主理人",
-    "layout": "list"
+    "group": "视听主理人",
+    "layout": "list",
+    "enabled": true
   },
   "essay": {
     "label": "随笔",
-    "group": "视听与主理人",
-    "layout": "list"
+    "group": "视听主理人",
+    "layout": "list",
+    "enabled": true
   }
 }

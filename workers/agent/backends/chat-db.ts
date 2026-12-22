@@ -118,6 +118,17 @@ export function createSupabaseUserDataFactory(supabaseUrl: string, publishableKe
     )
 }
 
+/** Public bucket created in 20261222060604_item_flow.sql; its RLS lets a member write under their organization only. */
+export function createSupabaseCoverUploader(supabaseUrl: string, publishableKey: string) {
+  return async (accessToken: string, path: string, image: { bytes: Uint8Array; contentType: string }): Promise<string> => {
+    const client = createClient(supabaseUrl, publishableKey, { auth: NO_SESSION, global: { headers: { Authorization: `Bearer ${accessToken}` } } })
+    const bucket = client.storage.from("site-covers")
+    const { error } = await bucket.upload(path, image.bytes, { contentType: image.contentType, cacheControl: "31536000", upsert: false })
+    if (error) throw new Error(`封面上传失败：${error.message}`)
+    return bucket.getPublicUrl(path).data.publicUrl
+  }
+}
+
 /** Verifies a Supabase access token with the Auth server (getUser checks signature, expiry and revocation). */
 export function createSupabaseUserVerifier(supabaseUrl: string, publishableKey: string): (token: string) => Promise<VerifiedUser | null> {
   const client = createClient(supabaseUrl, publishableKey, { auth: NO_SESSION })

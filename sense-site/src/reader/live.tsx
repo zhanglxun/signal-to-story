@@ -18,6 +18,8 @@ import {
 import { formatDate, estimateReadingMinutes } from "@/lib/format"
 import { renderMarkdown } from "@/lib/markdown"
 import { siteEnv } from "@/lib/env"
+import { InfoPage, PlannedPage } from "./info-page"
+import { isInfoPage, isPlannedPage } from "./info-pages"
 import { ReaderShell } from "./shell"
 import { useLocal } from "./navigation"
 import { Save, type Saves } from "./cards"
@@ -77,7 +79,8 @@ function Detail({ slug, saves }: { slug: string; saves: Saves }) {
           #{t}
         </Link>
       ))}
-      {item.cover_url && (
+      {/* A video already shows its own poster. */}
+      {item.cover_url && !body.data.media.some((m) => m.kind === "video") && (
         <img className="cover" src={item.cover_url} alt={item.cover_alt} />
       )}
       {body.data.media.map((m, index) =>
@@ -213,12 +216,21 @@ export function LiveReader() {
         )
       : undefined
   const shelf = section === "browse" && slug === "我的书架"
+  const named =
+    section === "updates"
+      ? "更新日志"
+      : section === "account"
+        ? "个人中心"
+        : section === "browse"
+          ? slug
+          : ""
+  const extra = isInfoPage(named) || isPlannedPage(named)
   const page = channel
     ? channels[channel].label
-    : section === "browse" && (format || shelf)
-      ? slug
+    : extra || (section === "browse" && (format || shelf))
+      ? named
       : section === "content" && slug
-        ? "阅读全文"
+        ? "正文"
         : section === "search"
           ? "搜索"
           : section === "explore"
@@ -230,14 +242,14 @@ export function LiveReader() {
     <ReaderShell
       page={page}
       live
-      date={new Date().toLocaleDateString("zh-CN", {
-        month: "long",
-        day: "numeric",
-        weekday: "long",
-      })}
+      parent={section === "content" ? "全部内容" : undefined}
     >
       {page === "页面未找到" ? (
         <Link to="/">返回今天</Link>
+      ) : isInfoPage(named) ? (
+        <InfoPage page={named} />
+      ) : isPlannedPage(named) ? (
+        <PlannedPage page={named} />
       ) : section === "content" ? (
         <Detail slug={slug} saves={saves} />
       ) : (

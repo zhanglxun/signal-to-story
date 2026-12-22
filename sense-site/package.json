@@ -13,6 +13,7 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "dev:live": "vite --mode live",
+    "dev:preview": "vite --mode preview",
     "build:live": "tsc -b && vite build --mode live"
   },
   "dependencies": {

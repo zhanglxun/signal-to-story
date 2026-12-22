@@ -16,7 +16,6 @@ import {
   PanelLeft,
   Search,
   Newspaper,
-  Zap,
   BookOpen,
   CalendarDays,
   Layers,
@@ -24,59 +23,114 @@ import {
   Boxes,
   GraduationCap,
   Briefcase,
-  Notebook,
   Blocks,
   MessageSquareText,
-  Workflow,
   Palette,
   Video,
   Headphones,
   Feather,
   Library,
   Sparkles,
-  School,
   Crown,
   User,
-  Building,
   Handshake,
   Mail,
   ChevronDown,
-  ArrowLeft,
+  ChevronsUpDown,
+  Puzzle,
+  type LucideIcon,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { useTheme } from "@/features/theme/theme"
-import groups from "./groups.json"
+import { safeStorage } from "@/lib/format"
+import serviceGroups from "./groups.json"
 
 import "./reader.css"
-const icons = [
-  Newspaper,
-  Zap,
-  BookOpen,
-  CalendarDays,
-  Layers,
-  Code2,
-  Boxes,
-  GraduationCap,
-  Briefcase,
-  Notebook,
-  Blocks,
-  MessageSquareText,
-  Workflow,
-  Palette,
-  Video,
-  Headphones,
-  Feather,
-  Library,
-  Sparkles,
-  School,
-  Crown,
-  User,
-  Building,
-  Handshake,
-]
-const labels = Object.values(groups).flat()
+const icons: Record<string, LucideIcon> = {
+  "AI 日报": Newspaper,
+  "AI 解读": BookOpen,
+  "AI 周报": CalendarDays,
+  专题: Layers,
+  "AI 编程": Code2,
+  开源项目: Boxes,
+  教程课程: GraduationCap,
+  案例库: Briefcase,
+  "AI 工具": Blocks,
+  提示词: MessageSquareText,
+  Skills: Puzzle,
+  灵感库: Palette,
+  视频: Video,
+  播客: Headphones,
+  随笔: Feather,
+  我的书架: Library,
+  问星火: Sparkles,
+  会员中心: Crown,
+  关于我们: User,
+  联系合作: Handshake,
+}
+const menu: Record<string, string[]> = { ...channelGroups, ...serviceGroups }
+const DEMO_MEMBER = "demo.member"
+
+function today() {
+  const now = new Date()
+  return `${now.getMonth() + 1}月${now.getDate()}日 · 周${"日一二三四五六"[now.getDay()]}`
+}
+
+/** Demo switches between signed-out and signed-in samples; live has no reader accounts yet. */
+function Account({ live }: { live: boolean }) {
+  const [member, set] = useState(
+    () => !live && safeStorage()?.getItem(DEMO_MEMBER) === "1",
+  )
+  function change(next: boolean) {
+    safeStorage()?.setItem(DEMO_MEMBER, next ? "1" : "0")
+    set(next)
+  }
+  if (!member)
+    return (
+      <div className="join">
+        {live ? (
+          <Link className={buttonVariants({ size: "lg" })} to="/account">
+            <User />
+            登录 / 免费注册
+          </Link>
+        ) : (
+          <Button size="lg" onClick={() => change(true)}>
+            <User />
+            登录 / 免费注册
+          </Button>
+        )}
+        <p>{live ? "账号功能筹备中" : "收藏、阅读进度跨设备同步"}</p>
+      </div>
+    )
+  return (
+    <Popover>
+      <PopoverTrigger render={<button type="button" className="account" />}>
+        <User />
+        <span>
+          体验读者
+          <small>免费账号 · 演示</small>
+        </span>
+        <ChevronsUpDown />
+      </PopoverTrigger>
+      <PopoverContent side="top" align="start" className="accountMenu">
+        <Link to="/account">个人中心</Link>
+        <Link to="/content/agent">继续阅读</Link>
+        <Link to="/subscribe">订阅设置</Link>
+        <button type="button" onClick={() => change(false)}>
+          退出登录
+        </button>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
 function Navigation({ close, live }: { close: () => void; live: boolean }) {
   const go = useNavigate()
   return (
@@ -101,61 +155,48 @@ function Navigation({ close, live }: { close: () => void; live: boolean }) {
         onClick={() => go("/search")}
       >
         <Search />
-        {live ? "搜索文章" : "搜索，或问星火"} <kbd>⌘ K</kbd>
+        搜索文章 <kbd>⌘ K</kbd>
       </Button>
-      <nav>
+      <nav aria-label="主菜单">
         <NavLink to="/">
           <Sunrise />
           今天
+          <time>{today()}</time>
         </NavLink>
-        {Object.entries(
-          live
-            ? { 阅读: ["全部内容"], ...channelGroups, 我的: ["我的书架"] }
-            : groups,
-        ).map(([group, names]) => (
+        {Object.entries(menu).map(([group, names]) => (
           <details key={group} open>
             <summary>
               {group}
               <ChevronDown size={13} />
             </summary>
             {names.map((name) => {
-              const Icon = icons[labels.indexOf(name)] ?? Layers
+              const Icon = icons[name] ?? Layers
               const code = live ? channelCode(name) : undefined
               return (
                 <NavLink key={name} to={code ? "/browse/" + code : path(name)}>
                   <Icon />
                   {name}
-                  {!live && name === "AI 速递" && <em>新</em>}
                 </NavLink>
               )
             })}
           </details>
         ))}
       </nav>
-      {live ? (
-        <Link className="account" to="/search">
-          <Search />
-          搜索文章
-        </Link>
-      ) : (
-        <Link className="account" to="/account">
-          <User />
-          体验读者 <small>离线演示</small>
-        </Link>
-      )}
+      <Account live={live} />
     </div>
   )
 }
 export function ReaderShell({
   page,
+  parent,
   children,
   live = false,
-  date,
 }: {
   page: string
+  /** Menu entry the current article belongs to. */
+  parent?: string
   children: React.ReactNode
   live?: boolean
-  date: string
 }) {
   const { section } = useParams()
   const { theme, toggle } = useTheme()
@@ -193,50 +234,62 @@ export function ReaderShell({
           <Navigation live={live} close={() => setDrawer(false)} />
         </SheetContent>
       </Sheet>
-      <main>
-        <header>
+      <header className="topbar">
+        <Button
+          className="openMenu"
+          variant="ghost"
+          size="icon"
+          aria-label="展开菜单"
+          onClick={() =>
+            window.innerWidth < 901 ? setDrawer(true) : setHide(false)
+          }
+        >
+          <Menu />
+        </Button>
+        <nav aria-label="当前位置" className="crumbs">
+          <Link to="/">星火工厂</Link>
+          {parent && <Link to={path(parent)}>{parent}</Link>}
+          <b>{page}</b>
+        </nav>
+        <div className="tools">
+          <Link className="version" to="/updates">
+            <em>v1.0</em> 更新日志
+          </Link>
           <Button
-            className="openMenu"
-            variant="ghost"
             size="icon"
-            aria-label="展开菜单"
-            onClick={() =>
-              window.innerWidth < 901 ? setDrawer(true) : setHide(false)
-            }
+            variant="ghost"
+            aria-label="切换主题"
+            onClick={toggle}
           >
-            <Menu />
+            {theme === "dark" ? <Sun /> : <Moon />}
           </Button>
-          {section === "content" && (
-            <Link to={live ? "/explore" : path(page)} aria-label="返回栏目">
-              <ArrowLeft />
-            </Link>
-          )}
-          <h2>{page}</h2>
-          {!section && <small>{date}</small>}
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="切换主题"
-              onClick={toggle}
-            >
-              {theme === "dark" ? <Sun /> : <Moon />}
-            </Button>
-            {!live && (
-              <Button onClick={() => go("/subscribe")}>
+          {!live && (
+            <>
+              <Link className="vip" to={path("会员中心")}>
+                会员
+              </Link>
+              <Button
+                className="rounded-full px-4"
+                onClick={() => go("/subscribe")}
+              >
                 <Mail />
                 订阅
               </Button>
-            )}
-          </div>
-        </header>
+            </>
+          )}
+        </div>
+      </header>
+      <main>
+        {section && section !== "content" && (
+          <h1 className="pageTitle">{page}</h1>
+        )}
         {children}{" "}
         <footer>星火工厂 · Signal to Story {!live && "/ 离线样例"}</footer>
       </main>
       <div className="mobile">
         {(live
           ? ["今天", "全部内容", "我的书架"]
-          : ["今天", "深度解读", "问星火", "我的书架"]
+          : ["今天", "AI 日报", "AI 解读", "我的书架"]
         ).map((n) => (
           <NavLink key={n} to={path(n)}>
             {n}

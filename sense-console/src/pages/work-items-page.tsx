@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
   CheckCircle2Icon,
@@ -61,17 +61,24 @@ import {
   type WorkItemKind,
   type WorkItemStatus,
 } from "@/contracts/work-item"
+import { channelLabel, suggestChannel } from "@/lib/site-channel"
+import { IntakeInbox } from "@/pages/intake-page"
+import { listInbox } from "@/services/intake-service"
 import { useContentAction } from "@/hooks/use-content-action"
 import { useContentData } from "@/hooks/use-content-data"
 import { usePagination } from "@/hooks/use-pagination"
 import { getSourceCategories } from "@/services/source-category-service"
 import {
   createWorkItem,
+  setWorkItemCategory,
   setWorkItemStatus,
   updateWorkItem,
 } from "@/services/work-item-service"
 
 type StatusFilter = "open" | "all" | WorkItemStatus
+/** 地址栏 ?tab= 记住当前标签；inbox 是还没变成事项的输入。 */
+type Tab = StatusFilter | "inbox"
+const tabs: readonly string[] = ["inbox", "open", "all", ...workItemStatuses]
 const isOpen = (item: WorkItem) =>
   item.status !== "done" && item.status !== "dropped"
 
@@ -94,7 +101,15 @@ export function WorkItemsPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<WorkItem | null>(null)
   const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState<StatusFilter>("open")
+  const [params, setParams] = useSearchParams()
+  const requested = params.get("tab") ?? ""
+  const tab = (tabs.includes(requested) ? requested : "open") as Tab
+  const filter: StatusFilter = tab === "inbox" ? "open" : tab
+  const inboxCount = useQuery({
+    queryKey: ["intake-inbox", org, "count"],
+    queryFn: async () => (await listInbox(org!, 1, 1)).totalCount,
+    enabled: Boolean(org),
+  })
   const [kindFilter, setKindFilter] = useState<WorkItemKind | "all">("all")
   const [categoryFilter, setCategoryFilter] = useState<number | null>(null)
   const navigate = useNavigate()
@@ -103,12 +118,15 @@ export function WorkItemsPage() {
   const workItems = content.data?.workItems ?? []
   const documents = content.data?.documents ?? []
   const categories = categoriesQuery.data ?? []
-  const categoryNameById = new Map(categories.map((c) => [c.id, c.name]))
 
   const keyword = search.trim().toLowerCase()
   const filteredItems = workItems
     .filter((i) =>
-      filter === "all" ? true : filter === "open" ? isOpen(i) : i.status === filter
+      filter === "all"
+        ? true
+        : filter === "open"
+          ? isOpen(i)
+          : i.status === filter
     )
     .filter((i) => (kindFilter === "all" ? true : i.kind === kindFilter))
     .filter((i) =>
@@ -118,7 +136,9 @@ export function WorkItemsPage() {
       if (!keyword) return true
       const briefText =
         typeof i.brief.text === "string" ? i.brief.text.toLowerCase() : ""
-      return i.title.toLowerCase().includes(keyword) || briefText.includes(keyword)
+      return (
+        i.title.toLowerCase().includes(keyword) || briefText.includes(keyword)
+      )
     })
 
   const { page, pageCount, pageItems, setPage, totalCount } = usePagination(
@@ -143,8 +163,8 @@ export function WorkItemsPage() {
   const organizationId = content.workspace.organization.id
   const canManage = Boolean(content.workspace.canManage)
   const count = (f: StatusFilter) =>
-    workItems.filter((i) =>
-      f === "all" || (f === "open" ? isOpen(i) : i.status === f)
+    workItems.filter(
+      (i) => f === "all" || (f === "open" ? isOpen(i) : i.status === f)
     ).length
 
   const hasFilters =
@@ -157,10 +177,13 @@ export function WorkItemsPage() {
     <div className="space-y-4">
       <PageHeader
         title="事项"
-        description="每张卡是一件要做的内容。状态就是看板列：待办、AI 在做、等你处理、待审核、完成、放弃。"
+        description="从收集到发布都在这里：待整理的线索选好分类、转为事项，然后写稿审核，最后发布。状态随稿件自动更新。"
         actions={
           <>
-            <Link to="/production/flow" className={buttonVariants({ variant: "outline" })}>
+            <Link
+              to="/production/flow"
+              className={buttonVariants({ variant: "outline" })}
+            >
               <WorkflowIcon className="size-4" />
               生产流程说明
             </Link>
@@ -175,10 +198,15 @@ export function WorkItemsPage() {
       />
 
       <Tabs
-        value={filter}
-        onValueChange={(value) => value && setFilter(value as StatusFilter)}
+        value={tab}
+        onValueChange={(value) =>
+          value && setParams({ tab: String(value) }, { replace: true })
+        }
       >
-        <TabsList className="flex-wrap">
+        <TabsList className="flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="inbox">
+            待整理 {inboxCount.data ?? ""}
+          </TabsTrigger>
           <TabsTrigger value="open">进行中 {count("open")}</TabsTrigger>
           {workItemStatuses.map((s) => (
             <TabsTrigger key={s} value={s}>
@@ -189,238 +217,275 @@ export function WorkItemsPage() {
         </TabsList>
       </Tabs>
 
-      {/* 工具栏 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          className="h-8 w-full sm:w-64"
-          aria-label="搜索事项"
-          placeholder="搜索标题或 Brief…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Select
-          items={kindFilterItems}
-          value={kindFilter}
-          onValueChange={(value) => {
-            if (value) setKindFilter(value as WorkItemKind | "all")
-          }}
-        >
-          <SelectTrigger
-            size="sm"
-            aria-label="按形态筛选"
-            className="h-8 w-32"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部形态</SelectItem>
-            {workItemKinds.map((k) => (
-              <SelectItem key={k} value={k}>
-                {workItemKindLabels[k]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <CategorySelect
-          className="h-8 w-40"
-          ariaLabel="按分类筛选"
-          categories={categories}
-          value={categoryFilter}
-          onChange={setCategoryFilter}
-          allOptionLabel="全部分类"
-        />
-        {hasFilters && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-8 px-2"
-            onClick={() => {
-              setSearch("")
-              setKindFilter("all")
-              setCategoryFilter(null)
-            }}
-          >
-            重置
-            <XIcon className="size-3.5" />
-          </Button>
-        )}
-      </div>
+      {tab === "inbox" ? (
+        <IntakeInbox />
+      ) : (
+        <>
+          {/* 工具栏 */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              className="h-8 w-full sm:w-64"
+              aria-label="搜索事项"
+              placeholder="搜索标题或 Brief…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Select
+              items={kindFilterItems}
+              value={kindFilter}
+              onValueChange={(value) => {
+                if (value) setKindFilter(value as WorkItemKind | "all")
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label="按形态筛选"
+                className="h-8 w-32"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部形态</SelectItem>
+                {workItemKinds.map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {workItemKindLabels[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <CategorySelect
+              className="h-8 w-40"
+              ariaLabel="按分类筛选"
+              categories={categories}
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              allOptionLabel="全部分类"
+            />
+            {hasFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2"
+                onClick={() => {
+                  setSearch("")
+                  setKindFilter("all")
+                  setCategoryFilter(null)
+                }}
+              >
+                重置
+                <XIcon className="size-3.5" />
+              </Button>
+            )}
+          </div>
 
-      {/* 标准数据表格 */}
-      <div className="overflow-hidden rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>标题</TableHead>
-              <TableHead className="w-24">形态</TableHead>
-              <TableHead className="hidden w-32 md:table-cell">分类</TableHead>
-              <TableHead className="w-28">状态</TableHead>
-              <TableHead className="hidden w-36 lg:table-cell">稿件</TableHead>
-              <TableHead className="hidden w-36 sm:table-cell">
-                更新时间
-              </TableHead>
-              <TableHead className="w-32 text-right">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pageItems.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="h-36 text-center">
-                  <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                    <InboxIcon className="size-6 opacity-60" />
-                    <p className="text-sm font-medium text-foreground">
-                      没有匹配的事项
-                    </p>
-                    <p className="text-xs">
-                      可以从收件箱把输入转为事项，或点击右上角「新建事项」。
-                    </p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              pageItems.map((item) => {
-                const docs = documents.filter((d) => d.work_item_id === item.id)
-                const approvedCount = docs.filter(
-                  (d) => d.status === "approved"
-                ).length
-                const briefText =
-                  typeof item.brief.text === "string"
-                    ? item.brief.text.trim()
-                    : ""
-                const categoryName =
-                  item.category_id != null
-                    ? categoryNameById.get(item.category_id) ?? "—"
-                    : "—"
-                return (
-                  <TableRow key={item.id}>
-                    <TableCell className="max-w-md whitespace-normal">
-                      <div className="space-y-1">
-                        <Link
-                          to={`/work-items/${item.id}`}
-                          className="line-clamp-1 font-medium text-foreground hover:underline"
-                        >
-                          {item.title}
-                        </Link>
-                        {briefText && (
-                          <p className="line-clamp-1 text-xs text-muted-foreground">
-                            {briefText}
-                          </p>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">
-                        {workItemKindLabels[item.kind]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground md:table-cell">
-                      {categoryName}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={isOpen(item) ? "default" : "secondary"}>
-                        {workItemStatusLabels[item.status]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
-                      {docs.length} 份 · {approvedCount} 已通过
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
-                      {dateFormatter.format(new Date(item.updated_at))}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <Link
-                          to={`/work-items/${item.id}`}
-                          className={buttonVariants({
-                            variant: "outline",
-                            size: "sm",
-                          })}
-                        >
-                          查看
-                        </Link>
-                        {canManage && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={`操作事项 ${item.title}`}
-                                  disabled={busy}
-                                />
-                              }
-                            >
-                              <MoreHorizontalIcon className="size-4" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-40">
-                              <DropdownMenuItem
-                                onClick={() => setEditingItem(item)}
-                              >
-                                <PencilIcon className="size-4" />
-                                编辑事项…
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              {item.status !== "todo" && (
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    void run(
-                                      () => setWorkItemStatus(item, "todo"),
-                                      "已设为待办"
-                                    )
-                                  }
-                                >
-                                  <RotateCcwIcon className="size-4" />
-                                  设为待办
-                                </DropdownMenuItem>
-                              )}
-                              {item.status !== "done" && (
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    void run(
-                                      () => setWorkItemStatus(item, "done"),
-                                      "已标记完成"
-                                    )
-                                  }
-                                >
-                                  <CheckCircle2Icon className="size-4" />
-                                  标记完成
-                                </DropdownMenuItem>
-                              )}
-                              {item.status !== "dropped" && (
-                                <DropdownMenuItem
-                                  variant="destructive"
-                                  onClick={() =>
-                                    void run(
-                                      () => setWorkItemStatus(item, "dropped"),
-                                      "已标记放弃"
-                                    )
-                                  }
-                                >
-                                  <CircleSlashIcon className="size-4" />
-                                  标记放弃
-                                </DropdownMenuItem>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
+          {/* 标准数据表格 */}
+          <div className="overflow-hidden rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="min-w-48">标题</TableHead>
+                  <TableHead className="w-24">形态</TableHead>
+                  <TableHead className="w-40">分类</TableHead>
+                  <TableHead className="hidden w-28 md:table-cell">
+                    读者站栏目
+                  </TableHead>
+                  <TableHead className="w-28">状态</TableHead>
+                  <TableHead className="hidden w-36 lg:table-cell">
+                    稿件
+                  </TableHead>
+                  <TableHead className="hidden w-36 sm:table-cell">
+                    更新时间
+                  </TableHead>
+                  <TableHead className="w-32 text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pageItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-36 text-center">
+                      <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                        <InboxIcon className="size-6 opacity-60" />
+                        <p className="text-sm font-medium text-foreground">
+                          没有匹配的事项
+                        </p>
+                        <p className="text-xs">
+                          可以从「待整理」把线索转为事项，或点击右上角「新建事项」。
+                        </p>
                       </div>
                     </TableCell>
                   </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                ) : (
+                  pageItems.map((item) => {
+                    const docs = documents.filter(
+                      (d) => d.work_item_id === item.id
+                    )
+                    const approvedCount = docs.filter(
+                      (d) => d.status === "approved"
+                    ).length
+                    const briefText =
+                      typeof item.brief.text === "string"
+                        ? item.brief.text.trim()
+                        : ""
+                    // What readers saw last wins once a master is live; before that, the plan.
+                    const liveChannel = docs.find((d) => d.published_at)
+                      ?.published_meta?.channel
+                    const channel =
+                      channelLabel(liveChannel) ??
+                      channelLabel(suggestChannel(categories, item))
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell className="max-w-md whitespace-normal">
+                          <div className="space-y-1">
+                            <Link
+                              to={`/work-items/${item.id}`}
+                              className="line-clamp-1 font-medium text-foreground hover:underline"
+                            >
+                              {item.title}
+                            </Link>
+                            {briefText && (
+                              <p className="line-clamp-1 text-xs text-muted-foreground">
+                                {briefText}
+                              </p>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">
+                            {workItemKindLabels[item.kind]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <CategorySelect
+                            className="h-8 w-full"
+                            ariaLabel={`${item.title} 的分类`}
+                            categories={categories}
+                            value={item.category_id}
+                            disabled={!canManage || busy}
+                            placeholder="选分类"
+                            onChange={(id) =>
+                              void run(
+                                () => setWorkItemCategory(item, id),
+                                "分类已更新"
+                              )
+                            }
+                          />
+                        </TableCell>
+                        <TableCell className="hidden text-muted-foreground md:table-cell">
+                          {channel ?? "待选"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={isOpen(item) ? "default" : "secondary"}
+                          >
+                            {workItemStatusLabels[item.status]}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
+                          {docs.length} 份 · {approvedCount} 已通过
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
+                          {dateFormatter.format(new Date(item.updated_at))}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <Link
+                              to={`/work-items/${item.id}`}
+                              className={buttonVariants({
+                                variant: "outline",
+                                size: "sm",
+                              })}
+                            >
+                              查看
+                            </Link>
+                            {canManage && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label={`操作事项 ${item.title}`}
+                                      disabled={busy}
+                                    />
+                                  }
+                                >
+                                  <MoreHorizontalIcon className="size-4" />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                  align="end"
+                                  className="w-40"
+                                >
+                                  <DropdownMenuItem
+                                    onClick={() => setEditingItem(item)}
+                                  >
+                                    <PencilIcon className="size-4" />
+                                    编辑事项…
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  {item.status !== "todo" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        void run(
+                                          () => setWorkItemStatus(item, "todo"),
+                                          "已设为待办"
+                                        )
+                                      }
+                                    >
+                                      <RotateCcwIcon className="size-4" />
+                                      设为待办
+                                    </DropdownMenuItem>
+                                  )}
+                                  {item.status !== "done" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        void run(
+                                          () => setWorkItemStatus(item, "done"),
+                                          "已标记完成"
+                                        )
+                                      }
+                                    >
+                                      <CheckCircle2Icon className="size-4" />
+                                      标记完成
+                                    </DropdownMenuItem>
+                                  )}
+                                  {item.status !== "dropped" && (
+                                    <DropdownMenuItem
+                                      variant="destructive"
+                                      onClick={() =>
+                                        void run(
+                                          () =>
+                                            setWorkItemStatus(item, "dropped"),
+                                          "已标记放弃"
+                                        )
+                                      }
+                                    >
+                                      <CircleSlashIcon className="size-4" />
+                                      标记放弃
+                                    </DropdownMenuItem>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
 
-      <PaginationBar
-        page={page}
-        pageCount={pageCount}
-        totalCount={totalCount}
-        onPageChange={setPage}
-      />
+          <PaginationBar
+            page={page}
+            pageCount={pageCount}
+            totalCount={totalCount}
+            onPageChange={setPage}
+          />
+        </>
+      )}
 
       {canManage && (
         <>

@@ -23,7 +23,12 @@ let cached: Promise<SiteService> | null = null
 
 export async function getSiteService(): Promise<SiteService> {
   if (override) return override
-  cached ??= import("@/services/supabase-site-service").then((m) => m.createSupabaseSiteService())
+  // Compared at build time: the preview data never reaches a live or demo bundle.
+  if (import.meta.env.MODE === "preview")
+    cached ??= Promise.all([import("@/preview/preview-site-service"), import("@/preview/entries.json")]).then(
+      ([m, data]) => m.createPreviewSiteService(data.default),
+    )
+  else cached ??= import("@/services/supabase-site-service").then((m) => m.createSupabaseSiteService())
   return cached
 }
 

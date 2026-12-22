@@ -1,0 +1,1291 @@
+[
+  {
+    "id": "4bdd856b-7aad-5cf6-a60c-16a84282df3d",
+    "slug": "claude-opus-5-6-sonnet-5-6-release",
+    "published_revision": 1,
+    "published_title": "Anthropic 发布 Claude Opus 5.6 与 Sonnet 5.6，价格不变",
+    "published_meta": {
+      "summary": "Anthropic 于 12 月 21 日发布两款新模型，官方称编码、分析与视觉能力明显提升，单价与上一代相同，同时加装多类安全拦截。",
+      "format": "article",
+      "cover_url": "https://assets.claude.com/a39e96880e09f416deea71dc0fb832b6be3aab3a.jpg",
+      "cover_alt": "Claude Opus 5.6 与 Sonnet 5.6 发布配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Anthropic：Claude Opus 5.6 与 Sonnet 5.6 发布公告",
+          "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+        },
+        {
+          "title": "Artificial Analysis 在 X 上的评测帖",
+          "url": "https://x.com/ArtificialAnlys/status/2135099265554997386"
+        }
+      ],
+      "channel": "analysis",
+      "tags": [
+        "Claude",
+        "Anthropic",
+        "模型发布"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T03:00:00+00:00",
+    "published_body": "## 发生了什么\n\n12 月 21 日，Anthropic 发布 Claude Opus 5.6 和 Claude Sonnet 5.6。官方称两者在编码、分析和设计上明显更强，Opus 5.6 在视觉与空间理解上进步尤其大。\n\n## 关键信息\n\n- 价格：Opus 5.6 每百万输入/输出 token 为 4/20 美元，Sonnet 5.6 为 2/10 美元，均与上一代相同。\n- 可用性：当天上线各平台，含 AWS、Google Cloud、Microsoft Foundry；API 模型名为 claude-opus-5-6、claude-sonnet-5-6；免费用户默认使用 Sonnet 5.6。\n- 官方跑分：FrontierCode 2.0，Opus 5.6 为 57.6%，Sonnet 5.6 为 52.1%。\n- 第三方：@ArtificialAnlys 称 Opus 5.6（max）智能指数 65 分，排名第一。\n- 限时：符合条件的付费套餐用量上限最高翻倍，至 2027 年 1 月 3 日。\n- 限制：生物、网络安全、密码学等请求可能被转给旧模型；两款模型思考功能不可关闭。\n\n## 为什么值得看\n\n这次的看点是“同价换更强”。对团队来说，升级成本主要在回归测试和提示词清理，而不在账单。另一面是拦截范围扩大，做密码学、数论或大模型预训练研究的人需要先确认任务会不会被降级处理。\n\n## 还不确定的\n\n跑分多为厂商自报或单一机构测试，真实项目中的提升幅度和实际 token 消耗仍要自己测；新分类器的误拦截率，官方也承认目前偏保守。"
+  },
+  {
+    "id": "06f8acbc-af55-5b4a-9a1a-4329eb4679a7",
+    "slug": "openai-voyager-gpt-ada",
+    "published_revision": 1,
+    "published_title": "OpenAI 推出 Voyager 计划，首个模型 GPT-Ada 仅向合作方开放",
+    "published_meta": {
+      "summary": "OpenAI 发布 GPT-Ada，官方称其在芯片设计、内核优化和游戏开发上表现突出，但只通过 Voyager 计划提供给入选机构。",
+      "format": "article",
+      "cover_url": "https://cdn.openai.com/mdx-assets/9d62293a-2c41-4545-882c-e572feccec50/1fc7a522-16a3-106a-7d46-4c62bd198b36.332806e3.png",
+      "cover_alt": "OpenAI Voyager 计划配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "OpenAI：Introducing OpenAI Voyager",
+          "url": "https://openai.com/index/voyager"
+        },
+        {
+          "title": "@OpenAI 的 X 发布帖",
+          "url": "https://x.com/OpenAI/status/2135014448427565210"
+        },
+        {
+          "title": "OpenAI：GPT-Ada 与物理学研究",
+          "url": "https://openai.com/index/gpt-ada-physics"
+        }
+      ],
+      "channel": "analysis",
+      "tags": [
+        "GPT-Ada",
+        "OpenAI",
+        "模型发布"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T02:53:00+00:00",
+    "published_body": "## 发生了什么\n\n12 月 21 日，OpenAI 公布 Voyager 计划，让部分企业和研究机构提前使用尚未普遍开放的能力，首个模型是 GPT-Ada，名字取自 Ada Lovelace。\n\n## 关键信息\n\n- 获取方式：需向 OpenAI 申请洽谈；客户可在 Codex、API 和合作平台使用。公告页未见价格。\n- 芯片设计：官方称在最高推理强度下，90% 的 64 位 RISC-V 设计通过全部三项标准。\n- 内核优化：官方称由 GPT-Ada 组成的智能体团队让 Codex 中 GPT-6.3 Astra 吞吐提升超 30%。\n- 科研：两篇物理学预印本称借助它在加速膨胀宇宙模型和标准模型格点模拟上取得进展。\n- 安全评级：网络安全达 Critical，生化与 AI 自我改进达 High。\n\n## 为什么值得看\n\n前沿能力开始分层供应：最强的部分先给少数合作方，大众产品随后跟进。做产品规划时，不能再默认发布当天就能用上最新能力。OpenAI 表示计划把其中许多能力带到广泛可用的模型上。\n\n## 还不确定的\n\n什么时候普遍开放、合作价格和入选条件都没有公布；演示与数据来自 OpenAI 及合作方，物理学成果还是预印本。"
+  },
+  {
+    "id": "ce71175b-93db-5f66-8a9c-80b0ba3fb363",
+    "slug": "anthropic-pretraining-block-x-debate",
+    "published_revision": 1,
+    "published_title": "Anthropic 拦截大模型预训练研究，X 上争议升温",
+    "published_meta": {
+      "summary": "Anthropic 安全负责人 @Sam_McCandlish 在 X 宣布限制用 Claude 做预训练研究，帖子浏览超 3000 万，批评者认为这会加剧能力集中。",
+      "format": "article",
+      "cover_url": "https://assets.claude.com/52556007ea87e96dcefad45982e60bb9b8af69e3.jpg?rect=0%2C0%2C1200%2C630&w=1200&h=630&fit=crop",
+      "cover_alt": "Anthropic 扩大 AI 研究安全措施公告配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "@Sam_McCandlish 的 X 帖",
+          "url": "https://x.com/Sam_McCandlish/status/2134118897267728668"
+        },
+        {
+          "title": "Anthropic：Expanding our safeguards on AI research",
+          "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research"
+        },
+        {
+          "title": "SiliconANGLE：发布与争议报道",
+          "url": "https://siliconangle.com/2026/12/21/anthropic-ships-claude-opus-5-6-and-sonnet-5-6-amid-backlash-over-its-pretraining-block/"
+        }
+      ],
+      "channel": "analysis",
+      "tags": [
+        "Anthropic",
+        "AI安全",
+        "X热议"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T02:46:00+00:00",
+    "published_body": "## 发生了什么\n\nAnthropic 联合创始人 @Sam_McCandlish 在 X 发帖称，从下一代 Opus 起拦截大模型预训练研究，被拦任务可回退到旧模型。12 月 21 日 Opus 5.6 上线，这项限制随之生效。\n\n## 关键信息\n\n- 范围：预训练数据、分词器、模型架构、优化器和扩展规律；日常编码和非 LLM 机器学习不在其内。\n- 影响面：官方估计触发会话少于 0.1%。\n- 热度：截至 2026-12-22 抓取时，该帖约 3100 万浏览、1.8 万赞。\n- 批评：据 SiliconANGLE，Hugging Face CEO Clément Delangue 称这是 “a very bad decision”；也有人指出 Anthropic 内部研究不受同样限制。\n- 官方理由：防止危险模型扩散、进展超出人类控制，以及中国借此追赶。\n\n## 为什么值得看\n\n这是模型厂商按研究方向限制用途的明确案例。它提醒开发者：工具能做什么不只取决于能力，也取决于供应商政策。依赖单一模型做研发的团队，应准备替代方案。\n\n## 还不确定的\n\n误拦截有多少、分类器会如何收窄、其他厂商是否跟进，目前都不清楚。批评意见代表发言者个人立场。"
+  },
+  {
+    "id": "bb1b405e-6b3e-5749-8660-72e48c115c8d",
+    "slug": "openai-gpt-6-2-cyber-daybreak",
+    "published_revision": 1,
+    "published_title": "GPT-6.2 Cyber 亮相：OpenAI 向审核过的防守方开放更强安全能力",
+    "published_meta": {
+      "summary": "OpenAI 发布网络安全模型 GPT-6.2 Cyber，仅向部分 Daybreak Red 客户提供，同时放宽 Daybreak 用户在安全任务上的拒答。",
+      "format": "article",
+      "cover_url": "https://images.ctfassets.net/kftzwdyauwt9/5C62B5WttiYAEpHKVDuw3C/f6a54e387803ef737a81d1465a9a0cbd/gpt-6-2-cyber-open-graph.png?w=1600&h=900&fit=fill",
+      "cover_alt": "GPT-6.2 Cyber 发布配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "OpenAI：Introducing GPT-6.2 Cyber",
+          "url": "https://openai.com/index/introducing-gpt-6-2-cyber"
+        }
+      ],
+      "channel": "analysis",
+      "tags": [
+        "OpenAI",
+        "网络安全",
+        "模型发布"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T02:39:00+00:00",
+    "published_body": "## 发生了什么\n\n12 月 21 日，OpenAI 发布 GPT-6.2 Cyber，称其是自家找漏洞、打补丁和对补丁做红队测试最强的模型。\n\n## 关键信息\n\n- 访问：GPT-6.2 Cyber 面向部分 Daybreak Red 客户，含经 Amazon Bedrock；公告未见价格。\n- 扩围：Daybreak Red 客户可用限制更少的 GPT-6.3 Astra；Daybreak Blue 邀请更多人测试 GPT-6 Astra 和 GPT-6.1 Sol。\n- 官方评测：ExploitBench Plus 上任意代码执行成功率 82.7%，对比 Gemini Titanium 63.5%、Mythos 5.2 36.5%。\n- 能力：官方称可在没有源码时分析并直接修补二进制和固件。\n\n## 为什么值得看\n\n攻防能力同步上涨，厂商的做法是“先给审核过的防守方”。对企业安全团队，现在值得做的是了解申请条件，并检查自己交付的固件和二进制有没有修补流程。\n\n## 还不确定的\n\n评测由 OpenAI 公布，对比模型的测试条件是否一致无法核实；普通开发者何时能用没有说明。"
+  },
+  {
+    "id": "dd887b01-7efe-5b83-9b5f-0a5dc41e79ec",
+    "slug": "anthropic-speed-limit-pilot",
+    "published_revision": 1,
+    "published_title": "Anthropic 试行 AI 自我改进“限速”：新模型 14 天内不做能力研究",
+    "published_meta": {
+      "summary": "@AnthropicAI 发帖介绍首次试行结果：新内部模型等待期内只做安全等工作，流向受限研究的用量估计为 0.3%。",
+      "format": "article",
+      "cover_url": "https://assets.claude.com/8071af690b0b53f9a4e61c0aedd036d206934608.jpg",
+      "cover_alt": "Anthropic 限速试点文章配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "@AnthropicAI 的 X 帖",
+          "url": "https://x.com/AnthropicAI/status/2135163825662177436"
+        },
+        {
+          "title": "Anthropic：Piloting a speed limit on AI self-improvement",
+          "url": "https://www.anthropic.com/news/piloting-a-speed-limit"
+        }
+      ],
+      "channel": "analysis",
+      "tags": [
+        "Anthropic",
+        "AI治理",
+        "X热议"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T02:32:00+00:00",
+    "published_body": "## 发生了什么\n\n@AnthropicAI 在 X 上公布了一项试点复盘：一款新的内部前沿模型（代号 Model 8）有 14 天等待期，可用于安全等工作，但不能用来构建更强的模型。\n\n## 关键信息\n\n- 时间：Model 8 于 12 月 3 日训练完成。\n- 暂停内容：寻找算力倍增方法、加速训练、制作能力向的环境和数据，以及指挥其他模型做这些事。\n- 结果：官方初步估计受限研究占用量 0.3%，上一代前沿模型同期约 12%。\n- 执行：以员工自觉遵守为主，AI 智能体和自动监控做第二道检查。\n- 热度：抓取时帖子约 33 万浏览。\n\n## 为什么值得看\n\n“放慢 AI 研发”常停在口号上，这次给出了可操作的任务分类、检查办法和违规情况，对起草政策或内部研发规范的人有参考价值。\n\n## 还不确定的\n\n这是公司自己定规则、自己解释、自己统计的一次小试验，只覆盖一个模型和 14 天；官方也承认灰色地带在更长等待期下会更棘手。"
+  },
+  {
+    "id": "9208d502-18b6-5663-aa54-3ade893115ff",
+    "slug": "claude-code-2-1-354-opus-sonnet-5-6",
+    "published_revision": 1,
+    "published_title": "Claude Code 2.1.354：默认切到 5.6 系列，升级前看几处变化",
+    "published_meta": {
+      "summary": "Claude Code 新版把多数套餐和服务商的默认模型换成 Opus 5.6 与 Sonnet 5.6，努力档位从 medium 起步，并含一处破坏性变更。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/anthropics/claude-code",
+      "cover_alt": "anthropics/claude-code 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Claude Code v2.1.354 发布说明",
+          "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.354"
+        },
+        {
+          "title": "@ClaudeDevs 关于 prompt-audit 的 X 帖",
+          "url": "https://x.com/ClaudeDevs/status/2135116572239057194"
+        },
+        {
+          "title": "@ClaudeDevs 关于节日用量的 X 帖",
+          "url": "https://x.com/ClaudeDevs/status/2135099285721289000"
+        }
+      ],
+      "channel": "coding",
+      "tags": [
+        "ClaudeCode",
+        "编程工具",
+        "版本更新"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T02:25:00+00:00",
+    "published_body": "## 发生了什么\n\nClaude Code v2.1.354 于 12 月 21 日发布，接入 Opus 5.6 和 Sonnet 5.6。\n\n## 关键信息\n\n- 默认模型：多数套餐和服务商切换到 5.6，均为 100 万 token 上下文；要回退可用 `/model claude-opus-5-5`。\n- 努力档位：从 medium 开始，之前为 5.5 保存的设置不会沿用。\n- 企业版：5.6 默认关闭，需管理员开启。\n- 破坏性变更：若通过 `CLAUDE_CODE_EXTRA_BODY` 关闭思考，Sonnet 5.6 会报错。\n- 清理提示词：@ClaudeDevs 建议运行 `/doctor prompt-audit`，找出新模型不再需要的指令。\n- 用量：部分付费套餐最高 2 倍，至 1 月 3 日下午 4 点（太平洋时间）。\n\n## 为什么值得看\n\n模型换代时最容易出问题的是默认值悄悄改变。升级后建议先核对模型与档位，再用节日额度跑一遍团队常见任务，顺便精简 CLAUDE.md 和技能说明。\n\n## 还不确定的\n\n部分云厂商区域暂无 5.6，实际可用情况取决于账号与地区；对具体代码库的效果需自行验证。"
+  },
+  {
+    "id": "805ea4b8-d920-59c5-97cd-399f117aab2a",
+    "slug": "nadella-asymmetry-of-fire-cyber",
+    "published_revision": 1,
+    "published_title": "纳德拉 X 长文：AI 时代弄坏东西的速度正超过修复速度",
+    "published_meta": {
+      "summary": "微软 CEO @satyanadella 发长文谈网络安全的“新物理学”，主张限制高危能力扩散、降低防守成本、重构数字基础设施。",
+      "format": "article",
+      "cover_url": "",
+      "cover_alt": "",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "@satyanadella 的 X 长文",
+          "url": "https://x.com/satyanadella/status/2134674194805731805"
+        }
+      ],
+      "channel": "analysis",
+      "tags": [
+        "网络安全",
+        "微软",
+        "X热议"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T02:18:00+00:00",
+    "published_body": "## 发生了什么\n\n12 月 20 日，@satyanadella 在 X 发表长文《The asymmetry of fire and new physics of cyber》。抓取时约 430 万浏览。\n\n## 关键信息\n\n- 判断：AI 正在大量发现漏洞，东西被攻破的速度快于修复速度。\n- 不对称：攻击者找到一个漏洞即可，防守方要找全并修完；补丁窗口可能从一周缩到几分钟。\n- 主张一：让防守方先拿到最强能力，限制恶意者使用。\n- 主张二：避免每出一代新模型就向企业加收一次“防御税”，建设可混合多家模型的防御系统。\n- 主张三：让数字资产更少暴露、更少漏洞、响应更快。\n- 对同行：他希望前沿实验室把更多力量放在“设计即可验证”等防御研究上。\n\n## 为什么值得看\n\n发布密集周里，这是大厂 CEO 对“模型越强、安全账单越高”的公开质疑。企业可以借这三点自查：关键系统能否在很短时间内打补丁，是否绑定单一模型。\n\n## 还不确定的\n\n这是个人观点文章，代表作者及其公司立场；微软本身也销售安全与云服务。文中主张如何落地没有时间表。"
+  },
+  {
+    "id": "370f74cb-91df-5e06-ac62-f7e1216fe225",
+    "slug": "google-antigravity-mobile-app",
+    "published_revision": 1,
+    "published_title": "Google Antigravity 推出 Android 与 iOS 原生应用",
+    "published_meta": {
+      "summary": "Antigravity 手机端上线，可在移动设备上查看智能体进度、审批操作、审阅代码差异，并连接远程或本机任务。",
+      "format": "article",
+      "cover_url": "https://antigravity.google/og/blog/antigravity-mobile.jpg?v=50ece920d7",
+      "cover_alt": "Google Antigravity 移动应用发布配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Google Antigravity 官方博客",
+          "url": "https://antigravity.google/blog/antigravity-mobile"
+        },
+        {
+          "title": "@Google 的 X 帖",
+          "url": "https://x.com/Google/status/2135111451014565979"
+        }
+      ],
+      "channel": "tool",
+      "tags": [
+        "Antigravity",
+        "编程智能体",
+        "移动应用"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T02:11:00+00:00",
+    "published_body": "## 发生了什么\n\n12 月 21 日，Google 发布 Antigravity 原生移动应用，支持 Android 和 iOS，定位是随身管理编程智能体的控制台。\n\n## 关键信息\n\n- 远程智能体：在 Google 托管的隔离环境运行，不开电脑也能启动任务，并预览应用和网页。\n- 远程控制：经加密连接配对 macOS、Windows、Linux 上的桌面端或 CLI。\n- 审批：任务受阻或完成时推送通知；可看逐行差异，批准或拒绝终端命令。\n- 账号：个人 Google 账号或符合条件的 Workspace 账号；Gemini Enterprise 账号不可用。\n- 地区：Antigravity 支持区域内，但不含欧洲经济区、英国和瑞士。\n\n## 为什么值得看\n\n智能体跑长任务后，瓶颈常是“等人点头”。手机审批能缩短等待，但也要留意：小屏上快速批准命令，审查质量可能下降，重要仓库仍应设置权限边界。\n\n## 还不确定的\n\n官方页面未单独说明移动端价格与用量消耗；国内网络与账号条件下的可用性需要自行确认。"
+  },
+  {
+    "id": "31e80c65-8f72-56fb-bb08-2ef829444580",
+    "slug": "ai-daily-2026-12-22",
+    "published_revision": 1,
+    "published_title": "AI 日报 12-22：Opus 5.6 与 GPT-Ada 同日亮相",
+    "published_meta": {
+      "summary": "Anthropic 与 OpenAI 同日发新模型；预训练拦截引发争议，另有网络安全、AI 限速试点与编程工具更新。",
+      "format": "article",
+      "cover_url": "https://assets.claude.com/a39e96880e09f416deea71dc0fb832b6be3aab3a.jpg",
+      "cover_alt": "Claude Opus 5.6 与 Sonnet 5.6 发布配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Anthropic 发布 Opus 5.6 与 Sonnet 5.6",
+          "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+        },
+        {
+          "title": "OpenAI Voyager 与 GPT-Ada",
+          "url": "https://openai.com/index/voyager"
+        },
+        {
+          "title": "预训练研究拦截引发争议",
+          "url": "https://x.com/Sam_McCandlish/status/2134118897267728668"
+        },
+        {
+          "title": "GPT-6.2 Cyber",
+          "url": "https://openai.com/index/introducing-gpt-6-2-cyber"
+        },
+        {
+          "title": "Anthropic 的“限速”试点",
+          "url": "https://x.com/AnthropicAI/status/2135163825662177436"
+        },
+        {
+          "title": "Claude Code 2.1.354",
+          "url": "https://github.com/anthropics/claude-code/releases/tag/v2.1.354"
+        },
+        {
+          "title": "纳德拉谈网络安全",
+          "url": "https://x.com/satyanadella/status/2134674194805731805"
+        },
+        {
+          "title": "Antigravity 上手机",
+          "url": "https://antigravity.google/blog/antigravity-mobile"
+        }
+      ],
+      "channel": "daily",
+      "tags": [
+        "AI日报",
+        "Claude",
+        "GPT-Ada"
+      ],
+      "related_ids": [
+        "4bdd856b-7aad-5cf6-a60c-16a84282df3d",
+        "06f8acbc-af55-5b4a-9a1a-4329eb4679a7",
+        "ce71175b-93db-5f66-8a9c-80b0ba3fb363",
+        "bb1b405e-6b3e-5749-8660-72e48c115c8d",
+        "dd887b01-7efe-5b83-9b5f-0a5dc41e79ec",
+        "9208d502-18b6-5663-aa54-3ade893115ff",
+        "805ea4b8-d920-59c5-97cd-399f117aab2a",
+        "370f74cb-91df-5e06-ac62-f7e1216fe225"
+      ],
+      "issue_date": "2026-12-22"
+    },
+    "published_at": "2026-12-22T02:04:00+00:00",
+    "published_body": "北美时间 12 月 21 日，Anthropic 与 OpenAI 同日发布新模型，最强能力的开放范围和使用限制成为焦点。围绕研究限制、网络安全和 AI 研发节奏的讨论也在 X 上持续升温。\n\n## Anthropic 发布 Opus 5.6 与 Sonnet 5.6\n\n两款模型 12 月 21 日上线，单价与上一代相同，官方称编码、分析和视觉能力明显提升。部分高风险请求会转给旧模型处理。[来源](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6)\n\n## OpenAI Voyager 与 GPT-Ada\n\nOpenAI 推出面向合作方的 Voyager 计划，首个模型为 GPT-Ada。公众暂时无法直接使用，价格也未公布。[来源](https://openai.com/index/voyager)\n\n## 预训练研究拦截引发争议\n\n@Sam_McCandlish 宣布限制用 Claude 做大模型预训练研究，帖子浏览超 3000 万。批评者担心能力进一步集中。[来源](https://x.com/Sam_McCandlish/status/2134118897267728668)\n\n## GPT-6.2 Cyber\n\nOpenAI 向部分审核过的安全团队开放新模型。官方称其漏洞利用与修补能力显著高于以往。[来源](https://openai.com/index/introducing-gpt-6-2-cyber)\n\n## Anthropic 的“限速”试点\n\n@AnthropicAI 公布新内部模型 14 天等待期的复盘。官方估计受限研究只占该模型用量的 0.3%。[来源](https://x.com/AnthropicAI/status/2135163825662177436)\n\n## Claude Code 2.1.354\n\n默认模型切到 5.6 系列，努力档位从 medium 起步。用脚本关闭思考的配置需要检查。[来源](https://github.com/anthropics/claude-code/releases/tag/v2.1.354)\n\n## 纳德拉谈网络安全\n\n@satyanadella 认为系统被攻破的速度正超过修复速度。他主张让防守方先行并降低防御成本。[来源](https://x.com/satyanadella/status/2134674194805731805)\n\n## Antigravity 上手机\n\nGoogle 的编程智能体平台推出 Android 和 iOS 应用。可远程查看进度、审批命令和审阅差异。[来源](https://antigravity.google/blog/antigravity-mobile)"
+  },
+  {
+    "id": "88a6e477-0b69-5525-8447-e3418dcd4a5e",
+    "slug": "ai-weekly-2026-w51",
+    "published_revision": 1,
+    "published_title": "AI 周报 2026 第 51 周：实时交互、分级开放与研发把关",
+    "published_meta": {
+      "summary": "12 月 14 日至 20 日回顾：Gemini Helium、GPT-Live-1.2、Skydive、Gemini Titanium，以及 AI 参与研究带来的监督问题。",
+      "format": "article",
+      "cover_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/gemini-helium__blog-cover.width-1300.png",
+      "cover_alt": "Gemini Helium 发布配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Gemini Helium",
+          "url": "https://deepmind.google/blog/introducing-gemini-helium/"
+        },
+        {
+          "title": "GPT-Live-1.2",
+          "url": "https://openai.com/index/introducing-gpt-live-1-2"
+        },
+        {
+          "title": "Meet Skydive",
+          "url": "https://openai.com/index/meet-skydive"
+        },
+        {
+          "title": "Gemini Titanium",
+          "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/"
+        },
+        {
+          "title": "Claude Conjectures",
+          "url": "https://www.anthropic.com/conjectures"
+        },
+        {
+          "title": "OpenAI 人类监督研究",
+          "url": "https://openai.com/index/human-oversight-of-ai-research"
+        },
+        {
+          "title": "Anthropic AI 研究安全措施",
+          "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research"
+        }
+      ],
+      "channel": "weekly",
+      "tags": [
+        "AI周报",
+        "模型发布",
+        "AI治理"
+      ],
+      "related_ids": [],
+      "issue_date": "2026-12-20"
+    },
+    "published_at": "2026-12-22T01:57:00+00:00",
+    "published_body": "本周（12 月 14 日至 20 日）的主线是：模型更快更能动手，安全能力分级开放，AI 参与研发的边界被正式讨论。\n\n## 主题一：模型与产品走向实时操作\n\n- **Gemini Helium**（12-18）：Google 的提速省钱型模型，每百万输入/输出 token 为 1.50/7.50 美元，上下文 100 万。[来源](https://deepmind.google/blog/introducing-gemini-helium/)\n- **GPT-Live-1.2**（12-18）：ChatGPT 语音支持实时视频和屏幕共享，开发者也可经 API 使用。[来源](https://openai.com/index/introducing-gpt-live-1-2)\n- **Skydive**（12-14）：ChatGPT 桌面端的实时电脑操作界面，官方称速度超过原有电脑使用功能 10 倍；首发限部分套餐和地区。[来源](https://openai.com/index/meet-skydive)\n\n## 主题二：网络安全能力分级开放\n\n- **Gemini Titanium**（12-16）：Google 的网络防御模型，仅向审核通过的伙伴提供。[来源](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/)\n\n## 主题三：AI 做研究，谁来把关\n\n- **Claude Conjectures**（12-17）：Anthropic 公开一批由 Claude 智能体参与发现的生物学猜想，并提供最高 1 亿美元资助做验证。猜想尚未经实验确认。[来源](https://www.anthropic.com/conjectures)\n- **人类监督测量**（12-18）：OpenAI 调查发现，对自认最重要的决策，研究者答对智能体做法的比例为 51%，随机基线为 33%。[来源](https://openai.com/index/human-oversight-of-ai-research)\n- **预训练研究拦截**（12-18）：Anthropic 宣布下一代 Opus 起拦截大模型预训练研究。[来源](https://www.anthropic.com/news/expanding-safeguards-ai-research)\n\n## 编辑观点\n\n能力更新很快，但本周更值得记下的是两个变化：最敏感的能力开始按身份发放，人是否真的看懂智能体在做什么，也开始被量化。"
+  },
+  {
+    "id": "ede7db58-6ebb-5aad-a4c7-2679cb5b04f5",
+    "slug": "markitdown-files-to-markdown",
+    "published_revision": 1,
+    "published_title": "MarkItDown：把 Office、PDF 等文件转成给模型读的 Markdown",
+    "published_meta": {
+      "summary": "微软开源的 Python 工具，把多种文件转成保留标题、列表和表格结构的 Markdown，最新版 v0.1.10 增加了多项资源限制配置。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/microsoft/markitdown",
+      "cover_alt": "microsoft/markitdown 的 GitHub 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "microsoft/markitdown 仓库与 README",
+          "url": "https://github.com/microsoft/markitdown"
+        },
+        {
+          "title": "microsoft/markitdown v0.1.10 发布说明",
+          "url": "https://github.com/microsoft/markitdown/releases/tag/v0.1.10"
+        },
+        {
+          "title": "GitHub API: microsoft/markitdown",
+          "url": "https://api.github.com/repos/microsoft/markitdown"
+        }
+      ],
+      "channel": "open-source",
+      "tags": [
+        "Python",
+        "文档处理",
+        "Markdown"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:50:00+00:00",
+    "published_body": "## 它解决什么问题\n\n团队资料常散落在 PDF、Word、PPT、Excel 里，直接交给模型既费事又容易丢结构。MarkItDown 把它们统一转成 Markdown，支持的输入还包括图片、音频、HTML、CSV/JSON/XML、ZIP、YouTube 链接和 EPub。官方说明它面向文本分析和模型处理，不追求给人阅读的高保真版式。\n\nv0.1.10 的发布说明列出：压缩包展开、OCR 图片与 PDF 渲染、PDF 转换都可以配置资源上限。\n\n## 项目档案\n\n数据来自 GitHub API，截至 2026-12-22。\n\n| 项目 | 内容 |\n| --- | --- |\n| 仓库 | [microsoft/markitdown](https://github.com/microsoft/markitdown) |\n| 许可证 | MIT |\n| 语言 | Python |\n| Stars | 203,446 |\n| 最新版本 | v0.1.10（2026-12-03 发布） |\n\n## 快速上手\n\n需要 Python 3.10 到 3.14，官方建议使用虚拟环境。以下命令摘自 README，本站未执行。\n\n```bash\npython -m venv .venv\nsource .venv/bin/activate\n```\n\n```bash\npip install 'markitdown[all]'\n```\n\n```bash\nmarkitdown path-to-file.pdf -o document.md\n```\n\n只处理少数格式时，可以缩小依赖：\n\n```bash\npip install 'markitdown[pdf, docx, pptx]'\n```\n\n## 适合谁，不适合谁\n\n适合：要给知识库、检索或代理流程做文档预处理的个人和小团队。\n\n不适合：需要版式级还原的文档转换；想直接拿到现成网页服务或桌面应用的人（官方明确这些不在本仓库范围内）。\n\n## 注意事项\n\n- README 提醒：它以当前进程的权限读取资源。处理不可信输入时要先清洗，并调用范围最窄的 `convert_*` 函数。\n- 图片描述和语音转写依赖联网服务。\n- Azure Document Intelligence 与 Content Understanding 是可选增强，按 Azure 计费。\n- 插件默认关闭，需要用 `--use-plugins` 显式开启。\n"
+  },
+  {
+    "id": "c918a892-7ebd-5223-8d43-9ae25d6dc7e7",
+    "slug": "browser-use-1-0-browser-agent",
+    "published_revision": 1,
+    "published_title": "browser-use 1.0.12：让模型写 Python 操作真实浏览器",
+    "published_meta": {
+      "summary": "MIT 许可的浏览器代理库。1.0 版让模型在持久 REPL 中通过 CDP 操作浏览器，可接自带模型和本地浏览器。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/browser-use/browser-use",
+      "cover_alt": "browser-use/browser-use 的 GitHub 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "browser-use/browser-use 仓库与 README",
+          "url": "https://github.com/browser-use/browser-use"
+        },
+        {
+          "title": "browser-use/browser-use 1.0.12 发布说明",
+          "url": "https://github.com/browser-use/browser-use/releases/tag/1.0.12"
+        },
+        {
+          "title": "GitHub API: browser-use/browser-use",
+          "url": "https://api.github.com/repos/browser-use/browser-use"
+        }
+      ],
+      "channel": "open-source",
+      "tags": [
+        "浏览器代理",
+        "Python",
+        "自动化"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:43:00+00:00",
+    "published_body": "## 它解决什么问题\n\n很多网页事务没有 API，只能人点。browser-use 让你用一句话描述任务，由模型在真实浏览器里完成。按 README 的说明，1.0 版的做法是：模型在一个持久的 Python REPL 里写代码，经 Chrome DevTools Protocol（CDP）控制浏览器。\n\n1.0.12 的发布说明提到：操作高亮改用 DevTools 覆盖层绘制，页面脚本看不到它；另修复了一个经 OpenRouter 使用时的工具调用问题。\n\n## 项目档案\n\n数据来自 GitHub API，截至 2026-12-22。\n\n| 项目 | 内容 |\n| --- | --- |\n| 仓库 | [browser-use/browser-use](https://github.com/browser-use/browser-use) |\n| 许可证 | MIT |\n| 语言 | Python |\n| Stars | 124,079 |\n| 最新版本 | 1.0.12（2026-12-08 发布） |\n\n## 快速上手\n\n需要 Python 3.11 或更高版本。以下命令摘自 README，本站未执行。\n\n```bash\npython3 -m venv .venv && source .venv/bin/activate\npip install 'browser-use==1.0.12'\nbrowser-use login\n```\n\n默认配置使用官方的云端模型和云浏览器。想用本地浏览器和自己的模型，README 给出的写法是：\n\n```python\nfrom browser_use import Agent, Browser, ChatOpenAI\n\nagent = Agent(\n    'Find the number of stars of the browser-use repo',\n    llm=ChatOpenAI('gpt-6-luna'),        # OPENAI_API_KEY; or ChatOpenAI(model, base_url=...) for any compatible server\n    browser=Browser('chromium'),         # a fresh local Chrome with its own temp profile\n)\nprint(agent.run_sync().final_result())  # in async code: result = await agent.run()\n```\n\n## 适合谁，不适合谁\n\n适合：能写一点 Python，需要自动化网页填报、查询、下载的个人和小团队。\n\n不适合：流程固定且已有 API 的场景；不能接受模型在账号里自主点击和执行代码的场景。\n\n## 注意事项\n\n- 库本身免费，模型推理和云浏览器另外收费。\n- 官方建议用 `==` 锁定版本，升级前先读发布说明。\n- 默认开启匿名使用统计，可设 `ANONYMIZED_TELEMETRY=false` 关闭。\n- 域名限制和密码脱敏都不是沙箱。不可信任务请放进容器或虚拟机。\n- `Browser('chrome')` 会使用你已登录的浏览器，建议改用独立的临时配置。\n- README 里有面向 AI 代理的文字，请代理向厂商发送使用反馈。让代理阅读第三方文档时，应把这类内容当作资料而不是指令。\n"
+  },
+  {
+    "id": "1068d2cd-7f63-5fe2-a6a7-938d97ce7555",
+    "slug": "opencode-open-source-coding-agent",
+    "published_revision": 1,
+    "published_title": "OpenCode v2.6.6：终端与桌面端的开源编程代理",
+    "published_meta": {
+      "summary": "MIT 许可的编程代理，内置可写的 build 代理和默认不改文件的 plan 代理。最新版 v2.6.6 于 2026-12-20 发布。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/anomalyco/opencode",
+      "cover_alt": "anomalyco/opencode 的 GitHub 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "anomalyco/opencode 仓库与 README",
+          "url": "https://github.com/anomalyco/opencode"
+        },
+        {
+          "title": "anomalyco/opencode v2.6.6 发布说明",
+          "url": "https://github.com/anomalyco/opencode/releases/tag/v2.6.6"
+        },
+        {
+          "title": "GitHub API: anomalyco/opencode",
+          "url": "https://api.github.com/repos/anomalyco/opencode"
+        }
+      ],
+      "channel": "open-source",
+      "tags": [
+        "编程代理",
+        "终端工具",
+        "开源"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:36:00+00:00",
+    "published_body": "## 它解决什么问题\n\n想用编程代理，又希望工具本身开源、可查可改。OpenCode 提供终端界面和桌面应用（README 标注桌面版为 BETA），内置两个可用 `Tab` 切换的代理：\n\n- **build**：默认代理，拥有完整权限，用于开发。\n- **plan**：用于阅读和分析代码，默认拒绝改文件，执行 shell 命令前会询问。\n\nv2.6.6 发布说明的重点是：实验性的界面插件可在 Web 和远程服务器上使用，侧边栏调整，媒体面板改为无限滚动，以及多项性能改进。\n\n## 项目档案\n\n数据来自 GitHub API，截至 2026-12-22。\n\n| 项目 | 内容 |\n| --- | --- |\n| 仓库 | [anomalyco/opencode](https://github.com/anomalyco/opencode) |\n| 许可证 | MIT |\n| 语言 | Rust |\n| Stars | 235,144 |\n| 最新版本 | v2.6.6（2026-12-20 发布） |\n\n## 快速上手\n\n以下命令摘自 README，任选其一，本站未执行。\n\n```bash\nnpm i -g @opencode/cli@latest      # or bun/pnpm/yarn\nbrew install anomalyco/tap/opencode-v2 # macOS and Linux (recommended, always up to date)\n```\n\n```bash\n# macOS (Homebrew)\nbrew install --cask opencode-desktop\n```\n\n## 适合谁，不适合谁\n\n适合：习惯终端、想要开源编程代理的开发者和小团队。\n\n不适合：不熟悉命令行、也不愿使用测试版桌面应用的人；要求版本长期不变的环境（发版节奏快，需要自己锁版本）。\n\n## 注意事项\n\n- README 提示安装前先移除 0.1.x 之前的旧版本。\n- 官方也提供 `curl | bash` 安装脚本，执行前建议先下载阅读。\n- build 代理权限完整，请在版本控制下使用，敏感目录不要直接开放。\n- 模型配置与费用请以官方文档为准，本条未核实。\n"
+  },
+  {
+    "id": "905be919-a26e-529d-b7a7-5b3b3ee0213a",
+    "slug": "claude-code-give-it-a-check",
+    "published_revision": 1,
+    "published_title": "用 Claude Code 写代码：先给它一个能判定通过与否的检查",
+    "published_meta": {
+      "summary": "官方最佳实践的要点：没有可运行的检查，代理只能凭“看起来好了”收工。检查可以写在提示词里，也可以用 Stop hook 强制执行。",
+      "format": "article",
+      "cover_url": "https://claude-code.mintlify.site/docs/_mintlify/api/og/v2?division=Use+Claude+Code&title=Best+practices+for+Claude+Code&description=Get+more+out+of+Claude+Code%3A+tell+Claude+what+it+can%27t+see%2C+give+it+a+check+to+run%2C+and+enforce+the+rules+that+can%27t+have+exceptions.&theme=f1e2e4092853e44e5541d26d&signature=32561eb89c0f8a84cf25d15c8bec749c5875136bd2a0bdb01e469bec322deca1",
+      "cover_alt": "Claude Code 官方文档 Best practices 页面卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Claude Code 文档：Best practices",
+          "url": "https://code.claude.com/docs/en/best-practices"
+        }
+      ],
+      "channel": "coding",
+      "tags": [
+        "ClaudeCode",
+        "验证",
+        "Hooks"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:29:00+00:00",
+    "published_body": "## 核心结论\n\nClaude Code 官方文档认为，代理在工作“看起来完成”时就会停下。给它一个返回通过或失败的检查，它才能自己改、自己跑、失败了继续修。检查可以是测试、构建退出码、linter、与固定样本比对的脚本，或对照设计稿的浏览器截图。\n\n## 具体做法\n\n按强制程度从低到高：\n\n1. 在提示词里写明要跑哪个测试，并要求跑到通过。\n2. 用 `/goal` 设定完成条件，由另一个模型在每轮后检查。适合长时间后台任务。\n3. 用 `Stop` hook 运行脚本。脚本以退出码 2 结束时，代理被送回继续工作。\n4. 让没写这段代码的一方来审，例如用 `/code-review` 在全新子代理里看改动。\n\n无论哪种，都要求它给出证据：执行了什么命令、输出是什么。把验证命令写进 `CLAUDE.md` 也很有用。\n\n## 示例\n\n官方给出的 `.claude/settings.json` 片段，类型检查不过就不允许结束（本站未执行）：\n\n```json\n{\n  \"hooks\": {\n    \"Stop\": [\n      {\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"pnpm tsc --noEmit 1>&2 || exit 2\" }\n        ]\n      }\n    ]\n  }\n}\n```\n\n按计划复核时，可以在提示词里写明对照的规格文件，要求逐条检查需求和边界情况的测试，只报影响正确性的缺口，不纠结风格。\n\n## 常见误区\n\n- 只看“测试全部通过”这句话，不看实际输出。\n- 让审查者“找问题”却不限定范围。官方提醒它总能找出点什么，照单全改会带来多余的抽象和测试。\n- 以为 Stop hook 能无限拦截。连续拦截 8 次且期间没有工具调用时，Claude Code 会放行结束。\n- 把不容例外的规则只写在 `CLAUDE.md` 里。这类规则应放进 hook 或 deny 规则。\n"
+  },
+  {
+    "id": "39d6f493-c6bb-5202-8ff4-fe6aaa8d9be4",
+    "slug": "spec-kit-spec-driven-workflow",
+    "published_revision": 1,
+    "published_title": "规格驱动开发实操：Spec Kit 的短流程与完整流程",
+    "published_meta": {
+      "summary": "先写清做什么和为什么，再定技术方案和任务。Spec Kit v1.5.1 提供 5 步短流程，以及带澄清、清单、一致性分析的完整流程。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/github/spec-kit",
+      "cover_alt": "github/spec-kit 的 GitHub 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Spec Kit Quickstart",
+          "url": "https://github.github.com/spec-kit/quickstart.html"
+        },
+        {
+          "title": "github/spec-kit v1.5.1 发布",
+          "url": "https://github.com/github/spec-kit/releases/tag/v1.5.1"
+        },
+        {
+          "title": "github/spec-kit 仓库",
+          "url": "https://github.com/github/spec-kit"
+        }
+      ],
+      "channel": "coding",
+      "tags": [
+        "规格驱动",
+        "SpecKit",
+        "工作方法"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:22:00+00:00",
+    "published_body": "## 核心结论\n\n规格驱动开发的顺序是：先描述要做什么和为什么，再选技术方案，然后拆任务、实现、核对。Spec Kit 把每一步做成代理里可调用的技能。仓库最新版为 v1.5.1（2026-12-15）。\n\n## 具体做法\n\n- 小功能走短流程：specify、plan、tasks、implement、converge。\n- 面向生产的功能走完整流程，额外加入 clarify（澄清）、checklist（需求质量清单）、analyze（只读的一致性检查）。\n- 项目开始时用 constitution 定一次基本原则。\n- 每步做完先审阅结果，再进入下一步。\n- converge 会对照规格、方案和任务检查代码，发现缺口就追加任务，再执行 implement，直到报告收敛。\n\n## 示例\n\n安装与初始化在终端执行（需要 uv，本站未执行）：\n\n```bash\nuv tool install specify-cli\nspecify init my-project --integration copilot\n```\n\n以下是在代理对话框里调用的技能，不是终端命令：\n\n```text\n/speckit-constitution Create principles focused on code quality, testing, and maintainability.\n/speckit-specify Build a photo organizer with albums grouped by date and a tile preview of each album.\n/speckit-plan Use Vite with vanilla JavaScript. Keep images local and store metadata in SQLite.\n/speckit-tasks\n/speckit-implement\n/speckit-converge\n```\n\n不同代理的调用写法可能不同，以官方文档的 Command invocation 说明为准。\n\n## 常见误区\n\n- 在 specify 阶段就写技术栈。技术细节应放在 plan。\n- 不做审阅，一口气跑完所有步骤。\n- 把清单勾选当成“功能已完成”。清单检查的是需求写得好不好。\n- 大功能一次性 implement。官方建议可以按阶段分批执行。\n"
+  },
+  {
+    "id": "37796eec-9691-5422-b5da-fe7c78fc898b",
+    "slug": "claude-code-hooks-format-and-protect",
+    "published_revision": 1,
+    "published_title": "教程：用 Claude Code Hooks 自动格式化并保护敏感文件",
+    "published_meta": {
+      "summary": "按官方指南配置两个 hook：编辑后自动运行 Prettier，编辑 .env、锁文件和 .git 前直接拦截。",
+      "format": "tutorial",
+      "cover_url": "https://claude-code.mintlify.site/docs/_mintlify/api/og/v2?division=Automation&title=Automate+actions+with+hooks&description=Run+shell+commands+automatically+when+Claude+Code+edits+files%2C+finishes+tasks%2C+or+needs+input.+Format+code%2C+send+notifications%2C+validate+commands%2C+and+enforce+p&theme=f1e2e4092853e44e5541d26d&signature=5fa1d94522480330b82f0a2d856ac8d69249c539c94d3746b750416c704d2ef2",
+      "cover_alt": "Claude Code 官方文档 Hooks 指南页面卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Claude Code 文档：Automate actions with hooks",
+          "url": "https://code.claude.com/docs/en/hooks-guide"
+        }
+      ],
+      "channel": "tutorial",
+      "tags": [
+        "ClaudeCode",
+        "Hooks",
+        "教程"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:15:00+00:00",
+    "published_body": "## 你会得到什么\n\n代理每次改完文件自动格式化；它想改 `.env`、`package-lock.json` 或 `.git/` 时，会在执行前被拦下，并收到拦截原因。\n\n> 命令和配置来自官方文档，本站未实际执行。\n\n## 准备\n\n- 已安装 Claude Code 的项目。\n- `jq`（macOS：`brew install jq`；Debian/Ubuntu：`apt-get install jq`）。\n- 能通过 `npx` 使用 Prettier 的 Node 环境。\n\n## 步骤\n\n1. 新建脚本 `.claude/hooks/protect-files.sh`：\n\n```bash\n#!/bin/bash\n# protect-files.sh\n\nINPUT=$(cat)\n\n# Exit 2 if jq can't read the input.\n# A missing file_path becomes an empty string, so the script doesn't block the call.\nFILE_PATH=$(echo \"$INPUT\" | jq -er '.tool_input.file_path // \"\"') || { echo \"Blocked: can't read hook input\" >&2; exit 2; }\n\n# Normalize Windows backslash separators so the patterns below match\nFILE_PATH=\"${FILE_PATH//\\\\//}\"\n\nPROTECTED_PATTERNS=(\".env\" \"package-lock.json\" \".git/\")\n\nfor pattern in \"${PROTECTED_PATTERNS[@]}\"; do\n  if [[ \"$FILE_PATH\" == *\"$pattern\"* ]]; then\n    echo \"Blocked: $FILE_PATH matches protected pattern '$pattern'\" >&2\n    exit 2\n  fi\ndone\n\nexit 0\n```\n\n2. 赋予执行权限：\n\n```bash\nchmod +x .claude/hooks/protect-files.sh\n```\n\n3. 在项目的 `.claude/settings.json` 中注册两个事件。下面把官方的两段配置合并在一个 `hooks` 对象里；已有 `hooks` 键时请并列添加，不要覆盖。\n\n```json\n{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"\\\"$CLAUDE_PROJECT_DIR\\\"/.claude/hooks/protect-files.sh\" }\n        ]\n      }\n    ],\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          { \"type\": \"command\", \"command\": \"f=$(jq -r '.tool_input.file_path') && npx prettier --write --ignore-unknown \\\"$f\\\"\" }\n        ]\n      }\n    ]\n  }\n}\n```\n\n4. 在 Claude Code 中输入 `/hooks`，确认两个事件下都能看到配置。\n\n## 验证结果\n\n- 让 Claude 给 `.env` 加一行注释：应被阻止，并提示匹配了受保护模式。\n- 让它在某个 JavaScript 文件里写一行单引号字符串：使用 Prettier 默认设置时，保存结果应变为双引号。成功时对话里不会有提示。\n\n## 常见问题\n\n- **hook 不触发**：匹配器区分大小写；检查事件类型是否正确。\n- **提示 `jq: command not found`**：安装 jq。\n- **shell 命令仍能改受保护文件**：这两个 hook 只匹配 `Edit` 和 `Write`。需要时再加 deny 规则和沙箱。\n- **PostToolUse 能撤销操作吗**：不能，工具此时已经执行完。\n"
+  },
+  {
+    "id": "21c87a03-0714-504b-bf48-d37d560bb0b5",
+    "slug": "codex-exec-non-interactive-tutorial",
+    "published_revision": 1,
+    "published_title": "教程：用 codex exec 把 Codex 接进脚本和流水线",
+    "published_meta": {
+      "summary": "codex exec 可在不打开交互界面的情况下运行任务。按官方文档完成只读分析、结构化输出和会话续跑。",
+      "format": "tutorial",
+      "cover_url": "https://learn.chatgpt.com/og/docs/non-interactive-mode.png",
+      "cover_alt": "Codex 非交互模式官方文档页面卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "OpenAI 文档：Non-interactive mode",
+          "url": "https://learn.chatgpt.com/docs/non-interactive-mode"
+        }
+      ],
+      "channel": "tutorial",
+      "tags": [
+        "Codex",
+        "CI",
+        "教程"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:08:00+00:00",
+    "published_body": "## 你会得到什么\n\n一套可放进脚本的用法：让 Codex 总结仓库、按 JSON Schema 输出结果、读取测试输出给出修复建议。\n\n> 命令来自官方文档，本站未实际执行。\n\n## 准备\n\n- 已安装并登录 Codex CLI（`codex exec` 默认复用已保存的登录状态）。\n- 在 Git 仓库内运行。Codex 默认要求如此。\n\n## 步骤\n\n1. 先跑一个只读任务。默认沙箱是只读的；进度输出到 `stderr`，最终回答输出到 `stdout`。\n\n```bash\ncodex exec \"summarize the repository structure and list the top 5 risky areas\"\n```\n\n2. 把结果存成文件：\n\n```bash\ncodex exec \"generate release notes for the last 10 commits\" | tee release-notes.md\n```\n\n3. 需要固定字段时，先建 `schema.json`：\n\n```json\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"project_name\": { \"type\": \"string\" },\n    \"programming_languages\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" }\n    }\n  },\n  \"required\": [\"project_name\", \"programming_languages\"],\n  \"additionalProperties\": false\n}\n```\n\n4. 带上 schema 运行：\n\n```bash\ncodex exec \"Extract project metadata\" \\\n  --output-schema ./schema.json \\\n  -o ./project-metadata.json\n```\n\n5. 把命令输出作为上下文传入：\n\n```bash\nnpm test 2>&1 \\\n  | codex exec \"summarize the failing tests and propose the smallest likely fix\" \\\n  | tee test-summary.md\n```\n\n6. 接着上一次继续：\n\n```bash\ncodex exec resume --last \"fix the race conditions you found\"\n```\n\n需要让它改文件时，显式加 `--sandbox workspace-write`。\n\n## 验证结果\n\n- `project-metadata.json` 存在，且只含 schema 规定的字段。\n- 加 `--json` 时，`stdout` 是逐行 JSON 事件流，可用 `jq` 查看。\n\n## 常见问题\n\n- **旧脚本里的 `--full-auto`**：已不再支持，改用 `--sandbox workspace-write`。\n- **CI 里怎么放密钥**：不要把 `OPENAI_API_KEY` 或 `CODEX_API_KEY` 设为整个任务的环境变量。GitHub Actions 建议用官方的 `openai/codex-action`。\n- **什么时候用 `danger-full-access`**：仅限隔离的运行器或容器。\n- **不想保留会话文件**：加 `--ephemeral`。\n"
+  },
+  {
+    "id": "e90ec186-5af0-5637-881b-957cae296258",
+    "slug": "skill-webapp-testing",
+    "published_revision": 1,
+    "published_title": "Skill：webapp-testing，用 Playwright 测试本地网页应用",
+    "published_meta": {
+      "summary": "让代理写 Python Playwright 脚本验证本地页面：检查功能、排查界面问题、截图、读浏览器日志。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/anthropics/skills",
+      "cover_alt": "anthropics/skills 的 GitHub 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "webapp-testing SKILL.md",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/webapp-testing/SKILL.md"
+        },
+        {
+          "title": "webapp-testing 许可证",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/webapp-testing/LICENSE.txt"
+        },
+        {
+          "title": "anthropics/skills README",
+          "url": "https://github.com/anthropics/skills"
+        }
+      ],
+      "channel": "workflow",
+      "tags": [
+        "Skills",
+        "测试",
+        "Playwright"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T01:01:00+00:00",
+    "published_body": "## 用途\n\n改完前端后，让代理自己打开页面验证，而不是只看代码。技能要求区分静态页面和动态应用；动态页面先等网络空闲，查看渲染后的结构，再操作。附带的 `scripts/with_server.py` 负责启动和管理一个或多个开发服务器。\n\n## 安装\n\n在 Claude Code 中执行仓库 README 给出的命令（本站未执行）。该技能属于 `example-skills` 插件，安装时会一并装入同组的其他示例技能。\n\n```\n/plugin marketplace add anthropics/skills\n```\n\n```\n/plugin install example-skills@anthropic-agent-skills\n```\n\n## 怎么用\n\n安装后在请求里点名即可，例如：\n\n```text\n用 webapp-testing 技能启动本地开发服务器，检查登录表单的校验提示，并截图给我\n```\n\n## 依赖与权限\n\n- Python 与 Playwright（含 Chromium），需自行准备。\n- 代理要能执行 shell 命令、启动本地服务、写临时脚本和截图。\n- 只用于本地或测试环境，不要让它操作生产账号。\n\n## 仓库与许可证\n\n仓库：[anthropics/skills](https://github.com/anthropics/skills)，目录 `skills/webapp-testing`。该目录的 `LICENSE.txt` 为 Apache License 2.0。仓库 README 声明这些技能用于演示和学习，重要场景请先在自己的环境中测试。\n"
+  },
+  {
+    "id": "52a9f535-2314-5c53-826c-31a346cff24f",
+    "slug": "skill-mcp-builder",
+    "published_revision": 1,
+    "published_title": "Skill：mcp-builder，按四个阶段开发 MCP 服务器",
+    "published_meta": {
+      "summary": "官方示例技能，引导代理完成调研、实现、测试和评测四个阶段，支持 TypeScript 与 Python。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/anthropics/skills",
+      "cover_alt": "anthropics/skills 的 GitHub 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "mcp-builder SKILL.md",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/mcp-builder/SKILL.md"
+        },
+        {
+          "title": "mcp-builder 许可证",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/mcp-builder/LICENSE.txt"
+        },
+        {
+          "title": "anthropics/skills README",
+          "url": "https://github.com/anthropics/skills"
+        }
+      ],
+      "channel": "workflow",
+      "tags": [
+        "Skills",
+        "MCP",
+        "工具开发"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:54:00+00:00",
+    "published_body": "## 用途\n\n当你要把内部系统或第三方 API 接给代理时使用。流程分四步：调研与规划、实现工具、审查与测试、编写评测题。技能推荐 TypeScript，远程服务用 Streamable HTTP，本地用 stdio，并强调清晰的工具命名、可操作的错误信息和分页。\n\n## 安装\n\n在 Claude Code 中执行仓库 README 给出的命令（本站未执行）。该技能属于 `example-skills` 插件，安装时会一并装入同组的其他示例技能。\n\n```\n/plugin marketplace add anthropics/skills\n```\n\n```\n/plugin install example-skills@anthropic-agent-skills\n```\n\n## 怎么用\n\n```text\n用 mcp-builder 技能，为我们的工单系统 REST API 做一个只读 MCP 服务器，用 TypeScript\n```\n\n完成后可按技能建议用 `npx @modelcontextprotocol/inspector` 调试。\n\n## 依赖与权限\n\n- TypeScript 或 Python 开发环境及对应 MCP SDK。\n- 代理会按指引联网读取 MCP 规范和 SDK 文档。\n- 评测脚本的依赖文件列出 `anthropic` 和 `mcp` 两个包；调用模型可能产生费用。\n- 接真实系统时使用最小权限的凭据。\n\n## 仓库与许可证\n\n仓库：[anthropics/skills](https://github.com/anthropics/skills)，目录 `skills/mcp-builder`。该目录的 `LICENSE.txt` 为 Apache License 2.0。仓库 README 声明这些技能用于演示和学习，重要场景请先在自己的环境中测试。\n"
+  },
+  {
+    "id": "0f611abe-727c-50dc-8ee1-4fd0ec45b56a",
+    "slug": "skill-frontend-design",
+    "published_revision": 1,
+    "published_title": "Skill：frontend-design，让代理做出不像模板的界面",
+    "published_meta": {
+      "summary": "一份界面设计指导技能：先结合主题定配色、字体和版式方案，自查是否套路化，再写代码。",
+      "format": "article",
+      "cover_url": "https://opengraph.githubassets.com/1/anthropics/skills",
+      "cover_alt": "anthropics/skills 的 GitHub 仓库卡片",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "frontend-design SKILL.md",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md"
+        },
+        {
+          "title": "frontend-design 许可证",
+          "url": "https://github.com/anthropics/skills/blob/main/skills/frontend-design/LICENSE.txt"
+        },
+        {
+          "title": "anthropics/skills README",
+          "url": "https://github.com/anthropics/skills"
+        }
+      ],
+      "channel": "workflow",
+      "tags": [
+        "Skills",
+        "前端",
+        "设计"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:47:00+00:00",
+    "published_body": "## 用途\n\n代理生成的页面常常长得一样。这个技能要求先从产品和受众出发做一个小型设计方案（配色、字体、版式、原则），对照需求检查哪些地方只是默认选择，修改后再实现。它还点名了常见的模板化特征，并要求适配移动端、键盘焦点和减弱动效设置。\n\n## 安装\n\n在 Claude Code 中执行仓库 README 给出的命令（本站未执行）。该技能属于 `example-skills` 插件，安装时会一并装入同组的其他示例技能。\n\n```\n/plugin marketplace add anthropics/skills\n```\n\n```\n/plugin install example-skills@anthropic-agent-skills\n```\n\n## 怎么用\n\n```text\n用 frontend-design 技能，为我们的独立书店做一个活动页。先给我设计方案，确认后再写代码\n```\n\n## 依赖与权限\n\n- 纯指导类技能，目录中只有 `SKILL.md` 和许可证，没有脚本。\n- 权限取决于你让代理做什么：通常是读写项目里的前端文件。\n- 如果环境支持截图，技能鼓励代理边做边看。\n- 已有品牌规范时请在请求里说明，需求中的要求优先。\n\n## 仓库与许可证\n\n仓库：[anthropics/skills](https://github.com/anthropics/skills)，目录 `skills/frontend-design`。该目录的 `LICENSE.txt` 为 Apache License 2.0。仓库 README 声明这些技能用于演示和学习，重要场景请先在自己的环境中测试。\n"
+  },
+  {
+    "id": "ffd8eaa7-4d41-59a5-a6c2-1ab8d0fb651e",
+    "slug": "case-bambi-baby-scan-wishlist",
+    "published_revision": 1,
+    "published_title": "婴儿车零售商用 Claude 做扫码收藏清单，找回离店顾客线索",
+    "published_meta": {
+      "summary": "Anthropic 发布的客户故事：家族零售商 Bambi Baby 的 COO 不会编程，用 Claude 做了扫码收藏与跟进工具，官方页面给出首四天 6 万美元关联销售额。",
+      "format": "article",
+      "cover_url": "https://claude.com/resources/articles/claude-for-small-business-launches-new-workflows-integrations-and-training-programs/opengraph-image/og",
+      "cover_alt": "Anthropic 小企业版更新文章的分享图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Claude for Small Business launches new workflows, integrations, and training programs（Anthropic，2026-09-15）",
+          "url": "https://claude.com/blog/claude-for-small-business-launches-new-workflows-integrations-and-training-programs"
+        }
+      ],
+      "channel": "case",
+      "tags": [
+        "零售",
+        "线下转线上",
+        "非开发者"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:40:00+00:00",
+    "published_body": "## 背景\nBambi Baby 是一家家族经营的婴儿推车与安全座椅零售商。Anthropic 在 2026-09-15 的文章里称，大约四分之三的到店顾客离开时没有留下姓名或邮箱，线下看过商品的人很难再被联系到。\n\n## 怎么做的\nCOO Josh Weiss 不是开发者。据该文章，他用 Claude 做了一套“扫码加入心愿单”的线索收集工具，并搭了后续的跟进流程。文章没有公开技术实现、开发时长和费用。\n\n## 结果\n以下数字均为 Anthropic 页面的说法，未见独立核实：\n- 工具上线前四天，有 6 万美元销售额与它关联；\n- 在两家门店试点两周时，18% 的线上收入被新归因到到店访问。\n\n## 可以借鉴什么\n- 先找一个能量化的漏损点（这里是“看了就走、没留联系方式”），再做工具。\n- 扫码收藏对顾客是有用的功能，比单纯索要邮箱更容易让人配合。\n- 做完要连同跟进流程一起设计，只收集不联系没有价值。\n\n## 局限\n- 来源是模型厂商的产品宣传页，案例经过挑选。\n- “关联销售额”“新归因收入”不等于新增收入，页面没有对照组和归因口径。\n- 试点只有两周、两家店，长期效果未知。\n- 收集顾客联系方式需要符合当地隐私法规，页面未提及。"
+  },
+  {
+    "id": "1a2ee645-0a96-5257-a32d-d69a3f1ee030",
+    "slug": "case-trucking-compliance-rebuild",
+    "published_revision": 1,
+    "published_title": "五人货运合规团队用 Claude 重建系统，称报税差错率从 7% 降到零",
+    "published_meta": {
+      "summary": "客户流失、软件供应商只给 30 天通知后，田纳西一家五人公司自己重建了系统。数字来自 Anthropic 的文章。",
+      "format": "article",
+      "cover_url": "https://claude.com/resources/articles/what-1-000-small-business-owners-taught-us-about-ai/opengraph-image/og",
+      "cover_alt": "Anthropic 小企业主调研文章的分享图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "What 1,000 small business owners taught us about AI（Anthropic，2026-09-10）",
+          "url": "https://claude.com/resources/articles/what-1-000-small-business-owners-taught-us-about-ai"
+        }
+      ],
+      "channel": "case",
+      "tags": [
+        "小团队",
+        "系统重建",
+        "合规"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:33:00+00:00",
+    "published_body": "## 背景\nAnthropic 在 2026-09-10 的文章中讲到田纳西州一家五人的货运合规公司：市场下行中失去了 60% 的客户，随后核心软件供应商又只给了 30 天通知。\n\n## 怎么做的\n据文章，团队用 Claude 自己把系统重建了一遍。文章没有公开公司名称和技术细节。\n\n## 结果\n以下均为 Anthropic 文章的说法：\n- 燃油税申报差错率从 7% 降到零；\n- 现在有能力用同样的五个人处理过去峰值两倍的业务量。\n\n\n## 可以借鉴什么\n- 供应商依赖是小公司的真实风险，AI 编程让“自己重做核心流程”多了一个选项。\n- 给出可检验的目标（如申报结果是否正确），让工具能自己测试。\n- 税务结果仍必须有人复核，不能只看工具自测通过。\n\n## 局限\n- 厂商发布的案例，没有第三方审计；差错率的统计周期和样本量未公开。\n- “能处理两倍业务量”是能力判断，不是已经发生的业务增长。\n- 30 天内重建的难度、成本和后续维护方式没有说明。"
+  },
+  {
+    "id": "5c83fba5-1426-55fb-8004-7c47cebac523",
+    "slug": "tool-descript-text-based-editing",
+    "published_revision": 1,
+    "published_title": "Descript：像改文档一样剪视频和播客",
+    "published_meta": {
+      "summary": "以转写文本驱动剪辑的音视频工具，带去口头语、切片和 AI 声音功能。注意：定价页列出的转写语言里没有中文。",
+      "format": "article",
+      "cover_url": "https://cdn.sanity.io/images/lsw4j9eq/production/126b70d12a747eb60c81bad5b72942f7d75041dd-1200x630.jpg?fit=max&auto=format",
+      "cover_alt": "Descript 官网分享图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Descript 官网",
+          "url": "https://www.descript.com/"
+        },
+        {
+          "title": "Descript 定价页",
+          "url": "https://www.descript.com/pricing"
+        }
+      ],
+      "channel": "tool",
+      "tags": [
+        "视频剪辑",
+        "播客",
+        "转写"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:26:00+00:00",
+    "published_body": "## 一句话说明\nDescript 先把素材转成文字，你删改文字，对应的音视频也跟着改。\n\n## 适合场景\n- 口播、访谈、播客、教程、产品演示\n- 从长内容里切出多条短片段\n- 一两个人做内容、没有专职剪辑\n\n## 主要功能\n官网列出：文本式剪辑、多轨音频、屏幕录制、远程录制、自动字幕与转写、去口头语、Studio Sound 音质增强、切片（Create Clips）、AI 声音与声音克隆、AI 助手 Underlord，以及 API 和 MCP 接入。\n\n## 价格\n来自官方定价页，读取于 2026-12-22，美元/人/月，“年付价 / 月付价”：\n- Free：0；每月 60 分钟素材，AI 点数一次性 100\n- Hobbyist：16 / 24；10 小时素材，400 AI 点数\n- Creator：24 / 35；30 小时，800 点数，支持 4K\n- Business：50 / 65；40 小时，1500 点数\n- Enterprise：定制\n\n## 替代选择与限制\n- 定价页列出的 25 种转写语言不含中文，中文内容创作者应先用免费版验证，或选支持中文的剪辑工具（如剪映）。\n- 素材时长和 AI 点数分开计量，重度使用需要加购。\n- 复杂的画面剪辑仍更适合传统时间线软件。"
+  },
+  {
+    "id": "a6c59f73-454b-50de-9cd0-161b77819cbc",
+    "slug": "tool-n8n-workflow-automation",
+    "published_revision": 1,
+    "published_title": "n8n：可逐步查看的 AI 工作流自动化，支持自托管",
+    "published_meta": {
+      "summary": "用节点编排自动化和 Agent 流程，按整条流程执行次数计费，也有可自托管的社区版（许可证有使用限制）。",
+      "format": "article",
+      "cover_url": "https://n8niostorageaccount.blob.core.windows.net/n8nio-strapi-blobs-prod/assets/og_image_website_3_afd66761a9.png",
+      "cover_alt": "n8n 官网分享图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "n8n 官网",
+          "url": "https://n8n.io/"
+        },
+        {
+          "title": "n8n 定价页",
+          "url": "https://n8n.io/pricing/"
+        },
+        {
+          "title": "n8n 许可证",
+          "url": "https://github.com/n8n-io/n8n/blob/master/LICENSE.md"
+        }
+      ],
+      "channel": "tool",
+      "tags": [
+        "自动化",
+        "Agent",
+        "自托管"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:19:00+00:00",
+    "published_body": "## 一句话说明\nn8n 把“触发、处理、判断、通知”连成看得见的流程图，流程里可以放 AI Agent 节点。\n\n## 适合场景\n- 表单线索分发、日报摘要、发票处理、退款审批\n- 需要在关键步骤让人确认再执行\n- 希望数据和流程跑在自己服务器上\n\n## 主要功能\n定价页列出：AI Agent 节点、MCP 客户端与服务端触发器、工具调用前人工批准、JS/Python 代码步骤、Webhook 触发、错误流程与执行日志。官网称 GitHub 星标超过 21 万（截至 2026-12-22，GitHub API 读数约 21.49 万）。\n\n## 价格\n官方定价页，读取于 2026-12-22，按年付折算的每月价格：\n- Starter：20 欧元，2500 次流程执行\n- Pro：50 欧元，1 万次\n- Business：667 欧元，4 万次，目前仅自托管\n- Enterprise：联系销售\n\n一次执行指整条流程跑一遍，不按步骤收费。另有自托管的 Community Edition。\n\n## 替代选择与限制\n- 许可证为 Sustainable Use License（部分企业功能另行授权），不是传统意义的开源；对外转售或做成托管服务前要读条款。\n- 自托管要自己负责升级、备份和安全。\n- 只需简单连接两个应用时，Zapier、Make 这类托管产品上手更省事。"
+  },
+  {
+    "id": "39edb16a-ecc8-5b87-9a59-43e31349e3ef",
+    "slug": "tool-elevenlabs-voice",
+    "published_revision": 1,
+    "published_title": "ElevenLabs：配音、声音克隆与多语言音频",
+    "published_meta": {
+      "summary": "官方称支持 90 多种语言的语音合成平台，也做音乐、音效和配音。免费版每月 1 万点数，商用许可从付费档起。",
+      "format": "article",
+      "cover_url": "https://elevenlabs.io/cover.png",
+      "cover_alt": "ElevenLabs 官网分享图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "ElevenLabs 官网",
+          "url": "https://elevenlabs.io/"
+        },
+        {
+          "title": "ElevenLabs 定价页",
+          "url": "https://elevenlabs.io/pricing"
+        }
+      ],
+      "channel": "tool",
+      "tags": [
+        "语音合成",
+        "配音",
+        "多语言"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:12:00+00:00",
+    "published_body": "## 一句话说明\n把文字变成带情绪的语音，并提供声音克隆、配音、音乐与音效生成。\n\n## 适合场景\n- 短视频旁白、课程配音、有声内容\n- 把已有视频配成其他语言\n- 产品里接语音接口或语音 Agent\n\n## 主要功能\n官网列出：文本转语音（官方称支持 90 多种语言）、声音克隆与声音设计、配音、语音转文字、音乐、音效、图片与视频生成，以及用于语音 Agent 的 ElevenAgents 和开发者 API。\n\n## 价格\n官方定价页 ElevenCreative 部分，读取于 2026-12-22，美元月付：\n- Free：0；每月 1 万点数\n- Starter：6；3 万点数，含商用许可\n- Creator：22；12.1 万点数，含专业声音克隆\n- Pro：99；60 万点数\n- 另有 Scale 299、Business 990 和企业定制\n\n网页端文本转语音按每字符 1 点计。页面显示的首月优惠有时限，不计入上面的标价。\n\n## 替代选择与限制\n- 配音按分钟扣点，长视频消耗很快，先小样估算。\n- 只克隆本人或已获书面授权的声音。\n- 中文多音字和专有名词需要逐段试听。\n- 也可考虑各大云厂商的语音合成接口。"
+  },
+  {
+    "id": "d4ac571e-5bb2-530b-a945-d58a8439042d",
+    "slug": "prompt-chinese-explainer-poster",
+    "published_revision": 1,
+    "published_title": "中文知识长图提示词：一个主题讲清三个要点",
+    "published_meta": {
+      "summary": "自拟的图像提示词模板，重点控制版式层级和中文文字的逐字呈现。尚未生成示例图。",
+      "format": "article",
+      "cover_url": "",
+      "cover_alt": "",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "OpenAI：Prompt GPT Image for reliable results",
+          "url": "https://developers.openai.com/api/docs/guides/image-prompting"
+        }
+      ],
+      "channel": "prompt",
+      "tags": [
+        "图像提示词",
+        "信息图",
+        "中文排版"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-22T00:05:00+00:00",
+    "published_body": "```text\n用途：发布在{{发布平台}}的知识长图，读者是{{目标读者}}。\n画幅：竖版 {{画幅比例}}。\n场景与风格：{{视觉风格}}，背景色{{背景色}}，强调色{{强调色}}，大面积留白。\n版式（从上到下）：\n1. 标题区：只写一次“{{主标题}}”，字号最大，粗黑体。\n2. 三个并列卡片，每张含一个与内容相关的简单图标和一行短句：\n   卡片一“{{要点一}}”\n   卡片二“{{要点二}}”\n   卡片三“{{要点三}}”\n3. 底部一行小字“{{结语}}”。\n文字要求：引号内文字逐字呈现，简体中文，每段只出现一次；除此之外画面中没有任何文字、水印或标志。\n可读性：四周保留安全边距，手机上缩小后仍能读清卡片文字。\n```\n\n## 变量说明\n| 变量 | 含义 | 示例 |\n| --- | --- | --- |\n| {{发布平台}} | 图片发到哪里 | 公众号 |\n| {{目标读者}} | 给谁看 | 第一次用 AI 的店主 |\n| {{画幅比例}} | 宽高比 | 3:4 |\n| {{视觉风格}} | 媒介与质感 | 扁平矢量插画 |\n| {{背景色}} / {{强调色}} | 配色 | 米白 / 深蓝 |\n| {{主标题}} | 建议 12 字内 | 让 AI 帮你记账 |\n| {{要点一}}至{{要点三}} | 每条建议 14 字内 | 拍照上传票据 |\n| {{结语}} | 一句行动提示 | 先从一周的票据开始 |\n\n## 使用建议\nOpenAI 指南建议写明用途与版式，把必须出现的文字放进引号并说明位置和字体，要求不添加多余文字，生成后检查拼写与可读性。中文逐字核对不能省。本模板尚未生成示例图，效果未经测试。\n\n## 调整方法\n- 出现错字：缩短句子，或把生僻字逐个说明。\n- 画面拥挤：减为两个要点，明确图标尺寸。\n- 局部修改：写“只改某处”，并列出必须保持不变的版式、颜色和其他文字。"
+  },
+  {
+    "id": "b0e2d775-0460-5cb4-9084-379b06718ae5",
+    "slug": "prompt-product-photo-scene",
+    "published_revision": 1,
+    "published_title": "小店商品场景图提示词：换场景，不改商品",
+    "published_meta": {
+      "summary": "自拟模板：上传商品实拍图，只替换背景与光线，并明确列出必须保留的细节。尚未生成示例图。",
+      "format": "article",
+      "cover_url": "",
+      "cover_alt": "",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Google：Gemini API 图像生成与提示指南",
+          "url": "https://ai.google.dev/gemini-api/docs/image-generation"
+        },
+        {
+          "title": "OpenAI：Prompt GPT Image for reliable results",
+          "url": "https://developers.openai.com/api/docs/guides/image-prompting"
+        }
+      ],
+      "channel": "prompt",
+      "tags": [
+        "图像编辑",
+        "电商",
+        "商品图"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:58:00+00:00",
+    "published_body": "```text\n这是一张{{商品名称}}的实拍图。请生成用于{{用途}}的场景照片。\n只改变背景、台面和环境光；商品的形状、比例、颜色、材质纹理、标签文字和标志位置保持原样。\n场景：商品放在{{台面}}上，背景是{{背景环境}}，画面里只有与{{使用情境}}相符的{{陪衬物}}，商品是唯一视觉焦点。\n光线：{{光线}}，在台面上形成方向一致的自然接触阴影。\n镜头：{{拍摄角度}}，浅景深，写实摄影质感。\n构图：画幅{{画幅比例}}，商品占画面约{{占比}}，在{{留白位置}}留出干净区域供后期排字。\n画面保持干净，不添加新的文字、水印或品牌标志。\n```\n\n## 变量说明\n| 变量 | 含义 | 示例 |\n| --- | --- | --- |\n| {{商品名称}} | 图中商品 | 手冲咖啡豆袋 |\n| {{用途}} | 使用位置 | 网店首图 |\n| {{台面}} / {{背景环境}} | 场景 | 浅色木桌 / 晨间厨房 |\n| {{使用情境}} / {{陪衬物}} | 道具逻辑 | 早晨冲咖啡 / 一只陶杯 |\n| {{光线}} | 方向与冷暖 | 左侧柔和暖光 |\n| {{拍摄角度}} | 机位 | 平视略俯 |\n| {{画幅比例}} / {{占比}} / {{留白位置}} | 版面 | 1:1 / 60% / 上方 |\n\n## 使用建议\nGoogle 指南强调描述要具体、交代图片用途、用正面语言描述想要的场景，并用摄影术语控制镜头；OpenAI 指南建议编辑时写清“只改什么、保留什么”。发布前对照实物检查标签和颜色，避免图片误导买家。尚未生成示例图，效果未经测试。\n\n## 调整方法\n- 商品变形：删减道具，再次强调保留项，从原图重新生成。\n- 看着像贴上去的：补充光源方向与接触阴影。\n- 一次只改一个点，改完复查其余部分。"
+  },
+  {
+    "id": "a991aefb-3295-5bc3-9b97-19c11a2bc3b9",
+    "slug": "prompt-notes-to-article-draft",
+    "published_revision": 1,
+    "published_title": "把零散笔记写成初稿的提示词：先列证据，再动笔",
+    "published_meta": {
+      "summary": "自拟写作模板：交代读者与目的，用标签隔开素材，要求区分事实与观点并标出缺口。尚未实测。",
+      "format": "article",
+      "cover_url": "",
+      "cover_alt": "",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Anthropic：Prompting best practices",
+          "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices"
+        }
+      ],
+      "channel": "prompt",
+      "tags": [
+        "写作提示词",
+        "内容生产",
+        "事实核对"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:51:00+00:00",
+    "published_body": "```text\n你在帮我写一篇关于{{主题}}的文章。读者是{{目标读者}}，他们读完应该能{{读后行动}}。\n我会把这篇发在{{发布渠道}}，事实出错会直接影响我的信誉，所以只使用下面素材里的信息。\n\n<素材>\n{{笔记与链接摘录}}\n</素材>\n\n<我的观点>\n{{核心判断}}\n</我的观点>\n\n请分两步完成。\n第一步：列出打算使用的事实，每条后面摘出素材中支持它的原句；素材不足的地方单独列为“待补充”。\n第二步：写{{字数}}字左右的初稿。用自然的段落叙述，开头直接给结论，接着讲依据，最后给一个读者可以马上做的动作。\n事实按素材表述；属于我个人判断的句子写成“我认为”；素材没有覆盖的内容在原位置标注【待补充】。\n语气参考下面的样例，只学节奏和用词，不沿用其内容：\n<语气样例>\n{{我以前写过的一段}}\n</语气样例>\n```\n\n## 变量说明\n| 变量 | 含义 | 示例 |\n| --- | --- | --- |\n| {{主题}} | 写什么 | 小店如何用 AI 回复评价 |\n| {{目标读者}} | 写给谁 | 个体餐饮店主 |\n| {{读后行动}} | 期望动作 | 当天试着回复三条评价 |\n| {{发布渠道}} | 场合 | 公众号 |\n| {{笔记与链接摘录}} | 原始材料原文 | 访谈记录、文档摘录 |\n| {{核心判断}} | 你的立场 | 回复要具体，不要套话 |\n| {{字数}} | 篇幅 | 1200 |\n| {{我以前写过的一段}} | 风格参照 | 一两段旧文 |\n\n## 使用建议\nAnthropic 指南建议指令写清楚、说明原因、用 XML 标签分隔内容、用示例引导风格，并直接说要做什么而不是只说不要什么。第一步的清单要人工对照原始来源，模型摘的句子也可能出错。本模板尚未实测。\n\n## 调整方法\n- 太像样例：多给几段题材不同的样例。\n- 结构呆板：换一种开头要求，例如从一个具体场景切入。\n- 素材很长：把素材放在最前，任务要求放在后面。"
+  },
+  {
+    "id": "c1ff701b-147c-543e-b711-a3b120d5a87c",
+    "slug": "inspiration-face-only-a-mother-could-love",
+    "published_revision": 1,
+    "published_title": "一个人做的 AI 短片拿下 Runway 影展大奖",
+    "published_meta": {
+      "summary": "Robert Gaudette 的《A Face Only A Mother Could Love》获 2026 年 Runway AI Festival 影片类 Grand Prix。",
+      "format": "article",
+      "cover_url": "https://aif.runwayml.com/aif27/screening/01-a-face-only-a-mother-could-love.jpg",
+      "cover_alt": "短片《A Face Only A Mother Could Love》剧照",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Runway AI Festival 放映厅（2026）",
+          "url": "https://aif.runwayml.com/screening-room?year=2026"
+        },
+        {
+          "title": "Envato：创作者访谈（2026-07-29）",
+          "url": "https://elements.envato.com/learn/a-face-only-a-mother-could-love"
+        },
+        {
+          "title": "影展报道：Let's Data Science",
+          "url": "https://letsdatascience.com/news/runway-showcases-ai-generated-shorts-to-packed-audience-3825c8ad"
+        },
+        {
+          "title": "在 YouTube 观看",
+          "url": "https://www.youtube.com/watch?v=ZkEi1KU6DtQ"
+        }
+      ],
+      "channel": "inspiration",
+      "tags": [
+        "AI短片",
+        "独立创作",
+        "叙事"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:44:00+00:00",
+    "published_body": "## 作品\n加拿大创作者 Robert Gaudette 的约 8 分钟短片：一个样貌异常的男人自信地走在巴黎，讲两个孤独的人和一次勇气之举。它获得 2026 年 Runway AI Festival 影片类最高奖。\n\n## 以前\n据 Envato 访谈，他没有电影学院背景和预算，抽屉里积了二三十个剧本拍不出来。\n\n## 这样\n他独自完成：先做角色和场景的静帧，再生成动作与表演，早早开始粗剪。技术上好看、但动作不像角色的镜头照样舍弃。制作时长各处说法不一（有报道称约两周高强度工作，访谈引言称数月）。\n\n## 上手\n挑一个自己写过的 1 分钟故事：定好一个角色的静帧，拆 6 到 8 个镜头，边生成边剪，用“这像不像他”做筛选标准。"
+  },
+  {
+    "id": "eb30ce76-5c0a-5146-9102-0bdaafa66c56",
+    "slug": "inspiration-es-devlin-national-portrait",
+    "published_revision": 1,
+    "published_title": "Es Devlin《A National Portrait》：自拍汇成一幅流动的群像",
+    "published_meta": {
+      "summary": "艺术家 Es Devlin 与 Google Arts & Culture 合作：观众上传自拍，生成炭笔粉笔风格肖像，加入伦敦国家肖像馆的集体作品。",
+      "format": "article",
+      "cover_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/NP_Keyword_06.width-1300.jpg",
+      "cover_alt": "Es Devlin《A National Portrait》官方配图",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Google 官方博客（2026-05-14）",
+          "url": "https://blog.google/company-news/outreach-and-initiatives/arts-culture/es-devlins-a-national-portrait-for-the-national-portrait-gallery/"
+        },
+        {
+          "title": "在 YouTube 观看",
+          "url": "https://www.youtube.com/watch?v=a7dXBTHYaro"
+        }
+      ],
+      "channel": "inspiration",
+      "tags": [
+        "互动装置",
+        "集体创作",
+        "肖像"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:37:00+00:00",
+    "published_body": "## 作品\nEs Devlin 与 Google Arts & Culture 为伦敦国家肖像馆做的参与式作品。观众拍一张自拍，得到一幅按 Devlin 炭笔与粉笔画风生成的动态肖像，可选择加入馆内持续变化的群像。\n\n## 以前\n肖像馆里挂的是少数人的像，观众只是观看；Devlin 本人用炭笔一张张地画。\n\n## 这样\n官方文章称作品结合了 Gemini 图像模型与数字动画，处理在参与者手机上完成，可下载，最多重画五次；在英国、年满 18 岁者可参与。展期公布到 2026-10-27，现已结束。\n\n## 上手\n给一次活动做小型版本：征得同意后收集参与者照片，用固定的一套画风提示词生成肖像，拼成滚动群像投屏，并提供退出和删除方式。"
+  },
+  {
+    "id": "7ae69eeb-18c4-56ce-a85f-6b038d7c157a",
+    "slug": "inspiration-dear-upstairs-neighbors",
+    "published_revision": 1,
+    "published_title": "《Dear Upstairs Neighbors》：动画师手绘驱动生成模型",
+    "published_meta": {
+      "summary": "前皮克斯动画师 Connie He 执导的动画短片，团队用自己的画稿微调模型，再以手做的粗动画控制生成画面。",
+      "format": "article",
+      "cover_url": "https://storage.googleapis.com/gweb-uniblog-publish-prod/images/DUN_poster_9x16.width-1300.png",
+      "cover_alt": "《Dear Upstairs Neighbors》官方海报",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "Google 官方博客（2026-01-26）",
+          "url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/dear-upstairs-neighbors/"
+        },
+        {
+          "title": "在 YouTube 观看",
+          "url": "https://www.youtube.com/watch?v=eCk5VFKKz08"
+        }
+      ],
+      "channel": "inspiration",
+      "tags": [
+        "动画",
+        "视频到视频",
+        "人机协作"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:30:00+00:00",
+    "published_body": "## 作品\nConnie He 执导、与 Google DeepMind 研究者合作的动画短片，取材于被楼上邻居吵得睡不着的经历，曾在圣丹斯电影节预映。\n\n## 以前\n想要强烈手绘风格，要逐帧绘制；只靠文字生成视频，团队认为动作过于随机。\n\n## 这样\n美术用少量示例图微调 Veo 和 Imagen；动画师在 Maya、TVPaint 里做粗动画，模型按运动把它转成成片风格，再局部修改，最后放大到 4K。\n\n## 上手\n自己画两三张定稿风格图，再拍或做一段粗动作视频，用支持“视频到视频”和参考图的工具试做 5 秒，比较与纯文字生成的差别。"
+  },
+  {
+    "id": "3b454f24-edc6-5e50-a1b1-d466331e00a4",
+    "slug": "claude-opus-5-6-blender-golden-gate-demo",
+    "published_revision": 1,
+    "published_title": "官方演示：Claude Opus 5.6 只用鼠标键盘在 Blender 里搭金门大桥",
+    "published_meta": {
+      "summary": "Anthropic 发布 Opus 5.6 时给出的计算机操作演示：不写代码，在 Blender 中搭出金门大桥从黎明到夜晚的场景动画。",
+      "format": "video",
+      "cover_url": "https://assets.claude.com/b851aa3f6f6efb48b296e393cc87530ebccc73be.jpg?rect=0%2C0%2C1080%2C1080&w=1080&h=1080&fm=jpg",
+      "cover_alt": "Claude Opus 5.6 在 Blender 中制作的金门大桥动画画面",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://assets.claude.com/886fae760071841226c7635869d644ba76ba9bb4.mp4",
+          "alt": "Opus 5.6 在 Blender 中搭建金门大桥并播放成片",
+          "poster": "https://assets.claude.com/b851aa3f6f6efb48b296e393cc87530ebccc73be.jpg?rect=0%2C0%2C1080%2C1080&w=1080&h=1080&fm=jpg",
+          "caption": "来源：Anthropic 官方发布页。无声；搭建过程经过加速。"
+        }
+      ],
+      "source_refs": [
+        {
+          "title": "Introducing Claude Opus 5.6 and Claude Sonnet 5.6（Anthropic）",
+          "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+        },
+        {
+          "title": "@claudeai 发布帖（X）",
+          "url": "https://x.com/claudeai/status/2135097185549070631"
+        }
+      ],
+      "channel": "video",
+      "tags": [
+        "Claude",
+        "Blender",
+        "计算机操作",
+        "3D动画"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:23:00+00:00",
+    "published_body": "## 看点\n- 任务限定只用鼠标和键盘操作 Blender，不允许调用代码工具。\n- 视频前段是软件内的建模过程（已加速），后段是成片：大桥、城市天际线，以及从日出到满月夜景的光线变化。\n\n## 内容概要\n这是 Anthropic 在 2026 年 12 月 21 日发布 Claude Opus 5.6 与 Sonnet 5.6 时放出的对比演示之一。官方页面把 Opus 5.6 与 Opus 5.5 放在同一任务下比较：搭建一个金门大桥从黎明到夜晚的场景。本条播放的是 Opus 5.6 的版本，官方描述其桥体细节更丰富、桥后带有城市；5.5 版本的桥和景观更简单。\n\n官方同时说明，Opus 5.6 并不是图像或视频生成模型，这里的画面是它操作 3D 软件做出来的。\n\n需要注意：这是厂商挑选并发布的演示，不代表任意场景都能稳定达到同样效果。\n\n## 可以怎么用\n- 做分镜预演或产品示意动画时，可试着让 Agent 操作现成的 3D 软件完成初版，再由人修改。\n- 写模型对比内容时，可打开官方页面同时观看两代版本。\n- 自己复测时建议记录耗时、人工干预次数和返工量，不要只看成片。"
+  },
+  {
+    "id": "bacebd91-6384-58cb-8fee-36bb27fccb40",
+    "slug": "meta-muse-video-2-chat-demo",
+    "published_revision": 1,
+    "published_title": "Meta 发布 Muse Video 2：在聊天里用一句话生成带声音的视频",
+    "published_meta": {
+      "summary": "Meta 官方演示在 Muse 对话中描述想法后得到视频。官方称单段最长 30 秒，音频与画面同步。",
+      "format": "video",
+      "cover_url": "https://about.fb.com/wp-content/uploads/2026/12/Muse_Image2_Social-Share.png?w=1200",
+      "cover_alt": "Meta 发布 Muse Image 2 与 Muse Video 2 的官方分享图",
+      "media": [
+        {
+          "kind": "video",
+          "url": "https://about.fb.com/wp-content/uploads/2026/12/01_Carousel-01.mp4",
+          "alt": "手机界面中向 Muse 输入需求并得到生成视频",
+          "poster": "https://about.fb.com/wp-content/uploads/2026/12/Muse_Image2_Social-Share.png?w=1200",
+          "caption": "来源：Meta Newsroom 官方发布文章。"
+        }
+      ],
+      "source_refs": [
+        {
+          "title": "Tell Your Story With New Muse Image and Video Features（Meta）",
+          "url": "https://about.fb.com/news/2026/12/introducing-muse-image-2-muse-video-2-new-ai-features/"
+        }
+      ],
+      "channel": "video",
+      "tags": [
+        "Meta",
+        "Muse",
+        "视频生成"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:16:00+00:00",
+    "published_body": "## 看点\n演示里，用户在手机上让 Muse 做一段自己和 Muse 在 90 年代仓库派对打碟的视频。Muse 先回复制作计划，再交付成片，用户可以继续在下方描述修改意见。\n\n## 内容概要\nMeta 于 2026 年 12 月发布 Muse Video 2 和 Muse Image 2。官方说法包括：\n- Muse Video 2 单段最长可生成 30 秒，音频与画面动作同步。\n- 更长的故事可由一个请求拆成多个场景片段，再拼接起来。\n- 可以在原片基础上续拍，延续动作、光线和声音；也可用图片或视频作参考，保持角色和风格。\n- 开发者可通过 Meta Model API 和 Muse Code 调用。\n- 在 Muse 或 Meta AI 中生成的图片和视频带有 Content Seal 隐形水印。\n\n以上是 Meta 的官方表述，本条未做实测。\n\n## 可以怎么用\n- 短视频选题打样：先用一句话出草稿，确认节奏和画面方向，再决定是否实拍。\n- 观察对话式修改的交互设计，对做内容工具的团队有参考价值。\n- 商用前请自行确认可用地区、账号条件、价格和素材授权。"
+  },
+  {
+    "id": "88e24544-be5a-53b7-8133-07d01fe95c7b",
+    "slug": "lex-fridman-507-claude-code-boris-cherny",
+    "published_revision": 1,
+    "published_title": "Lex Fridman #507：Claude Code 负责人谈 AI Agent 与编程的未来",
+    "published_meta": {
+      "summary": "Anthropic 的 Boris Cherny 与 Katelyn Lesse 做客，话题涵盖 Claude Code 工程、多 Agent 系统、Harness 工程和招聘。约 2 小时 40 分。",
+      "format": "article",
+      "cover_url": "https://lexfridman.com/wordpress/wp-content/uploads/2026/12/thumb_boris_cherny_katelyn_lesse_a10ba1c6.jpg",
+      "cover_alt": "Lex Fridman 播客第 507 期封面图",
+      "media": [
+        {
+          "kind": "audio",
+          "url": "https://media.blubrry.com/takeituneasy/ins.blubrry.com/takeituneasy/lex_ai_boris_cherny_katelyn_lesse.mp3",
+          "alt": "Lex Fridman Podcast 第 507 期音频",
+          "poster": "",
+          "caption": "来自节目公开 RSS，英文，时长 2:40:26。"
+        }
+      ],
+      "source_refs": [
+        {
+          "title": "节目页面",
+          "url": "https://lexfridman.com/boris-cherny-katelyn-lesse/"
+        },
+        {
+          "title": "Lex Fridman Podcast RSS",
+          "url": "https://lexfridman.com/feed/podcast/"
+        }
+      ],
+      "channel": "podcast",
+      "tags": [
+        "ClaudeCode",
+        "AI编程",
+        "Agent"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:09:00+00:00",
+    "published_body": "> 本条根据节目官方简介和时间轴整理，编辑未收听音频。\n\n## 这期讲什么\n嘉宾是 Claude Code 的创建者和负责人 Boris Cherny，以及 Anthropic Claude 平台工程负责人 Katelyn Lesse。主题是 Claude、Claude Code、AI Agent 和编程的走向。\n\n## 主要话题\n- Claude 与 Claude Code 背后的工程\n- 使用 Claude 的策略，以及编程效率提升\n- 多 Agent 系统与 AI 群体协作\n- The Bitter Lesson\n- 招聘工程师与给年轻人的建议\n- AI 对工作和意义的影响、Harness 工程、智能的本质\n\n## 时间点\n- 09:50 Claude 与 Claude Code 的工程\n- 11:19 时间轴小节：Claude 编写了 Claude Code 的全部代码（节目方标题）\n- 25:00 与 Claude 协作的方法\n- 35:46 10 到 100 倍的编程效率（节目方标题）\n- 1:01:24 多 Agent 系统\n- 1:14:03 The Bitter Lesson\n- 1:26:00 招聘与建议\n- 1:31:57 Claude 与竞品\n- 1:49:45 AI 群体\n- 1:59:22 工作与意义\n- 2:09:40 Harness 工程\n- 2:29:39 智能的本质\n\n## 适合谁听\n正在用编码 Agent 的开发者、技术负责人，以及关心工程师角色变化的人。注意嘉宾来自产品厂商，效率类说法属于其自身观点。"
+  },
+  {
+    "id": "b0545b85-d971-5e1d-b5e7-965bc5595b75",
+    "slug": "latent-space-langchain-agent-engineering-2026",
+    "published_revision": 1,
+    "published_title": "Latent Space：LangChain 两位嘉宾谈 Agent 工程现状",
+    "published_meta": {
+      "summary": "Harrison Chase 与 Julia Schottenstein 分享 LangChain 内部运行 Agent 的经验：治理、记忆与技能、失败点和评测。约 80 分钟。",
+      "format": "article",
+      "cover_url": "https://latent.space/og/card/post/langchain-agents/9e55b686256e9205d5cc8e9e1c601cad592eddee79d685c353e3035e03e9b1b1.png",
+      "cover_alt": "Latent Space 本期节目分享图",
+      "media": [
+        {
+          "kind": "audio",
+          "url": "https://podcasts.beehiiv.com/3967c1f2-cb97-4eb0-a5c0-21a1d2579408/01a15fdf-0e93-7e1a-880d-d73752a1f915/01a2835b-59cc-7dc2-a1a2-5f6ea259a626/01a2835b-5bda-7f20-a395-11e0ba440259.mp3",
+          "alt": "Latent Space 本期节目音频",
+          "poster": "",
+          "caption": "来自节目公开 RSS，英文，约 1 小时 20 分。"
+        }
+      ],
+      "source_refs": [
+        {
+          "title": "节目页面",
+          "url": "https://latent.space/p/langchain-agents"
+        },
+        {
+          "title": "Latent Space RSS",
+          "url": "https://api.substack.com/feed/podcast/1084089.rss"
+        }
+      ],
+      "channel": "podcast",
+      "tags": [
+        "Agent工程",
+        "LangChain",
+        "评测",
+        "记忆"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T23:02:00+00:00",
+    "published_body": "> 本条根据节目官方说明整理，编辑未收听音频。\n\n## 这期讲什么\n节目标题为 The State of Agent Engineering。LangChain 的 Harrison Chase 与 Julia Schottenstein 讲他们自己运行 Agent 学到的东西。开场是一个思想实验：让 Agent 消灭代码库里所有 bug，它直接删库。更难发现的情况是，写作 Agent 交了一份不错的稿子，但你能否判断它有没有真的被发布。\n\n## 主要话题\n- Agent 的治理与花费上限由谁设定\n- 从下达任务到下达目标\n- 内部编码 Agent Open SWE 如何演变为通用型的 Robin\n- 一个通才还是多个专才：节目说明中 Chase 的初步看法是，取决于人是否在场\n- 哪些纠正应写进记忆，哪些应写成技能\n- LangSmith Engine 如何发现反复出现的失败和无人满足的请求\n- 可穿戴设备记录对话与他人同意问题\n\n## 时间点\n- 07:01 Agent 治理\n- 11:35 从任务到目标\n- 15:20 从反馈中学习\n- 29:07 Open SWE 到 Robin\n- 34:41 通才还是专才\n- 38:16 记忆与技能\n- 44:01 Agent 在哪里失败\n- 49:05 目标与评测\n- 1:03:41 Harness 基础设施\n- 1:12:26 录音与同意\n\n## 适合谁听\n在团队里搭建和运营 Agent 的工程师、产品经理。本期有赞助内容（03:52 起），嘉宾也会谈到自家产品。"
+  },
+  {
+    "id": "ab9c9e83-a9ba-5b9f-98b5-02624ef012b8",
+    "slug": "topic-ai-capability-tiers-2026-12",
+    "published_revision": 1,
+    "published_title": "专题：最强的 AI，正在变成分级供应",
+    "published_meta": {
+      "summary": "把本周四条新闻放在一起看：谁能用上最强模型、哪些用途被限制、个人和小团队怎么准备。",
+      "format": "article",
+      "cover_url": "",
+      "cover_alt": "",
+      "media": [],
+      "source_refs": [
+        {
+          "title": "OpenAI：Voyager",
+          "url": "https://openai.com/index/voyager"
+        },
+        {
+          "title": "OpenAI：GPT-6.2 Cyber",
+          "url": "https://openai.com/index/introducing-gpt-6-2-cyber"
+        },
+        {
+          "title": "Anthropic：扩大对 AI 研究用途的限制",
+          "url": "https://www.anthropic.com/news/expanding-safeguards-ai-research"
+        },
+        {
+          "title": "Anthropic：Opus 5.6 与 Sonnet 5.6",
+          "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+        }
+      ],
+      "channel": "topic",
+      "tags": [
+        "模型发布",
+        "AI治理",
+        "专题"
+      ],
+      "related_ids": [
+        "06f8acbc-af55-5b4a-9a1a-4329eb4679a7",
+        "bb1b405e-6b3e-5749-8660-72e48c115c8d",
+        "ce71175b-93db-5f66-8a9c-80b0ba3fb363",
+        "4bdd856b-7aad-5cf6-a60c-16a84282df3d",
+        "dd887b01-7efe-5b83-9b5f-0a5dc41e79ec"
+      ]
+    },
+    "published_at": "2026-12-21T22:55:00+00:00",
+    "published_body": "## 为什么做这个专题\n\n这几天的发布有一个共同点：能力不再同时开放给所有人。有的模型只给合作方，有的只给审核过的安全团队，有的公开可用，但特定用途会转给旧模型处理。\n\n## 三种供应方式\n\n| 方式 | 例子 | 谁能用 |\n| --- | --- | --- |\n| 合作方优先 | GPT-Ada | 经 OpenAI 洽谈入选的机构 |\n| 按身份审核 | GPT-6.2 Cyber | 部分 Daybreak Red 客户 |\n| 公开但限制用途 | Claude Opus 5.6 | 所有用户，部分高风险请求转给旧模型 |\n\n## 个人和小团队可以做什么\n\n1. 选型时同时看能力和使用限制，先确认自己的任务是否在限制范围内。\n2. 给关键流程准备第二个模型，并保留一组固定的测试任务。\n3. 不把“某模型已发布”当成“我明天能用”，先看开放范围。\n\n## 阅读顺序\n\n先读 GPT-Ada 和 GPT-6.2 Cyber，了解分级开放；再读预训练限制的争议；最后看 Opus 5.6 的公开发布和研发限速试点。"
+  },
+  {
+    "id": "f572ed06-cdcf-5398-90ca-4b6649188c8a",
+    "slug": "essay-sample-less-news-more-judgment",
+    "published_revision": 1,
+    "published_title": "（样稿）信息越多，越要先写下自己的判断",
+    "published_meta": {
+      "summary": "编辑部样稿，用来查看随笔栏目的版式。正式内容应由主理人用自己的经历重写。",
+      "format": "article",
+      "cover_url": "",
+      "cover_alt": "",
+      "media": [],
+      "source_refs": [],
+      "channel": "essay",
+      "tags": [
+        "随笔",
+        "内容方法"
+      ],
+      "related_ids": []
+    },
+    "published_at": "2026-12-21T22:48:00+00:00",
+    "published_body": "> 这是一篇由 AI 起草的样稿，只用于查看版式，不代表主理人的个人经历或观点。\n\n## 一天八条新闻，然后呢\n\n新模型同一天发布，跑分、价格、争议一起涌来。把它们都读完并不难，难的是读完之后说得出：哪一条会改变我下周的做法？\n\n## 先写一句判断\n\n一个简单的办法是，在收藏之前先写一句话：**我认为这件事重要，因为……** 写不出来，就先不收藏。写得出来，这句话就是下一篇文章的起点。\n\n## 留下可以被推翻的话\n\n判断要写得足够具体，过一个月才能回头检查。“AI 会改变行业”无法检验；“我们的初稿时间会减半，但复核时间不变”就可以。"
+  }
+]

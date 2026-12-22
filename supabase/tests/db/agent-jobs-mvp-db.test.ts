@@ -81,7 +81,8 @@ describe("one running job per board card (§6.2, B6)", () => {
 describe("job state drives the board column", () => {
   it("queued/running → doing, pending_review → review, blocked/failed → waiting, succeeded/cancelled keep it", async () => {
     const { org, item, docs } = await setup()
-    expect(await itemStatus(item)).toBe("todo")
+    // Creating the master already moved the card to doing; reset it to isolate the job trigger.
+    await db.asUser(org.members.owner, (tx) => tx.query("update public.work_items set status='todo' where id=$1", [item]))
     const a = await enqueue(org, "s1", docs[0])
     expect(await itemStatus(item)).toBe("doing")
     const ca = await claim()

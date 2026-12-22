@@ -2,6 +2,7 @@ import { useState } from "react"
 import { ChannelItems } from "./channel-items"
 import { Button } from "@/components/ui/button"
 
+import { channelCode, channels } from "@/services/channels"
 import { collect, type Story } from "@/services/reader"
 import { Rows, type Saves } from "./cards"
 export function Channel({ items, saves }: { items: Story[]; saves: Saves }) {
@@ -10,16 +11,6 @@ export function Channel({ items, saves }: { items: Story[]; saves: Saves }) {
   const first = items[0],
     channel = first.channel
   const shown = items.filter((i) => filter === "全部" || i.tag === filter)
-  const grid = [
-    "AI 工具",
-    "开源项目",
-    "提示词库",
-    "创意灵感",
-    "视频",
-    "课程",
-    "专题",
-    "工作流",
-  ].includes(channel)
   return (
     <>
       {items.length > 1 && (
@@ -38,7 +29,7 @@ export function Channel({ items, saves }: { items: Story[]; saves: Saves }) {
       <ChannelItems
         shown={shown}
         saves={saves}
-        layout={grid ? "grid" : channel === "AI 速递" ? "timeline" : "list"}
+        layout={channels[channelCode(channel) ?? ""]?.layout ?? "list"}
       />
       <h2 className="mt-10">
         {channel === "AI 日报" ? "本期内容" : "关联阅读"}

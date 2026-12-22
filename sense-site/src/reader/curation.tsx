@@ -7,6 +7,9 @@ import type { SiteEntry } from "@/contracts/site"
 import { Hero, Rows, type Saves } from "./cards"
 import { card } from "@/services/reader-card"
 
+/** Reader's own calendar day as YYYY-MM-DD. */
+const localDate = () => new Date().toLocaleDateString("sv-SE")
+
 function useOrdered(ids: string[]) {
   const query = useEntries({ ids, limit: 30 })
   return ordered(ids, query.data?.pages[0].items ?? [])
@@ -54,18 +57,33 @@ export function CuratedHome({
     topicQuery.data?.pages[0].items.find(
       (i) => i.channel === "topic" && visible(i),
     )
-  const links = useOrdered(day?.related_ids ?? [])
-    .filter(visible)
-    .slice(0, 5)
+  // "Today" is the newest daily issue: its items lead the page, in the order the editor gave them.
+  const issue = useOrdered(day?.related_ids ?? []).filter(visible)
+  const lead = (homeConfig.headline.length ? undefined : issue[0]) ?? hero
+  const today = issue.filter((i) => i.id !== lead?.id)
+  const shown = new Set([lead?.id, day?.id, ...today.map((i) => i.id)])
+  const others = [...(hero ? [hero] : []), ...rows].filter(
+    (i) => !shown.has(i.id),
+  )
   return (
     <>
-      {hero && <Hero hero={card(hero)} />}
+      {lead && <Hero hero={card(lead)} />}
       <div className={day || topic ? "columns-reader" : "mt-8"}>
         <section className="min-w-0">
-          {rows.length > 0 && (
+          {today.length > 0 && (
+            <>
+              <h2>
+                {day?.issue_date === localDate()
+                  ? "今日更新"
+                  : `${day?.issue_date ?? "最近一期"} 更新`}
+              </h2>
+              <Rows items={today.map(card)} saves={saves} />
+            </>
+          )}
+          {others.length > 0 && (
             <>
               <h2>最新发布</h2>
-              <Rows items={rows.map(card)} saves={saves} />
+              <Rows items={others.map(card)} saves={saves} />
             </>
           )}
           <Link className="more" to="/explore">
@@ -84,12 +102,7 @@ export function CuratedHome({
                 <Link to={"/content/" + day.slug}>
                   <h3>{day.title}</h3>
                 </Link>
-                {links.map((i, n) => (
-                  <Link className="bullet" key={i.id} to={"/content/" + i.slug}>
-                    <b>0{n + 1}</b>
-                    {i.title}
-                  </Link>
-                ))}
+                <p>{day.summary}</p>
                 <Link className="more" to={"/content/" + day.slug}>
                   阅读完整日报 <ArrowRight />
                 </Link>

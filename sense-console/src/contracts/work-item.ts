@@ -1,10 +1,10 @@
 import { z } from 'zod'
 
-/** 事项（work_items）：看板上的一张卡。status 就是看板列（docs/database.md §4.2）。 */
-export const workItemStatuses = ['todo', 'doing', 'waiting', 'review', 'done', 'dropped'] as const
+/** 事项（work_items）：一张卡只有这一个状态。它随母稿的送审、定稿、发布由数据库自动更新，也可手动改。 */
+export const workItemStatuses = ['todo', 'doing', 'waiting', 'review', 'ready', 'done', 'dropped'] as const
 export type WorkItemStatus = (typeof workItemStatuses)[number]
 export const workItemStatusLabels: Record<WorkItemStatus, string> = {
-  todo: '待办', doing: 'AI 在做', waiting: '等你处理', review: '待审核', done: '完成', dropped: '放弃',
+  todo: '待办', doing: '写稿中', waiting: '等你处理', review: '待审核', ready: '待发布', done: '完成', dropped: '放弃',
 }
 export const workItemKinds = ['article', 'video'] as const
 export type WorkItemKind = (typeof workItemKinds)[number]
@@ -82,6 +82,12 @@ export function workItemFormValues(item?: Pick<WorkItem, 'title' | 'kind' | 'cat
   }
 }
 
+/** 事项单独指定的读者站栏目（brief.target_channel）；没有则跟随分类的默认栏目。 */
+export function workItemChannel(item: Pick<WorkItem, 'brief'>): string | null {
+  const value = item.brief.target_channel
+  return typeof value === 'string' && value ? value : null
+}
+
 /** brief 中表单不编辑、但值得展示的键（来自旧选题回填或速记）。legacy 不展示。 */
 export const briefExtraLabels: Record<string, string> = {
   url: '来源链接', platforms: '目标平台', core_thesis: '核心论点', angle_type: '切入角度', content_format: '内容形式',
@@ -137,6 +143,12 @@ function intakeEdit(event: Pick<IntakeEvent, 'payload'>): { title: string | null
   const edit = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
   const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
   return { title: pick(edit.title), summary: pick(edit.summary) }
+}
+
+/** 人工改过的标题和摘要（没改过为空串），只改分类时原样带回。 */
+export function intakeEditValues(event: Pick<IntakeEvent, 'payload'>): { title: string; summary: string } {
+  const { title, summary } = intakeEdit(event)
+  return { title: title ?? '', summary: summary ?? '' }
 }
 
 /** 收件箱显示用标题：人工改过的标题优先，否则取正文第一行或链接。 */

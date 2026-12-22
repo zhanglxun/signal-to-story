@@ -14,13 +14,17 @@ type SourceCategoryRow = {
   sort_order: number
   is_active: boolean
   description: string | null
+  default_channel?: string | null
   created_by: string
   created_at: string
   updated_by: string
   updated_at: string
 }
 
-const columns = "id, organization_id, parent_id, name, icon_url, sort_order, is_active, description, created_by, created_at, updated_by, updated_at"
+// Columns are granted one by one, so "*" is refused. Until migration 20261222060604 is applied the
+// database has no default_channel; the list query notices that once and the page keeps working without it.
+const baseColumns = "id, organization_id, parent_id, name, icon_url, sort_order, is_active, description, created_by, created_at, updated_by, updated_at"
+let columns = `${baseColumns}, default_channel`
 
 function requireSupabase() {
   const supabase = getSupabaseClient()
@@ -38,6 +42,7 @@ function mapSourceCategory(row: SourceCategoryRow): SourceCategory {
     sortOrder: row.sort_order,
     isActive: row.is_active,
     description: row.description,
+    defaultChannel: row.default_channel ?? null,
     createdBy: row.created_by,
     createdAt: row.created_at,
     updatedBy: row.updated_by,
@@ -48,11 +53,17 @@ function mapSourceCategory(row: SourceCategoryRow): SourceCategory {
 /** Loaded once, in full, and nested into a tree client-side — this is a small config-like list, not a paginated feed. */
 export async function getSourceCategories(organizationId: string): Promise<SourceCategory[]> {
   const supabase = requireSupabase()
-  const { data, error } = await supabase
-    .from("source_categories")
-    .select(columns)
-    .eq("organization_id", organizationId)
-    .order("sort_order", { ascending: true })
+  const load = () =>
+    supabase
+      .from("source_categories")
+      .select(columns)
+      .eq("organization_id", organizationId)
+      .order("sort_order", { ascending: true })
+  let { data, error } = await load()
+  if (error?.code === "42703" && columns !== baseColumns) {
+    columns = baseColumns
+    ;({ data, error } = await load())
+  }
 
   if (error) throw new Error("暂时无法读取分类列表。")
   return ((data ?? []) as unknown as SourceCategoryRow[]).map(mapSourceCategory)
@@ -110,6 +121,17 @@ export async function updateSourceCategory(input: UpdateSourceCategoryInput): Pr
     throw new Error("分类更新失败，请检查字段和当前账号权限。")
   }
   return mapSourceCategory(data as unknown as SourceCategoryRow)
+}
+
+export async function setCategoryDefaultChannel(category: Pick<SourceCategory, "id" | "organizationId">, channel: string | null): Promise<void> {
+  const { data, error } = await requireSupabase()
+    .from("source_categories")
+    .update({ default_channel: channel })
+    .eq("id", category.id)
+    .eq("organization_id", category.organizationId)
+    .select("id")
+  if (error?.code === "PGRST204") throw new Error("数据库还没更新，暂时不能保存默认栏目。")
+  if (error || !data?.length) throw new Error("默认栏目保存失败，请检查当前账号权限。")
 }
 
 export async function deleteSourceCategory(id: number, organizationId: string): Promise<void> {

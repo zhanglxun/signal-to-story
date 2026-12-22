@@ -102,19 +102,16 @@ beforeEach(() => {
 })
 
 describe("WorkItemDetailPage guided workflow", () => {
-  it("shows the 4-step progress strip and highlights the done-without-approval recovery action", async () => {
+  it("shows the three-stage progress strip and highlights the done-without-approval recovery action", async () => {
     renderDetail()
 
     expect(
       await screen.findByRole("list", { name: "创作流程进度" })
     ).toBeInTheDocument()
-    expect(screen.getByText(/1\. 准备与出稿/)).toBeInTheDocument()
-    expect(screen.getByText(/2\. 审阅与定稿/)).toBeInTheDocument()
-    expect(screen.getByText(/3\. 发布与分发/)).toBeInTheDocument()
-    expect(screen.getByText(/4\. 归档完成/)).toBeInTheDocument()
+    for (const name of [/1\. 收集/, /2\. 写稿与审核/, /3\. 发布/]) expect(screen.getByText(name)).toBeInTheDocument()
 
     expect(
-      screen.getByText("事项已归档，但稿件尚未定稿")
+      screen.getByText("事项已标完成，但稿件尚未定稿")
     ).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "补做定稿" })).toBeInTheDocument()
     expect(
@@ -165,12 +162,24 @@ describe("ContentOverviewPage Review Center (unified queue)", () => {
       </QueryClientProvider>
     )
 
-    expect(screen.getByRole("heading", { name: "审核中心" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "待审核稿件" })).toBeInTheDocument()
     expect(screen.getByText("flomo 产品拆解")).toBeInTheDocument()
     expect(screen.getByText("AI 草稿待审阅")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "去审阅定稿" })).toHaveAttribute(
       "href",
       "/work-items/w-flomo"
     )
+  })
+
+  it("links straight to the reader site once the master is live, and lets the category change", async () => {
+    mockGetWorkItem.mockResolvedValue({ ...baseItem, status: "done" })
+    mockListDocs.mockResolvedValue([
+      { ...draftMaster, status: "approved", slug: "roi", published_at: "2026-12-22T00:00:00Z", published_revision: draftMaster.revision },
+    ])
+    renderDetail()
+    const [link] = await screen.findAllByText("在读者站查看")
+    expect(link.closest("a")).toHaveAttribute("href", "http://127.0.0.1:5197/content/roi")
+    expect(screen.getByRole("combobox", { name: "事项分类" })).toBeEnabled()
+    expect(screen.getByRole("combobox", { name: "读者站栏目" })).toBeEnabled()
   })
 })

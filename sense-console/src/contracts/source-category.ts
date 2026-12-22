@@ -7,6 +7,8 @@ export type SourceCategory = {
   sortOrder: number
   isActive: boolean
   description: string | null
+  /** 默认读者站栏目；为空时子分类沿用上级分类。 */
+  defaultChannel: string | null
   createdBy: string
   createdAt: string
   updatedBy: string

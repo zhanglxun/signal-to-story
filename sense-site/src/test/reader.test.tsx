@@ -21,11 +21,7 @@ function openReader(path: string) {
 }
 it("resolves all mock references and unique slugs", () => {
   expect(new Set(site.entries.map((i) => i.id)).size).toBe(site.entries.length)
-  for (const id of [
-    ...site.daily,
-    ...Object.values(site.filters).flat(),
-    ...site.entries.flatMap((i) => i.related),
-  ])
+  for (const id of [...site.daily, ...site.entries.flatMap((i) => i.related)])
     expect(findStory(id)).toBeDefined()
 })
 it("saves a story to the local bookshelf", async () => {
@@ -44,4 +40,30 @@ it("searches only local content", async () => {
   expect(screen.getByText(site.entries[1].title)).toBeInTheDocument()
   expect(screen.queryByText(site.entries[0].title)).toBeNull()
   expect(request).not.toHaveBeenCalled()
+})
+it("shows the agreed menu in order", () => {
+  openReader("/")
+  const menu = screen.getByRole("navigation", { name: "主菜单" })
+  expect(
+    Array.from(menu.querySelectorAll("details"), (group) => [
+      group.querySelector("summary")?.textContent,
+      Array.from(group.querySelectorAll("a"), (a) => a.textContent),
+    ]),
+  ).toEqual([
+    ["发现", ["AI 日报", "AI 解读", "AI 周报", "专题"]],
+    ["开发与实践", ["AI 编程", "开源项目", "教程课程", "案例库"]],
+    ["工具与创意", ["AI 工具", "提示词", "Skills", "灵感库"]],
+    ["视听主理人", ["视频", "播客", "随笔"]],
+    ["我的", ["我的书架", "问星火", "会员中心"]],
+    ["了解合作", ["关于我们", "联系合作"]],
+  ])
+})
+it("opens and closes the sample account in the lower left", async () => {
+  const user = openReader("/")
+  await user.click(screen.getByRole("button", { name: "登录 / 免费注册" }))
+  await user.click(screen.getByRole("button", { name: /体验读者/ }))
+  await user.click(await screen.findByRole("button", { name: "退出登录" }))
+  expect(
+    screen.getByRole("button", { name: "登录 / 免费注册" }),
+  ).toBeInTheDocument()
 })

@@ -125,3 +125,39 @@ it("uses the public channel code for a grid even when the title is localized", a
     (await screen.findByText("公开工具")).closest("[data-slot=card]"),
   ).not.toBeNull()
 })
+it("says planned features are not ready and never shows demo accounts", async () => {
+  const user = userEvent.setup()
+  open(async () => ({ items: [], nextCursor: null }))
+  await user.click(screen.getByRole("link", { name: "会员中心" }))
+  expect(screen.getByText(/会员功能正在筹备/)).toBeVisible()
+  await user.click(screen.getByRole("link", { name: "登录 / 免费注册" }))
+  expect(screen.getByText(/登录与注册正在筹备/)).toBeVisible()
+  expect(screen.queryByText("体验读者")).toBeNull()
+})
+it("leads Today with the newest daily issue and lists the rest once", async () => {
+  const row = (id: string, title: string) => ({ ...item, id, slug: id, title })
+  const [a, b, c] = [row("a", "头条甲"), row("b", "今日乙"), row("c", "旧文丙")]
+  const day = {
+    ...row("d", "本期日报"),
+    channel: "daily",
+    issue_date: "2026-01-02",
+    related_ids: ["a", "b"],
+  }
+  open(async (q) => ({
+    items:
+      q.channel === "daily"
+        ? [day]
+        : q.channel
+          ? []
+          : q.ids
+            ? [b, a].filter((i) => q.ids!.includes(i.id))
+            : [c, day, b, a],
+    nextCursor: null,
+  }))
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "头条甲" }),
+  ).toBeVisible()
+  expect(screen.getByText("2026-01-02 更新")).toBeVisible()
+  expect(screen.getAllByText("今日乙")).toHaveLength(1)
+  expect(screen.getByText("旧文丙")).toBeVisible()
+})

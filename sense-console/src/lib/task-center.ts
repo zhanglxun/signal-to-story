@@ -56,6 +56,7 @@ export const JOB_KIND_LABEL: Record<string, string> = {
   publish_site: "读者站发布",
   publish_external: "外部发布",
   chat_turn: "对话回合",
+  cover_image: "AI 封面",
 }
 
 export function getJobKindLabel(kind: string): string {

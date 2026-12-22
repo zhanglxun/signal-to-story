@@ -134,6 +134,7 @@ SENSE_RUNTIME_DEEPSEEK_REASONER_REASONING=true
 | `SENSE_CHAT_BUDGET_CENTS` / `SENSE_CHAT_MAX_ROUNDS` | 否 | 单轮费用上限（分）/ 模型调用轮次，经 `p_runtime` 传给数据库（夹紧到 1–500 / 1–20）；不设用数据库默认 50 / 8 |
 | `SENSE_CHAT_DEFAULT_PERSONA` / `SENSE_CHAT_SYSTEM_PROMPT` | 否 | 节点级默认对话角色（`general` / `editorial` / `coding` / `research`，默认 `general`）或默认系统角色提示词；用户在控制台对话窗口切换「角色」时，按会话存储在 `chat_sessions.runtime_config` 并优先于节点默认值（平台人审与防注入护栏始终附加） |
 | `SENSE_ACP_CLIS` / `SENSE_PI_RPC_ENABLED` | 否 | 逗号分隔启用本地 ACP CLI（如 `agy,opencode,grok,codex,claude`），或设 `SENSE_PI_RPC_ENABLED=true` 启用 `pi --mode rpc`（也可统一写在 `runtimes.local.json` 的 `localClis` 中）；仅在 HTTP 入口开启时创建 |
+| `SENSE_IMAGE_API_KEY` / `SENSE_IMAGE_BASE_URL` / `SENSE_IMAGE_MODEL` | 否 | AI 封面（`POST /v1/covers`）的生图模型，默认 `qwen-image-3.0`，按张计费。不设 Key 时，若 `SENSE_LLM_*` 用的是百炼 Qwen 就沿用同一个 Key；都没有则返回 `503 runtime_unavailable` |
 
 示例（占位值）：
 

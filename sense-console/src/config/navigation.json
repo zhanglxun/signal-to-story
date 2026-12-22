@@ -37,22 +37,10 @@
           "label": "日常处理",
           "items": [
             {
-              "id": "inbox",
-              "label": "收件箱",
-              "path": "/intake",
-              "icon": "Inbox"
-            },
-            {
               "id": "work-items",
               "label": "事项",
               "path": "/work-items",
               "icon": "SquareKanban"
-            },
-            {
-              "id": "content-reviews",
-              "label": "审核中心",
-              "path": "/content/reviews",
-              "icon": "ShieldCheck"
             }
           ]
         },
@@ -80,7 +68,7 @@
             },
             {
               "id": "source-categories",
-              "label": "分类管理",
+              "label": "来源分类",
               "path": "/sources/categories",
               "icon": "Tags"
             }
@@ -100,7 +88,7 @@
           "items": [
             {
               "id": "knowledge-base",
-              "label": "知识库",
+              "label": "写作规范",
               "path": "/content/knowledge",
               "icon": "BookMarked"
             },
@@ -232,6 +220,22 @@
     },
     {
       "path": "/production/flow",
+      "moduleId": "content"
+    },
+    {
+      "path": "/content/projects",
+      "moduleId": "content"
+    },
+    {
+      "path": "/topics",
+      "moduleId": "content"
+    },
+    {
+      "path": "/intake",
+      "moduleId": "content"
+    },
+    {
+      "path": "/content/reviews",
       "moduleId": "content"
     }
   ]

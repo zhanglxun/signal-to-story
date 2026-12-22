@@ -6,6 +6,14 @@ import { describe, expect, it, vi } from "vitest"
 
 import { WorkItemsPage } from "@/pages/work-items-page"
 
+const mockSetCategory = vi.fn().mockResolvedValue({})
+vi.mock("@/services/intake-service", () => ({
+  listInbox: vi.fn().mockResolvedValue({ events: [], totalCount: 3 }),
+}))
+vi.mock("@/services/content-workspace-service", () => ({
+  getContentWorkspace: vi.fn().mockResolvedValue({ organization: { id: "org-1" }, canManage: true }),
+}))
+
 const mockCreateWorkItem = vi.fn().mockResolvedValue({
   id: "w-new",
   organization_id: "org-1",
@@ -69,11 +77,13 @@ vi.mock("@/services/source-category-service", () => ({
       sortOrder: 1,
       isActive: true,
       description: null,
+      defaultChannel: "tutorial",
       createdBy: "u-1",
       createdAt: "2026-11-19T00:00:00Z",
       updatedBy: "u-1",
       updatedAt: "2026-11-19T00:00:00Z",
     },
+    { id: 11, organizationId: "org-1", parentId: null, name: "模型研究", iconUrl: null, sortOrder: 2, isActive: true, description: null, defaultChannel: null },
   ]),
 }))
 
@@ -81,13 +91,14 @@ vi.mock("@/services/work-item-service", () => ({
   createWorkItem: (...args: unknown[]) => mockCreateWorkItem(...args),
   updateWorkItem: vi.fn(),
   setWorkItemStatus: vi.fn(),
+  setWorkItemCategory: (...args: unknown[]) => mockSetCategory(...args),
 }))
 
-function renderWorkItems() {
+function renderWorkItems(path = "/work-items") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/work-items"]}>
+      <MemoryRouter initialEntries={[path]}>
         <WorkItemsPage />
       </MemoryRouter>
     </QueryClientProvider>
@@ -121,5 +132,21 @@ describe("WorkItemsPage table & dialogs", () => {
       "org-1",
       expect.objectContaining({ title: "新建的事项标题" })
     )
+  })
+
+  it("shows the inbox as a tab, and opens it from the old /intake address", async () => {
+    renderWorkItems("/work-items?tab=inbox")
+    expect(await screen.findByRole("tab", { name: /待整理 3/ })).toHaveAttribute("aria-selected", "true")
+    expect(await screen.findByRole("button", { name: "新建输入" })).toBeInTheDocument()
+    expect(screen.queryByText("企业 Agent 落地复盘")).not.toBeInTheDocument()
+  })
+
+  it("changes the category in place and shows the channel it leads to", async () => {
+    const user = userEvent.setup()
+    renderWorkItems()
+    expect(await screen.findByText("教程课程")).toBeInTheDocument()
+    await user.click(screen.getByRole("combobox", { name: "企业 Agent 落地复盘 的分类" }))
+    await user.click(await screen.findByRole("option", { name: "模型研究" }))
+    expect(mockSetCategory).toHaveBeenCalledWith(expect.objectContaining({ id: "w-1" }), 11)
   })
 })

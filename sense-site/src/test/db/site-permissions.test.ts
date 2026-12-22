@@ -14,6 +14,7 @@ const ids = {
 }
 const anon: Identity = { role: "anon" }
 const as = (userId: string): Identity => ({ role: "authenticated", userId, isAnonymous: false })
+const SITE_META = { slug: "public-one", summary: "Public summary", format: "article", cover_url: "", cover_alt: "", media: [], source_refs: [], channel: "analysis", tags: [], related_ids: [] }
 const READER_COLUMNS = "id, slug, published_revision, published_title, published_body, published_meta, published_at"
 
 let db: PGlite
@@ -65,13 +66,13 @@ beforeAll(async () => {
       await tx.query("update public.content_documents set status = 'in_review' where id = $1", [publishedDoc])
       await tx.query("update public.content_documents set status = 'approved', review_note = 'ok' where id = $1", [publishedDoc])
       const request = await tx.query<{ id: string }>(
-        "select (public.create_approval_request($1, 'publish_site', 'content_document', $2, 1, 'test')).id as id",
-        [ids.org, publishedDoc]
+        "select (public.create_approval_request($1, 'publish_site', 'content_document', $2, 1, 'test', $3::jsonb)).id as id",
+        [ids.org, publishedDoc, JSON.stringify({ site_meta: SITE_META })]
       )
       await tx.query("select public.decide_approval_request($1, 'approved')", [request.rows[0].id])
       await tx.query("select public.publish_document($1, 1, $2::jsonb)", [
         publishedDoc,
-        JSON.stringify({ slug: "public-one", summary: "Public summary" }),
+        JSON.stringify(SITE_META),
       ])
     },
     { commit: true }

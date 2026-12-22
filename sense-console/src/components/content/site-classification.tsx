@@ -49,7 +49,9 @@ export function Classification({
           }
         >
           <NativeSelectOption value="">请选择栏目</NativeSelectOption>
-          {Object.entries(channels).map(([code, row]) => (
+          {Object.entries(channels)
+            .filter(([code, row]) => row.enabled || code === value.channel)
+            .map(([code, row]) => (
             <NativeSelectOption key={code} value={code}>
               {row.label}
             </NativeSelectOption>

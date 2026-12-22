@@ -258,6 +258,7 @@ export const TABLES: Record<string, TableNote> = {
       sort_order: "同级排序",
       is_active: "是否启用；停用代替删除",
       description: "分类说明",
+      default_channel: "默认读者站栏目（建议值，事项的 brief.target_channel 优先）",
     },
   },
   intake_connections: {

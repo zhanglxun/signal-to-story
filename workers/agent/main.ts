@@ -9,10 +9,11 @@ import path from "node:path"
 
 import { createClient } from "@supabase/supabase-js"
 
-import { createSupabaseUserDataFactory, createSupabaseUserVerifier, NodeChatBackend } from "./backends/chat-db"
+import { createSupabaseCoverUploader, createSupabaseUserDataFactory, createSupabaseUserVerifier, NodeChatBackend } from "./backends/chat-db"
 import { NodeBackend, NodeVideoStoryboardStore, supabaseRpc } from "./backends/node-backend"
 import { readHttpConfig, readWorkerConfig, resolveQueueLlmClient } from "./config"
 import { createAcpRuntime } from "./drivers/acp-config"
+import { DashScopeImageGenerator, readImageConfig } from "./drivers/dashscope-image"
 import { createCliJsonlRuntime } from "./drivers/cli-jsonl-driver"
 import { createPiRpcRuntime } from "./drivers/pi-rpc-driver"
 import { startCapabilityReporting } from "./entry/capabilities"
@@ -78,7 +79,16 @@ async function main() {
 
   const tasks: Promise<unknown>[] = []
   if (http) {
+    const imageConfig = readImageConfig()
+    const nodeJobs = new NodeBackend(rpc, config.nodeToken)
     const entry = createChatHttpServer({
+      covers: imageConfig
+        ? {
+            images: new DashScopeImageGenerator(imageConfig),
+            upload: createSupabaseCoverUploader(config.supabaseUrl, config.publishableKey),
+            complete: (jobId, leaseEpoch, status, result, error) => nodeJobs.complete(jobId, leaseEpoch, status, result, error, error ? "cover_failed" : null),
+          }
+        : undefined,
       nodeId: http.nodeId,
       node: nodeChat,
       verifyUser: createSupabaseUserVerifier(config.supabaseUrl, config.publishableKey),
@@ -93,7 +103,7 @@ async function main() {
       logger: consoleLogger,
     })
     const port = await listen(entry.server, http.port, http.host)
-    consoleLogger.info("http entry listening", { host: http.host, port, node_id: http.nodeId, public_url: http.publicUrl })
+    consoleLogger.info("http entry listening", { host: http.host, port, node_id: http.nodeId, public_url: http.publicUrl, image_model: imageConfig?.model ?? null })
     tasks.push(
       new Promise<void>((resolve) => {
         controller.signal.addEventListener("abort", () => {

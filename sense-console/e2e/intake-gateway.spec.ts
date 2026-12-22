@@ -103,7 +103,7 @@ test("external assistant -> cloud gateway -> inbox -> revoke", async ({
       ).status()
     ).toBe(400)
     // Gateway captures land in the inbox (intake_events), not in a topic.
-    await page.goto("/intake")
+    await page.goto("/work-items?tab=inbox")
     await expect(
       page.getByText(payload.title).first()
     ).toBeVisible()

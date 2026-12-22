@@ -5,6 +5,29 @@
 - 产品范围、权限与 0.5 方向：[docs/modules/site.md](../docs/modules/site.md)
 - 部署与 SPA 回退：[docs/deployment.md](docs/deployment.md)
 
+## 菜单结构（2026-12-22 定稿）
+
+**这里是读者站菜单的唯一说明**，其他文档只引用，不另列一份。离线与真实模式使用同一份菜单。
+
+| 分组 | 菜单项（括号内为发布编码） |
+| --- | --- |
+| 置顶 | 今天，右侧小字显示当前日期与星期 |
+| 发现 | AI 日报 `daily`、AI 解读 `analysis`、AI 周报 `weekly`、专题 `topic` |
+| 开发与实践 | AI 编程 `coding`、开源项目 `open-source`、教程课程 `tutorial`、案例库 `case` |
+| 工具与创意 | AI 工具 `tool`、提示词 `prompt`、Skills `workflow`、灵感库 `inspiration` |
+| 视听主理人 | 视频 `video`、播客 `podcast`、随笔 `essay` |
+| 我的 | 我的书架、问星火、会员中心 |
+| 了解合作 | 关于我们、联系合作 |
+
+- **内容栏目**：名称、分组、顺序和是否启用由 [site-channels.json](src/config/site-channels.json) 决定，与后台副本必须一致（根测试校验）。**服务入口**由 [groups.json](src/reader/groups.json) 决定。
+- **AI 速递 `flash` 已停用**：不进菜单，后台不能新选。编码保留，已发布的旧稿仍可打开。
+- **Skills 沿用 `workflow` 编码**：只改显示名，不需要数据库迁移。原「工作流」内容归入 Skills 或教程课程。
+- **教程与课程合并**为「教程课程」，不再有单独的「课程」和「我的课程」。
+- **顶栏**固定在页面顶部：左侧为当前位置，右侧为更新日志、明暗切换；离线演示另有会员和订阅。
+- **左下角账号区**：未登录显示「登录 / 免费注册」；登录后显示头像、昵称和身份，点开为个人中心、继续阅读、订阅设置、退出登录。离线演示可点击切换两种状态。
+- **尚未实现的功能**：真实模式中，问星火、会员中心和登录只显示「筹备中」说明，不放演示数据。
+- 「关于我们」「联系合作」「更新日志」的文字在 [pages.json](src/config/pages.json)。
+
 ## 运行
 
 ```bash
@@ -13,7 +36,7 @@ npm run dev             # 本地离线 JSON 原型，无需 .env.local
 npm run typecheck && npm run lint && npm run test && npm run build
 ```
 
-默认使用离线样例。修改 [groups.json](src/reader/groups.json) 调整菜单，[site.json](src/reader/site.json) 调整样例内容。离线问答、会员、订阅和联系表单只做演示，禁止用该构建代替线上站点。
+默认使用离线样例。菜单调整见上一节，样例内容在 [site.json](src/reader/site.json)。离线问答、会员、订阅和联系表单只做演示，禁止用该构建代替线上站点。
 
 ## 真实发布数据
 
@@ -24,7 +47,11 @@ npm run dev:live -- --host 127.0.0.1 --port 5197
 npm run build:live
 ```
 
-两个构建命令都写入 dist，最后一次构建生效。live 通过匿名 Data API 读取指定组织的已发布快照，缺少配置或查询失败时显示错误，不混用样例。支持 16 个栏目、标签筛选、日报和专题。栏目及首页配置见[站点模块](../docs/modules/site.md)，搜索仅匹配标题和摘要。书架是浏览器本地收藏，按组织与演示数据隔离。旧版路由仅供回归测试。
+**「今天」取自 AI 日报**：最新一期日报的「本期内容」按顺序展示，第一条作头条，其余为「今日更新」；日报日期不是当天时显示日期。首页配置里指定了头条时以配置为准。
+
+**预览真实样稿**：`npm run dev:preview -- --host 127.0.0.1 --port 5194` 使用真实模式的界面，数据来自 [entries.json](src/preview/entries.json)（与已发布行同结构，2026-12-22 收集，尚未人工审核）。它不进入离线和 live 构建。
+
+两个构建命令都写入 dist，最后一次构建生效。live 通过匿名 Data API 读取指定组织的已发布快照，缺少配置或查询失败时显示错误，不混用样例。支持 15 个启用栏目、标签筛选、日报和专题。首页配置见[站点模块](../docs/modules/site.md)，搜索仅匹配标题和摘要。书架是浏览器本地收藏，按组织与演示数据隔离。旧版路由仅供回归测试。
 
 ## 结构
 

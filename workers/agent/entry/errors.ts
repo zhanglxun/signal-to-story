@@ -14,6 +14,7 @@ export type HttpErrorCode =
   | "invalid_request"
   | "rate_limited"
   | "runtime_unavailable"
+  | "upstream_failed"
   | "internal_error"
 
 const STATUS: Record<HttpErrorCode, number> = {
@@ -26,6 +27,7 @@ const STATUS: Record<HttpErrorCode, number> = {
   invalid_request: 422,
   rate_limited: 429,
   runtime_unavailable: 503,
+  upstream_failed: 502,
   internal_error: 500,
 }
 

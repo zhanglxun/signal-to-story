@@ -6,9 +6,11 @@ import { Input } from "@/components/ui/input"
 import { site, findStory, collect, search } from "@/services/reader"
 import { Home } from "./feed"
 import { Rows, Save } from "./cards"
+import { InfoPage } from "./info-page"
+import { isInfoPage } from "./info-pages"
 import { Services } from "./services"
 import { ReaderShell } from "./shell"
-import { path, useLocal } from "./navigation"
+import { useLocal } from "./navigation"
 export function Reader() {
   const { section = "", slug = "" } = useParams()
   const story = section === "content" ? findStory(slug) : undefined
@@ -22,14 +24,13 @@ export function Reader() {
             explore: "全部内容",
             subscribe: "订阅更新",
             account: "个人中心",
-            about: "关于主理人",
+            updates: "更新日志",
           } as Record<string, string>
         )[section] ?? (section ? "页面未找到" : "今天")))
   const [q, setQ] = useState("")
   const [subject, subjectSet] = useState("")
   const [copied, copySet] = useState(false)
   const saves = useLocal("demo.saved")
-  const courses = useLocal("demo.courses")
   const list = site.entries.filter((i) => i.channel === page)
   const query = (
     <Input
@@ -42,7 +43,7 @@ export function Reader() {
   )
   const prompt = story?.body[0].replace("{{主题}}", subject || "产品") ?? ""
   return (
-    <ReaderShell date={site.date} page={page}>
+    <ReaderShell page={story ? "正文" : page} parent={story?.channel}>
       {" "}
       {!section ? (
         <Home saves={saves} />
@@ -61,7 +62,7 @@ export function Reader() {
           ) : (
             <img className="cover" src={story.cover} alt="" />
           )}
-          {story.channel === "提示词库" && (
+          {story.channel === "提示词" && (
             <Input
               placeholder="输入模板主题"
               value={subject}
@@ -72,11 +73,9 @@ export function Reader() {
             />
           )}
           {story.body.map((line, i) => (
-            <p key={line}>
-              {story.channel === "提示词库" && !i ? prompt : line}
-            </p>
+            <p key={line}>{story.channel === "提示词" && !i ? prompt : line}</p>
           ))}
-          {story.channel === "提示词库" && (
+          {story.channel === "提示词" && (
             <Button
               onClick={async () => {
                 await navigator.clipboard.writeText(prompt)
@@ -84,11 +83,6 @@ export function Reader() {
               }}
             >
               {copied ? "已复制" : "复制提示词"}
-            </Button>
-          )}
-          {story.channel === "课程" && (
-            <Button onClick={() => courses.toggle(slug)}>
-              {courses.saved.includes(slug) ? "移出我的课程" : "加入我的课程"}
             </Button>
           )}
           <h2>{story.channel === "AI 日报" ? "本期内容" : "继续探索"}</h2>
@@ -99,19 +93,15 @@ export function Reader() {
           {query}
           <Rows items={search(q)} saves={saves} />
         </>
-      ) : page === "我的书架" || page === "我的课程" ? (
+      ) : page === "我的书架" ? (
         <>
-          <Link
-            className="more"
-            to={page === "我的书架" ? "/explore" : path("课程")}
-          >
-            {page === "我的书架" ? "发现更多内容" : "浏览课程"} →
+          <Link className="more" to="/explore">
+            发现更多内容 →
           </Link>
-          <Rows
-            items={collect(page === "我的书架" ? saves.saved : courses.saved)}
-            saves={saves}
-          />
+          <Rows items={collect(saves.saved)} saves={saves} />
         </>
+      ) : isInfoPage(page) ? (
+        <InfoPage page={page} />
       ) : list.length ? (
         <Channel key={page} items={list} saves={saves} />
       ) : (

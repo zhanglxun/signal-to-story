@@ -1,15 +1,38 @@
 import channels from "@/config/site-channels.json"
-import mapping from "@/config/site-category-map.json"
 import type { SitePublishMeta } from "@/contracts/site-publish"
-export function suggestChannel(org: string, id?: number | null, name?: string) {
-  const byId: Record<string, Record<string, string>> = mapping.byOrganization
-  const names: Record<string, string> = mapping.byName
-  const code =
-    (id != null ? byId[org]?.[id] : undefined) ??
-    (name ? names[name] : undefined) ??
-    Object.entries(channels).find(([, v]) => v.label === name)?.[0]
-  return code && Object.hasOwn(channels, code) ? code : undefined
+import type { SourceCategory } from "@/contracts/source-category"
+import { workItemChannel, type WorkItem } from "@/contracts/work-item"
+
+export type ChannelCode = keyof typeof channels
+
+export const channelLabel = (code?: string | null) =>
+  code ? channels[code as ChannelCode]?.label : undefined
+
+const enabled = (code?: string | null) =>
+  code && channels[code as ChannelCode]?.enabled ? code : undefined
+
+/** 分类的默认栏目（在「来源分类」页维护）；子分类没设时沿用上级分类。 */
+export function categoryChannel(
+  categories: readonly SourceCategory[],
+  id?: number | null
+): string | undefined {
+  const category = categories.find((c) => c.id === id)
+  if (!category) return undefined
+  const parent = categories.find((c) => c.id === category.parentId)
+  return enabled(category.defaultChannel) ?? enabled(parent?.defaultChannel)
 }
+
+/** 事项最终用的栏目：事项上单独指定的优先，否则跟随分类。 */
+export function suggestChannel(
+  categories: readonly SourceCategory[],
+  item: Pick<WorkItem, "brief" | "category_id">
+): string | undefined {
+  return (
+    enabled(workItemChannel(item)) ??
+    categoryChannel(categories, item.category_id)
+  )
+}
+
 export function qualityNotes(m: Partial<SitePublishMeta> = {}) {
   const notes: string[] = []
   if (!m.channel) notes.push("待归类")

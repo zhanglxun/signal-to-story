@@ -16,9 +16,10 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { Spinner } from "@/components/ui/spinner"
-import type {
-  WorkflowStepVisual,
-  WorkItemWorkflowState,
+import {
+  type WorkflowStepVisual,
+  type WorkItemWorkflowState,
+  workflowStages,
 } from "@/lib/work-item-workflow"
 import { cn } from "@/lib/utils"
 
@@ -80,6 +81,7 @@ function StepBadge({
 }
 
 export function WorkItemStepper({
+  siteUrl,
   workflow,
   canManage,
   canReview,
@@ -99,6 +101,8 @@ export function WorkItemStepper({
   onMarkDone,
   onReopenItem,
 }: {
+  /** Reader-site address of the live master; null while nothing is live. */
+  siteUrl?: string | null
   workflow: WorkItemWorkflowState
   canManage: boolean
   canReview: boolean
@@ -118,19 +122,20 @@ export function WorkItemStepper({
   onMarkDone: () => void
   onReopenItem: () => void
 }) {
-  const { substate, steps, activeJob, latestJob } = workflow
+  const stages = workflowStages(workflow)
+  const { substate, activeJob, latestJob } = workflow
 
   return (
     <Card>
       <CardContent className="pt-4">
         <ol
           aria-label="创作流程进度"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-3"
         >
-          {steps.map((step) => (
+          {stages.map((step) => (
             <li
               key={step.number}
-              aria-current={step.number === workflow.currentStep ? "step" : undefined}
+              aria-current={step.current ? "step" : undefined}
               className={cn(
                 "flex items-start gap-3 rounded-lg border p-3 transition-colors",
                 stepContainerClass(step.visual)
@@ -166,7 +171,7 @@ export function WorkItemStepper({
                     : "outline"
               }
             >
-              第 {workflow.currentStep} / 4 步
+              {stages.find((stage) => stage.current)?.title}
             </Badge>
             <p className="text-sm font-medium">{workflow.headline}</p>
           </div>
@@ -318,6 +323,16 @@ export function WorkItemStepper({
                 </Button>
               )}
             </>
+          )}
+
+          {siteUrl && (
+            <Button
+              nativeButton={false}
+              render={<a href={siteUrl} target="_blank" rel="noreferrer" />}
+            >
+              在读者站查看
+              <ArrowRightIcon className="size-4" />
+            </Button>
           )}
 
           {substate === "done_clean" && (

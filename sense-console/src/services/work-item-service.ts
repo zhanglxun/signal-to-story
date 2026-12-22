@@ -46,6 +46,18 @@ export function setWorkItemStatus(item: WorkItem, status: WorkItemStatus) {
   return guardedUpdate(item, { status })
 }
 
+/** 分类和栏目在写稿、审核阶段都可以随时改；其他 brief 键保持不变。 */
+export function setWorkItemCategory(item: WorkItem, categoryId: number | null) {
+  return guardedUpdate(item, { category_id: categoryId })
+}
+
+export function setWorkItemChannel(item: WorkItem, channel: string | null) {
+  const brief: WorkItemBrief = { ...item.brief }
+  if (channel) brief.target_channel = channel
+  else delete brief.target_channel
+  return guardedUpdate(item, { brief })
+}
+
 export async function listWorkItemDocuments(workItemId: string) {
   const { data, error } = await db().from('content_documents').select().eq('work_item_id', workItemId).order('created_at')
   fail(error); return (data ?? []) as ContentDocument[]

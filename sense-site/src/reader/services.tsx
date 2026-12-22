@@ -7,7 +7,6 @@ import { site, search } from "@/services/reader"
 export function Services({ page }: { page: string }) {
   const [value, set] = useState("")
   const [done, finish] = useState(false)
-  const service = Object.entries(site.services).find(([n]) => n === page)?.[1]
   const pro = page === "会员中心",
     ask = page === "问星火",
     subscribe = page === "订阅更新"
@@ -20,15 +19,7 @@ export function Services({ page }: { page: string }) {
         <Link to="/browse/会员中心">会员中心 →</Link>
       </Card>
     )
-  if (page === "关于主理人")
-    return (
-      <article>
-        <p>{service}</p>
-        <Link to="/content/notes">阅读建设日志 →</Link>
-      </article>
-    )
-  if (!service && !pro && !ask && !subscribe)
-    return <Link to="/">返回今天 →</Link>
+  if (!pro && !ask && !subscribe) return <Link to="/">返回今天 →</Link>
   return (
     <section className="max-w-2xl space-y-6">
       {pro && (
@@ -42,12 +33,11 @@ export function Services({ page }: { page: string }) {
         </div>
       )}
       <p>
-        {service ??
-          (ask
-            ? "输入关键词，例如「工作流」，从本地样例中查找答案。"
-            : pro
-              ? "兑换码体验 · 输入 SPARK 预览开通结果，或联系主理人人工开通。"
-              : "选择希望收到的更新")}
+        {ask
+          ? "输入关键词，例如「工作流」，从本地样例中查找答案。"
+          : pro
+            ? "兑换码体验 · 输入 SPARK 预览开通结果，或联系主理人人工开通。"
+            : "选择希望收到的更新"}
       </p>
       <form
         className="space-y-4"

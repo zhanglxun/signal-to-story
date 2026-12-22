@@ -7,6 +7,7 @@ services:
       args:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
         VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
+        VITE_SITE_URL: ${VITE_SITE_URL:-}
     ports:
       - "${CONSOLE_PORT:-4173}:80"
     restart: unless-stopped

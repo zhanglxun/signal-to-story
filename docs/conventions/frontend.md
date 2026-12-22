@@ -25,8 +25,8 @@ React 19、TypeScript strict、Vite、React Router 7、Tailwind CSS 4、TanStack
 ### 4.1 后端状态到前端工作流的单一映射
 
 - 禁止把 `work_items.status`、`agent_jobs.status`、`content_documents.status` 三套技术状态以同名「待审核」直接散落到页面各处，让用户自己猜测先后顺序。
-- 详情页顶部必须提供单一的 **1–2–3–4 线性进度条**（`1 准备与出稿 → 2 审阅与定稿 → 3 发布与分发 → 4 归档完成`），并用通俗中文提示当前卡点与唯一的主行动按钮（CTA）。
-- 「审核中心」必须把两类需要人审阅的对象聚合成同一待办流：**AI 草稿待审阅**（`work_items.status === 'review'` 且仍有未定稿稿件）与 **已提交待审核**（`content_documents.status === 'in_review'`）。
+- 详情页顶部必须提供单一的 **三段进度条**（`1 收集 → 2 写稿与审核 → 3 发布`），并用通俗中文提示当前卡点与唯一的主行动按钮（CTA）。
+- 「待审核稿件」页（`/content/reviews`，不在菜单，日常用事项页「待审核」标签）必须把两类需要人审阅的对象聚合成同一待办流：**AI 草稿待审阅**（`work_items.status === 'review'` 且仍有未定稿稿件）与 **已提交待审核**（`content_documents.status === 'in_review'`）。
 
 ### 4.2 单人效率与数据库门禁并存
 

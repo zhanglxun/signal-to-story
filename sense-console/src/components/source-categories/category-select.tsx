@@ -26,6 +26,7 @@ export function CategorySelect({
   id,
   className,
   ariaLabel,
+  disabled,
 }: {
   categories: SourceCategory[]
   value: number | null
@@ -36,6 +37,7 @@ export function CategorySelect({
   id?: string
   className?: string
   ariaLabel?: string
+  disabled?: boolean
 }) {
   const tree = buildSourceCategoryTree(categories)
 
@@ -52,7 +54,8 @@ export function CategorySelect({
   return (
     <Select
       items={itemLabels}
-      value={value === null ? (allOptionLabel ? ALL_VALUE : undefined) : String(value)}
+      disabled={disabled}
+      value={value === null ? (allOptionLabel ? ALL_VALUE : null) : String(value)}
       onValueChange={(next) => {
         if (next === null) return
         onChange(next === ALL_VALUE ? null : Number(next))
