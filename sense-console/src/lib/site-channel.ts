@@ -11,7 +11,7 @@ export const channelLabel = (code?: string | null) =>
 const enabled = (code?: string | null) =>
   code && channels[code as ChannelCode]?.enabled ? code : undefined
 
-/** 分类的默认栏目（在「来源分类」页维护）；子分类没设时沿用上级分类。 */
+/** 分类的默认栏目（在「栏目分类」页维护）；子分类没设时沿用上级分类。 */
 export function categoryChannel(
   categories: readonly SourceCategory[],
   id?: number | null

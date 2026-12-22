@@ -5,7 +5,8 @@ import { toast } from 'sonner'
 export function useContentAction() {
   const [busy, setBusy] = useState(false)
   const client = useQueryClient()
-  async function run(action: () => Promise<unknown>, message = '已保存到云端') {
+  /** message 传 null 时不弹成功提示，由调用方按结果自行提示（批量操作）。 */
+  async function run(action: () => Promise<unknown>, message: string | null = '已保存到云端') {
     if (busy) return false
     setBusy(true)
     try {
@@ -17,7 +18,7 @@ export function useContentAction() {
         client.invalidateQueries({ queryKey: ['document-history'] }),
         client.invalidateQueries({ queryKey: ['agent-jobs'] }),
       ])
-      toast.success(message)
+      if (message) toast.success(message)
       return true
     } catch (error) { toast.error(error instanceof Error ? error.message : '操作失败，请重试'); return false }
     finally { setBusy(false) }

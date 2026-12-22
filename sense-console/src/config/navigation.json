@@ -68,7 +68,7 @@
             },
             {
               "id": "source-categories",
-              "label": "来源分类",
+              "label": "栏目分类",
               "path": "/sources/categories",
               "icon": "Tags"
             }

@@ -15,15 +15,19 @@ const row = (id: number, name: string, parentId: number | null, defaultChannel: 
   id, organizationId: "org-1", parentId, name, iconUrl: null, sortOrder: id, isActive: true, description: null, defaultChannel,
 })
 
-it("maintains the default channel with one click per row", async () => {
-  svc.getSourceCategories.mockResolvedValue([row(1, "图像提示词", null, "prompt"), row(2, "建筑设计", 1, null)])
+it("shows group, channel and subcategory, and maps only channels to a reader page", async () => {
+  svc.getSourceCategories.mockResolvedValue([row(1, "工具与创意", null, null), row(2, "提示词", 1, "prompt"), row(3, "古风人物", 2, null)])
   svc.setCategoryDefaultChannel.mockResolvedValue(undefined)
   const user = userEvent.setup()
   render(<QueryClientProvider client={new QueryClient()}><SourceCategoriesPage /></QueryClientProvider>)
 
-  const child = await screen.findByRole("combobox", { name: "建筑设计 的默认栏目" })
-  expect(child).toHaveTextContent("沿用上级（提示词）")
-  await user.click(child)
+  expect(await screen.findByText("古风人物")).toBeInTheDocument()
+  expect(screen.getAllByRole("combobox")).toHaveLength(1)
+  expect(screen.getByRole("button", { name: "为 工具与创意 新增栏目" })).toBeInTheDocument()
+  expect(screen.getByRole("button", { name: "为 提示词 新增子类" })).toBeInTheDocument()
+  expect(screen.queryByRole("button", { name: /^为 古风人物/ })).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole("combobox", { name: "提示词 对应的读者站页面" }))
   expect(screen.queryByRole("option", { name: "AI 速递" })).not.toBeInTheDocument()
   await user.click(await screen.findByRole("option", { name: "教程课程" }))
   expect(svc.setCategoryDefaultChannel).toHaveBeenCalledWith(expect.objectContaining({ id: 2 }), "tutorial")

@@ -1,8 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest"
 
 import type { ContentDocument } from "@/contracts/content"
+import type { SourceCategory } from "@/contracts/source-category"
 import type { WorkItem } from "@/contracts/work-item"
-import { preparedItems, publishPrepared } from "@/services/bulk-publish-service"
+import {
+  checkPublishable,
+  preparedItems,
+  publishPrepared,
+} from "@/services/bulk-publish-service"
 
 const calls = vi.hoisted(() => ({
   create: vi.fn(),
@@ -78,7 +83,7 @@ it("offers only finished, unpublished items with valid display data", () => {
     item(5, {}, { text: " " }),
     item(6, {}, { target_channel: "video" }),
   ]
-  const found = preparedItems(rows, [live])
+  const found = preparedItems(rows, [live], [])
   expect(found.map((p) => p.item.id)).toEqual([id(1)])
   expect(found[0].meta.media).toEqual([
     { kind: "audio", url: "https://a.b/c.mp3" },
@@ -94,7 +99,11 @@ it("publishes issues last and links them to the documents that are live", async 
   calls.publish.mockImplementation(async (input) => {
     if (input.documentId === `doc-${id(3)}`) throw new Error("被门禁拒绝")
   })
-  const results = await publishPrepared(preparedItems(rows, []), [], vi.fn())
+  const results = await publishPrepared(
+    preparedItems(rows, [], []),
+    [],
+    vi.fn()
+  )
   expect(results).toEqual([
     { id: id(2) },
     { id: id(3), error: "被门禁拒绝" },
@@ -107,10 +116,36 @@ it("publishes issues last and links them to the documents that are live", async 
 
 it("continues an interrupted item instead of creating a second document", async () => {
   const approved = doc(1, { status: "approved", body: "人工改过的正文" })
-  const rows = preparedItems([item(1)], [approved])
+  const rows = preparedItems([item(1)], [approved], [])
   expect(rows[0].body).toBe("人工改过的正文")
   await publishPrepared(rows, [approved], vi.fn())
   expect(calls.create).not.toHaveBeenCalled()
   expect(calls.approve).not.toHaveBeenCalled()
   expect(calls.publish).toHaveBeenCalledOnce()
+})
+
+it("says why an item cannot be published, and follows the category's channel", () => {
+  const categories = [
+    { id: 7, parentId: null, defaultChannel: "case" },
+  ] as unknown as SourceCategory[]
+  const reason = (row: WorkItem, docs: ContentDocument[] = []) =>
+    checkPublishable(row, docs, categories)
+  expect(reason(item(1, {}, { site_meta: undefined, text: "" }))).toBe(
+    "还没有成稿"
+  )
+  expect(reason(item(1, {}, { target_channel: undefined }))).toBe(
+    "请先选读者站栏目"
+  )
+  expect(reason(item(1, {}, { target_channel: "daily" }))).toBe(
+    "发布信息不完整：请选择期刊日期"
+  )
+  expect(
+    reason(item(1), [doc(1, { published_at: "2026-12-22T00:00:00Z" })])
+  ).toBe("已在读者站上线")
+  // The stale channel stored with the text must not win over what the list shows.
+  const followed = {
+    ...item(1, { channel: "analysis" }, { target_channel: undefined }),
+    category_id: 7,
+  }
+  expect(reason(followed)).toMatchObject({ meta: { channel: "case" } })
 })

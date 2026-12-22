@@ -80,8 +80,8 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CategorySelect } from "@/components/source-categories/category-select"
-import { ChannelSelect } from "@/components/source-categories/channel-select"
 import { WorkItemForm } from "@/components/work-items/work-item-form"
+import { WorkItemStatusBadge } from "@/components/work-items/work-item-status-badge"
 import { WorkItemStepper } from "@/components/work-items/work-item-stepper"
 import {
   exportMarkdown,
@@ -91,7 +91,6 @@ import {
 } from "@/contracts/content"
 import {
   briefExtras,
-  workItemChannel,
   intakeSourceLabels,
   workItemFormValues,
   workItemKindLabels,
@@ -101,7 +100,7 @@ import {
 } from "@/contracts/work-item"
 import { downloadText, useContentAction } from "@/hooks/use-content-action"
 import { useDocumentDraftJobs } from "@/hooks/use-document-draft-jobs"
-import { categoryChannel, channelLabel, suggestChannel } from "@/lib/site-channel"
+import { suggestChannel } from "@/lib/site-channel"
 import { siteArticleUrl } from "@/lib/site-url"
 import { deriveWorkItemWorkflow } from "@/lib/work-item-workflow"
 import { enqueueContentDraftJob } from "@/services/agent-job-service"
@@ -117,7 +116,6 @@ import {
   listWorkItemDocuments,
   listWorkItemInputs,
   setWorkItemCategory,
-  setWorkItemChannel,
   setWorkItemStatus,
   updateWorkItem,
 } from "@/services/work-item-service"
@@ -212,9 +210,6 @@ export function WorkItemDetailPage() {
   })
 
   const categoryList = categories.data ?? []
-  const defaultChannel = channelLabel(
-    categoryChannel(categoryList, item.category_id)
-  )
   const extras = briefExtras(item.brief)
   const briefText = typeof item.brief.text === "string" ? item.brief.text : ""
   const availablePlatforms = platformKeys.filter(
@@ -356,28 +351,16 @@ export function WorkItemDetailPage() {
           </div>
           {/* 写稿、审核、发布前都可以改 */}
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span>分类</span>
+            <span>发到</span>
             <CategorySelect
-              className="h-8 w-40 text-foreground"
-              ariaLabel="事项分类"
+              className="w-52 text-foreground"
+              ariaLabel="读者站栏目"
+              allOptionLabel="待定"
               categories={categoryList}
               value={item.category_id}
               disabled={!canManage || busy}
               onChange={(id) =>
-                void run(() => setWorkItemCategory(item, id), "分类已更新")
-              }
-            />
-            <span>发到</span>
-            <ChannelSelect
-              className="w-48 text-foreground"
-              ariaLabel="读者站栏目"
-              emptyLabel={
-                defaultChannel ? `跟随分类（${defaultChannel}）` : "待选栏目"
-              }
-              value={workItemChannel(item)}
-              disabled={!canManage || busy}
-              onChange={(channel) =>
-                void run(() => setWorkItemChannel(item, channel), "栏目已更新")
+                void run(() => setWorkItemCategory(item, id), "栏目已更新")
               }
             />
           </div>
@@ -403,9 +386,7 @@ export function WorkItemDetailPage() {
               </SelectContent>
             </Select>
           ) : (
-            <Badge variant="outline">
-              {workItemStatusLabels[item.status]}
-            </Badge>
+            <WorkItemStatusBadge status={item.status} />
           )}
 
           <DropdownMenu>
@@ -645,8 +626,7 @@ export function WorkItemDetailPage() {
                         selected.published_revision != null ||
                         Boolean(selected.published_url) ? (
                           <SitePublishPanel
-                            chosenChannel={workItemChannel(item)}
-                            suggestedChannel={suggestChannel(categoryList, item)}
+                            chosenChannel={suggestChannel(categoryList, item)}
                             document={selected}
                             canRequest={canManage}
                             canPublish={canPublish}

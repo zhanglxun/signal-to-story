@@ -4,7 +4,9 @@ import {
   sitePublishMetaSchema,
   type SitePublishMeta,
 } from "@/contracts/site-publish"
-import type { WorkItem } from "@/contracts/work-item"
+import type { SourceCategory } from "@/contracts/source-category"
+import { workItemStatusLabels, type WorkItem } from "@/contracts/work-item"
+import { suggestChannel } from "@/lib/site-channel"
 import {
   approveDocumentDirectly,
   saveDocument,
@@ -29,36 +31,55 @@ const dropEmpty = (value: unknown) =>
     ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== ""))
     : value
 
+const masterOf = (item: WorkItem, documents: readonly ContentDocument[]) =>
+  documents.find((d) => d.work_item_id === item.id && d.platform === "master")
+
+/** 能直接「审核通过并发布」就返回成稿，否则返回给人看的原因。 */
+export function checkPublishable(
+  item: WorkItem,
+  documents: readonly ContentDocument[],
+  categories: readonly SourceCategory[]
+): PreparedItem | string {
+  const { site_meta, slug, text } = item.brief
+  const document = masterOf(item, documents)
+  if (document && isLiveOnSite(document)) return "已在读者站上线"
+  if (item.status === "done" || item.status === "dropped")
+    return `事项${workItemStatusLabels[item.status]}，要发布请先设为待写稿`
+  // A reviewed document wins over the text the item was collected with.
+  const body = document?.body.trim()
+    ? document.body
+    : typeof text === "string"
+      ? text
+      : ""
+  if (!site_meta || typeof site_meta !== "object")
+    return document?.body.trim()
+      ? "还没有摘要等发布信息，请到详情页发布"
+      : "还没有成稿"
+  if (!body.trim()) return "还没有成稿"
+  const channel = suggestChannel(categories, item)
+  if (!channel) return "请先选读者站栏目"
+  const raw = site_meta as Record<string, unknown>
+  const parsed = sitePublishMetaSchema.safeParse({
+    tags: [],
+    related_ids: [],
+    ...raw,
+    slug,
+    channel,
+    media: Array.isArray(raw.media) ? raw.media.map(dropEmpty) : [],
+  })
+  return parsed.success
+    ? { item, document, body, meta: parsed.data }
+    : `发布信息不完整：${parsed.error.issues[0].message}`
+}
+
 export function preparedItems(
   items: readonly WorkItem[],
-  documents: readonly ContentDocument[]
+  documents: readonly ContentDocument[],
+  categories: readonly SourceCategory[]
 ): PreparedItem[] {
   return items.flatMap((item) => {
-    const { site_meta, slug, text, target_channel } = item.brief
-    if (item.status === "done" || item.status === "dropped") return []
-    if (!site_meta || typeof site_meta !== "object") return []
-    const document = documents.find(
-      (d) => d.work_item_id === item.id && d.platform === "master"
-    )
-    if (document && isLiveOnSite(document)) return []
-    const raw = site_meta as Record<string, unknown>
-    const parsed = sitePublishMetaSchema.safeParse({
-      tags: [],
-      related_ids: [],
-      ...raw,
-      slug,
-      channel: target_channel ?? raw.channel,
-      media: Array.isArray(raw.media) ? raw.media.map(dropEmpty) : [],
-    })
-    // A reviewed document wins over the text the item was collected with.
-    const body = document?.body.trim()
-      ? document.body
-      : typeof text === "string"
-        ? text
-        : ""
-    return parsed.success && body.trim()
-      ? [{ item, document, body, meta: parsed.data }]
-      : []
+    const result = checkPublishable(item, documents, categories)
+    return typeof result === "string" ? [] : [result]
   })
 }
 

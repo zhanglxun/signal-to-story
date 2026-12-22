@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/empty"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { platforms, statusLabels } from "@/contracts/content"
-import { workItemStatusLabels } from "@/contracts/work-item"
+import { WorkItemStatusBadge } from "@/components/work-items/work-item-status-badge"
 import { useContentData } from "@/hooks/use-content-data"
 import { listReviewQueueItems } from "@/lib/work-item-workflow"
 
@@ -233,7 +233,7 @@ export function ContentOverviewPage({
                     {p.title}
                   </Link>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Badge>{workItemStatusLabels[p.status]}</Badge>
+                    <WorkItemStatusBadge status={p.status} />
                     {!docs.length && (
                       <Badge variant="outline">等待创建母稿</Badge>
                     )}

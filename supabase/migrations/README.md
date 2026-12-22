@@ -12,3 +12,4 @@
 - `20261127100000_chat_runtime_catalog.sql`（DB3b，上线第 6 批）：Chat 回合串行 / 幂等 / `reply_to_message_id`、`chat_messages.parts / status`、`chat_sessions.runtime_config`、`send_chat_message` 扩参与 `regenerate_chat_turn`、`node_chat_context`、`node_append_chat_message`（`p_parts / p_status / p_finish / p_title`）、`runner_nodes.capabilities` 与 `node_report_capabilities`、`node_claim` 按 `target_node_id` 过滤、`node_claim_job`、未认领回合 10 分钟过期、`chat_messages` 加入 Realtime 发布。
 - `20261221091119_site_channel_metadata.sql`：扩展读者站发布元数据，并校验审批中的展示信息。沿用 published_meta，不回填历史快照。
 - `20261222060604_item_flow.sql`：`source_categories.default_channel`、`work_items.status` 增加 `ready` 并跟随母稿、发布必选栏目、`cover_image` 任务与公开桶 `site-covers`。会回填默认栏目和状态明确的旧事项。
+- `20261222103548_source_category_three_levels.sql`：`source_categories` 从最多两层放宽到三层（菜单分组 → 栏目 → 子类）。只改校验函数，不含数据。

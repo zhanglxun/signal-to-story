@@ -9,11 +9,15 @@ React 19、TypeScript strict、Vite、React Router 7、Tailwind CSS 4、TanStack
 ## 2. 规则
 
 1. 只用一套组件库。基础控件全部来自 `src/components/ui/`（shadcn 源码分发），不要重复造 Button、Card、Sheet、Table。
-2. 颜色只用语义变量（background、foreground、card、muted、primary、accent、destructive、border、ring），页面里不散写品牌色或状态色。
+2. 颜色只用语义变量（background、foreground、card、muted、primary、accent、destructive、border、ring），页面里不散写品牌色或状态色。事项状态的颜色是 `index.css` 里的 `--status-*` 变量。
 3. 导航最多两级。
 4. 页面保持精简；数据访问放在 service 层。0.5 起按模块放在 `src/modules/<域>/services`。
 5. **同一种交互全项目只有一个实现**，已有共享组件就必须复用。清单：
-   - 分类层级下拉一律使用 `CategorySelect`（`components/source-categories/category-select.tsx`）。直接传扁平的分类数组即可，由组件自己建树和缩进。唯一的例外是「选择上级分类」，因为只能选顶级分类，用 `NativeSelect` 就够了。
+   - 分类层级下拉一律使用 `CategorySelect`（`components/source-categories/category-select.tsx`）。直接传扁平的分类数组即可，由组件自己建树和缩进。菜单分组只作标题，不能选。唯一的例外是「选择上级分类」，它要能选分组，用 `NativeSelect`。
+   - `ChannelSelect` 只用于「栏目分类」页，设置某个栏目对应哪个读者站页面；给内容归类一律用 `CategorySelect`。
+   - 事项状态徽标一律使用 `WorkItemStatusBadge`，封面缩略图使用 `WorkItemCover`（均在 `components/work-items/`）。
+   - 数据表格按 shadcn Data Table 的写法：首列复选框（表头选本页，半选用 `indeterminate`，选中行加 `data-state="selected"`），行内操作收进一个 `ghost` + `icon` 的「⋯」菜单，不可逆或负面操作用 `variant="destructive"`。
+   - 按钮只用 `Button` 自带的 `variant` / `size`；按钮里的图标加 `data-icon="inline-start"` 或 `"inline-end"`，不手写图标尺寸；链接形按钮用 `buttonVariants`。
 6. 更新 shadcn 组件前先运行 `npx shadcn@latest info`，逐个组件更新；`--overwrite` 会覆盖本地改动，执行前先看差异。
 
 ## 3. 已知的坑：Base UI `Select` 必须传 `items`

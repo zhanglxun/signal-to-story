@@ -11,7 +11,7 @@
 菜单以[读者站 README](../../sense-site/README.md#菜单结构2026-12-22-定稿) 为准。真实模式通过 `npm run dev:live` 和 `npm run build` 启用。首页 `/`、全部内容 `/explore`、搜索 `/search`、栏目 `/browse/:code`、内容 `/content/:slug`。离线样例与真实模式隔离，真实接口报错不会回退到样例。
 
 - [栏目字典](../../sense-console/src/config/site-channels.json)按编码保存名称、分组、布局、顺序与是否启用（`enabled`）。停用的栏目不进菜单、后台不能新选，已发布的旧稿仍可打开。两端独立构建，更新后同步到 [读者站副本](../../sense-site/src/config/site-channels.json)。根测试校验两份配置与 D1 编码列表。改名称或顺序无需迁移；增加合法编码需新迁移并更新对应校验。
-- 分类的默认栏目存 `source_categories.default_channel`，在后台「来源分类」页维护，子分类沿用上级。事项的 `brief.target_channel` 优先。没有栏目不能发布（数据库拦截）。已发布稿件页可筛选未归类内容。
+- 内容分类只有一套，存 `source_categories`，三层：菜单分组 → 栏目（`default_channel` 为编码）→ 子类，在后台「栏目分类」页维护。读者站菜单暂时仍读 `site-channels.json`，未读这张表。没有栏目不能发布（数据库拦截）。已发布稿件页可筛选未归类内容。
 - [首页配置](../../sense-site/src/config/home.json)的 headline、featured、topics、hidden 分别为有序候选头条、优先显示、专题和首页隐藏的已发布文档 UUID 列表。前三项合计最多配置 30 个不同 ID。空配置自动使用最新内容、最近一期日报与最新专题。每次修改配置需重新构建。隐藏不等同于下线。
 - 日报和周报在发布时填写期刊日期，关联内容按编辑顺序显示。专题采用同一关联机制。详情批量读取当前仍可见的关联稿件。旧稿保留原地址和全部内容入口，未归类的视频与教程可按原格式展示。没有自动重发或批量改稿。
 

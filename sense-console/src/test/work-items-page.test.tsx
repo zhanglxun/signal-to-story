@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 import { WorkItemsPage } from "@/pages/work-items-page"
 
 const mockSetCategory = vi.fn().mockResolvedValue({})
+const mockSetStatus = vi.fn().mockResolvedValue({})
 vi.mock("@/services/intake-service", () => ({
   listInbox: vi.fn().mockResolvedValue({ events: [], totalCount: 3 }),
 }))
@@ -90,7 +91,7 @@ vi.mock("@/services/source-category-service", () => ({
 vi.mock("@/services/work-item-service", () => ({
   createWorkItem: (...args: unknown[]) => mockCreateWorkItem(...args),
   updateWorkItem: vi.fn(),
-  setWorkItemStatus: vi.fn(),
+  setWorkItemStatus: (...args: unknown[]) => mockSetStatus(...args),
   setWorkItemCategory: (...args: unknown[]) => mockSetCategory(...args),
 }))
 
@@ -115,9 +116,8 @@ describe("WorkItemsPage table & dialogs", () => {
     ).toBeInTheDocument()
     expect(screen.getByRole("table")).toBeInTheDocument()
     expect(screen.getByText("企业 Agent 落地复盘")).toBeInTheDocument()
-    expect(await screen.findByText("AI 工程")).toBeInTheDocument()
-    expect(screen.getByText("1 份 · 1 已通过")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "查看" })).toBeInTheDocument()
+    expect(screen.getByText("稿件已通过")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "企业 Agent 落地复盘" })).toHaveAttribute("href", "/work-items/w-1")
 
     // Open create dialog from top-right button
     await user.click(screen.getByRole("button", { name: "新建事项" }))
@@ -141,13 +141,25 @@ describe("WorkItemsPage table & dialogs", () => {
     expect(screen.queryByText("企业 Agent 落地复盘")).not.toBeInTheDocument()
   })
 
-  it("changes the category in place and shows the channel it leads to", async () => {
+  it("shows the channel the item goes to and changes it in place", async () => {
     const user = userEvent.setup()
     renderWorkItems()
-    expect(await screen.findByText("教程课程")).toBeInTheDocument()
-    await user.click(screen.getByRole("combobox", { name: "企业 Agent 落地复盘 的分类" }))
+    expect(await screen.findByText("AI 工程")).toBeInTheDocument()
+    await user.click(screen.getByRole("combobox", { name: "企业 Agent 落地复盘 的读者站栏目" }))
     await user.click(await screen.findByRole("option", { name: "模型研究" }))
     expect(mockSetCategory).toHaveBeenCalledWith(expect.objectContaining({ id: "w-1" }), 11)
+  })
+
+  it("acts only on the rows that are ticked", async () => {
+    const user = userEvent.setup()
+    renderWorkItems()
+    const changeStatus = await screen.findByRole("button", { name: "改状态" })
+    expect(changeStatus).toBeDisabled()
+    await user.click(screen.getByRole("checkbox", { name: "选择 企业 Agent 落地复盘" }))
+    expect(screen.getByText("已选 1 / 1 条")).toBeInTheDocument()
+    await user.click(changeStatus)
+    await user.click(await screen.findByRole("menuitem", { name: "设为已完成" }))
+    expect(mockSetStatus).toHaveBeenCalledWith(expect.objectContaining({ id: "w-1" }), "done")
   })
 
   it("groups the statuses into stages that never overlap", async () => {

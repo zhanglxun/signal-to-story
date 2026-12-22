@@ -1,10 +1,9 @@
 import { useState } from "react"
-import { RocketIcon } from "lucide-react"
+import { toast } from "sonner"
 
 import { MarkdownPreview } from "@/components/content/markdown-preview"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -13,99 +12,96 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Spinner } from "@/components/ui/spinner"
+import { WorkItemCover } from "@/components/work-items/work-item-cover"
 import type { ContentDocument } from "@/contracts/content"
+import type { SourceCategory } from "@/contracts/source-category"
+import type { WorkItem } from "@/contracts/work-item"
 import { useContentAction } from "@/hooks/use-content-action"
 import { channelLabel } from "@/lib/site-channel"
+import { workItemCover } from "@/lib/work-item-cover"
 import {
+  checkPublishable,
   publishPrepared,
   type PreparedItem,
 } from "@/services/bulk-publish-service"
 
+/** 发布前的最后确认：只处理在事项列表里勾选的条目。 */
 export function BulkPublishDialog({
-  prepared,
+  items,
   documents,
+  categories,
+  onClose,
 }: {
-  prepared: PreparedItem[]
+  items: readonly WorkItem[]
   documents: ContentDocument[]
+  categories: SourceCategory[]
+  onClose: () => void
 }) {
-  const [open, setOpen] = useState(false)
-  const [picked, setPicked] = useState<string[]>([])
   const [reading, setReading] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  // Rows published from this dialog: done, so they are not listed as "not published".
+  const [published, setPublished] = useState<string[]>([])
   const [progress, setProgress] = useState<number | null>(null)
   const { busy, run } = useContentAction()
-  // Published rows leave the list after the refresh, so only count what is still here.
-  const selected = prepared.filter((p) => picked.includes(p.item.id))
-  const all = selected.length === prepared.length && prepared.length > 0
+
+  const ready: PreparedItem[] = []
+  const blocked: { item: WorkItem; reason: string }[] = []
+  for (const item of items) {
+    if (published.includes(item.id)) continue
+    const result = checkPublishable(item, documents, categories)
+    if (typeof result === "string") blocked.push({ item, reason: result })
+    else ready.push(result)
+  }
 
   async function publish() {
     setErrors({})
     setProgress(0)
     const failed: Record<string, string> = {}
-    await run(async () => {
-      await publishPrepared(selected, documents, (result) => {
+    const total = ready.length
+    const ok = await run(async () => {
+      await publishPrepared(ready, documents, (result) => {
         if (result.error) failed[result.id] = result.error
         setProgress((n) => (n ?? 0) + 1)
       })
-    }, "批量发布已执行完")
+    }, null)
     setErrors(failed)
-    setPicked(Object.keys(failed))
+    setPublished((now) => [
+      ...now,
+      ...ready.map((p) => p.item.id).filter((id) => !failed[id]),
+    ])
     setProgress(null)
+    if (!ok) return
+    const failedCount = Object.keys(failed).length
+    if (failedCount) {
+      toast.warning(
+        `已发布 ${total - failedCount} 条，${failedCount} 条没有发布，原因见列表`
+      )
+    } else {
+      toast.success(`已发布 ${total} 条，刷新读者站即可看到`)
+      onClose()
+    }
   }
 
   return (
-    <>
-      <Button
-        variant="outline"
-        onClick={() => setOpen(true)}
-        disabled={!prepared.length && !open}
-      >
-        <RocketIcon className="size-4" />
-        批量发布 {prepared.length}
-      </Button>
-      <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
-        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>批量发布到读者站</DialogTitle>
-            <DialogDescription>
-              这些事项已有成稿。点标题可展开正文核对；你勾选并确认后，系统以你的身份审核通过并发布。
-              日报和专题只会关联已上线的文章。
-            </DialogDescription>
-          </DialogHeader>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={all}
-              indeterminate={selected.length > 0 && !all}
-              disabled={busy || !prepared.length}
-              onCheckedChange={(on) =>
-                setPicked(on ? prepared.map((p) => p.item.id) : [])
-              }
-            />
-            全选（已选 {selected.length} / {prepared.length}）
-          </label>
-          <ul className="min-h-0 flex-1 divide-y overflow-y-auto rounded-md border">
-            {!prepared.length && (
-              <li className="p-6 text-center text-sm text-muted-foreground">
-                没有等待批量发布的成稿
-              </li>
-            )}
-            {prepared.map(({ item, meta, body }) => (
-              <li key={item.id} className="space-y-2 p-3">
+    <Dialog open onOpenChange={(next) => !next && !busy && onClose()}>
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>审核并发布 {ready.length} 条到读者站</DialogTitle>
+          <DialogDescription>
+            点标题可展开正文核对。确认后以你的身份审核通过并发布；日报和专题只会关联已上线的文章。
+          </DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto rounded-md border">
+          <ul className="divide-y">
+            {ready.map(({ item, meta, body }) => (
+              <li key={item.id} className="space-y-3 p-3">
                 <div className="flex items-start gap-3">
-                  <Checkbox
-                    className="mt-1"
-                    aria-label={`选择 ${item.title}`}
-                    checked={picked.includes(item.id)}
-                    disabled={busy}
-                    onCheckedChange={(on) =>
-                      setPicked((ids) =>
-                        on
-                          ? [...ids, item.id]
-                          : ids.filter((id) => id !== item.id)
-                      )
-                    }
+                  <WorkItemCover
+                    url={workItemCover(item)}
+                    className="w-20 sm:w-28"
                   />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <button
                       type="button"
                       className="text-left text-sm font-medium hover:underline"
@@ -116,16 +112,18 @@ export function BulkPublishDialog({
                     >
                       {item.title}
                     </button>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                    <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
                       {meta.summary}
                     </p>
+                    <Badge variant="outline">
+                      {channelLabel(meta.channel)}
+                    </Badge>
                     {errors[item.id] && (
                       <p role="alert" className="text-xs text-destructive">
                         未发布：{errors[item.id]}
                       </p>
                     )}
                   </div>
-                  <Badge variant="outline">{channelLabel(meta.channel)}</Badge>
                 </div>
                 {reading === item.id && (
                   <div className="rounded-md bg-muted/40 p-4">
@@ -135,25 +133,36 @@ export function BulkPublishDialog({
               </li>
             ))}
           </ul>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setOpen(false)}
-            >
-              关闭
-            </Button>
-            <Button
-              disabled={busy || !selected.length}
-              onClick={() => void publish()}
-            >
-              {progress === null
-                ? `审核通过并发布 ${selected.length} 条`
-                : `正在发布 ${progress} / ${selected.length}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+          {blocked.length > 0 && (
+            <div className="border-t bg-muted/40 p-3 text-sm first:border-t-0">
+              <p className="font-medium">
+                以下 {blocked.length} 条这次不会发布
+              </p>
+              <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                {blocked.map(({ item, reason }) => (
+                  <li key={item.id}>
+                    {item.title}：{reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={onClose}>
+            取消
+          </Button>
+          <Button
+            disabled={busy || !ready.length}
+            onClick={() => void publish()}
+          >
+            {progress !== null && <Spinner data-icon="inline-start" />}
+            {progress === null
+              ? `审核通过并发布 ${ready.length} 条`
+              : `正在发布 ${progress} 条`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

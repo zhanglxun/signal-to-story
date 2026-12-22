@@ -179,7 +179,6 @@ describe("ContentOverviewPage Review Center (unified queue)", () => {
     renderDetail()
     const [link] = await screen.findAllByText("在读者站查看")
     expect(link.closest("a")).toHaveAttribute("href", "http://127.0.0.1:5197/content/roi")
-    expect(screen.getByRole("combobox", { name: "事项分类" })).toBeEnabled()
     expect(screen.getByRole("combobox", { name: "读者站栏目" })).toBeEnabled()
   })
 })

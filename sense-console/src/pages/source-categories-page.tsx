@@ -25,7 +25,7 @@ function DefaultChannelSelect({ category, parent, canManage }: { category: Sourc
     mutationFn: (channel: string | null) => setCategoryDefaultChannel(category, channel),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["source-categories"] })
-      toast.success(`「${category.name}」的默认栏目已更新`)
+      toast.success(`「${category.name}」对应的页面已更新`)
     },
     onError: (error) => toast.error(error.message),
   })
@@ -33,7 +33,7 @@ function DefaultChannelSelect({ category, parent, canManage }: { category: Sourc
   return (
     <ChannelSelect
       className="w-44"
-      ariaLabel={`${category.name} 的默认栏目`}
+      ariaLabel={`${category.name} 对应的读者站页面`}
       emptyLabel={inherited ? `沿用上级（${inherited}）` : "未设置"}
       value={category.defaultChannel}
       disabled={!canManage || mutation.isPending}
@@ -53,45 +53,47 @@ function CategoryRow({
   category,
   organizationId,
   canManage,
-  topLevelCategories,
-  allowAddChild = false,
-  indent = false,
+  categories,
+  level,
 }: {
   category: SourceCategory
   organizationId: string
   canManage: boolean
-  topLevelCategories: SourceCategory[]
-  allowAddChild?: boolean
-  indent?: boolean
+  categories: SourceCategory[]
+  /** 1 菜单分组，2 读者站栏目，3 子类 */
+  level: number
 }) {
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 py-2 ${indent ? "pl-9" : ""}`}>
+    <div className="flex flex-wrap items-center justify-between gap-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
-        <CategoryIcon category={category} />
-        <span className="truncate font-medium">{category.name}</span>
+        {level > 1 && <CategoryIcon category={category} />}
+        <span className={`truncate ${level < 3 ? "font-medium" : ""}`}>{category.name}</span>
         <Badge variant={category.isActive ? "outline" : "secondary"}>{category.isActive ? "启用" : "禁用"}</Badge>
         <span className="text-xs text-muted-foreground">排序 {category.sortOrder}</span>
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <span className="hidden text-xs text-muted-foreground sm:inline">默认栏目</span>
-        <DefaultChannelSelect
-          category={category}
-          parent={topLevelCategories.find((parent) => parent.id === category.parentId)}
-          canManage={canManage}
-        />
+        {/* 分组只是菜单小标题，子类跟随栏目；只有栏目这一层对应读者站页面。 */}
+        {(level === 2 || category.defaultChannel) && (<>
+          <span className="hidden text-xs text-muted-foreground sm:inline">对应页面</span>
+          <DefaultChannelSelect
+            category={category}
+            parent={categories.find((parent) => parent.id === category.parentId)}
+            canManage={canManage}
+          />
+        </>)}
         {canManage && (<>
-          {allowAddChild && (
+          {level < 3 && (
             <SourceCategoryDialog
               organizationId={organizationId}
-              topLevelCategories={topLevelCategories}
+              categories={categories}
               defaultParentId={category.id}
-              trigger={<Button variant="ghost" size="icon-sm" aria-label={`为 ${category.name} 新增子分类`}><PlusIcon /></Button>}
+              trigger={<Button variant="ghost" size="icon-sm" aria-label={`为 ${category.name} 新增${level === 1 ? "栏目" : "子类"}`}><PlusIcon /></Button>}
             />
           )}
           <SourceCategoryDialog
             organizationId={organizationId}
             category={category}
-            topLevelCategories={topLevelCategories}
+            categories={categories}
             trigger={<Button variant="ghost" size="icon-sm" aria-label={`编辑 ${category.name}`}><PencilIcon /></Button>}
           />
           <ConfirmDeleteDialog
@@ -108,34 +110,26 @@ function CategoryRow({
   )
 }
 
-function CategoryTreeNode({ node, organizationId, canManage, topLevelCategories }: {
+function CategoryTreeNode({ node, level = 1, ...rest }: {
   node: SourceCategoryNode
+  level?: number
   organizationId: string
   canManage: boolean
-  topLevelCategories: SourceCategory[]
+  categories: SourceCategory[]
 }) {
-  if (node.children.length === 0) {
-    return (
-      <div className="border-b last:border-b-0">
-        <CategoryRow category={node} organizationId={organizationId} canManage={canManage} topLevelCategories={topLevelCategories} allowAddChild />
-      </div>
-    )
-  }
-
+  const row = <CategoryRow category={node} level={level} {...rest} />
+  const edge = level === 1 ? "border-b last:border-b-0" : ""
+  if (node.children.length === 0) return <div className={`${edge} pl-8`}>{row}</div>
   return (
-    <Collapsible defaultOpen className="border-b last:border-b-0">
+    <Collapsible defaultOpen className={edge}>
       <div className="flex items-center gap-1">
         <CollapsibleTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`展开/收起 ${node.name}`} className="group/category-trigger" />}>
-          <ChevronRightIcon className="size-4 transition-transform group-aria-expanded/category-trigger:rotate-90" />
+          <ChevronRightIcon className="transition-transform group-aria-expanded/category-trigger:rotate-90" />
         </CollapsibleTrigger>
-        <div className="flex-1">
-          <CategoryRow category={node} organizationId={organizationId} canManage={canManage} topLevelCategories={topLevelCategories} allowAddChild />
-        </div>
+        <div className="min-w-0 flex-1">{row}</div>
       </div>
-      <CollapsibleContent>
-        {node.children.map((child) => (
-          <CategoryRow key={child.id} category={child} organizationId={organizationId} canManage={canManage} topLevelCategories={topLevelCategories} indent />
-        ))}
+      <CollapsibleContent className="pl-6">
+        {node.children.map((child) => <CategoryTreeNode key={child.id} node={child} level={level + 1} {...rest} />)}
       </CollapsibleContent>
     </Collapsible>
   )
@@ -152,25 +146,23 @@ export function SourceCategoriesPage() {
     enabled: Boolean(organizationId),
   })
 
-  if (workspaceQuery.isLoading) return <p className="text-sm text-muted-foreground">正在加载来源分类…</p>
-  if (workspaceQuery.isError) return <Alert variant="destructive"><AlertTitle>无法加载来源分类</AlertTitle><AlertDescription>{workspaceQuery.error.message}</AlertDescription></Alert>
+  if (workspaceQuery.isLoading) return <p className="text-sm text-muted-foreground">正在加载栏目分类…</p>
+  if (workspaceQuery.isError) return <Alert variant="destructive"><AlertTitle>无法加载栏目分类</AlertTitle><AlertDescription>{workspaceQuery.error.message}</AlertDescription></Alert>
   if (!organizationId) return <Alert><AlertTitle>账号尚未加入组织</AlertTitle><AlertDescription>请先完成组织和 Owner 初始化。</AlertDescription></Alert>
 
   const categories = categoriesQuery.data ?? []
   const tree = buildSourceCategoryTree(categories)
-  const topLevelCategories = categories.filter((category) => category.parentId === null)
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Source taxonomy"
-        title="来源分类"
-        description="收集和事项都用这套分类。每行右侧可直接选「默认栏目」：这个分类的稿件默认发到读者站的哪个栏目，发布前仍可改。"
+        title="栏目分类"
+        description="收集和事项都用这一套，与读者站菜单一致：菜单分组 → 栏目 → 子类。内容归到栏目或子类，就发到对应的读者站页面。"
         actions={canManage && (
           <SourceCategoryDialog
             organizationId={organizationId}
-            topLevelCategories={topLevelCategories}
-            trigger={<Button><PlusIcon />新建顶级分类</Button>}
+            categories={categories}
+            trigger={<Button><PlusIcon />新建分组</Button>}
           />
         )}
       />
@@ -183,7 +175,7 @@ export function SourceCategoriesPage() {
           <EmptyHeader>
             <EmptyMedia variant="icon"><FolderTreeIcon /></EmptyMedia>
             <EmptyTitle>还没有分类</EmptyTitle>
-            <EmptyDescription>从新建第一个顶级分类开始。</EmptyDescription>
+            <EmptyDescription>从新建第一个菜单分组开始。</EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
@@ -197,7 +189,7 @@ export function SourceCategoriesPage() {
                 node={node}
                 organizationId={organizationId}
                 canManage={canManage}
-                topLevelCategories={topLevelCategories}
+                categories={categories}
               />
             ))}
           </CardContent>

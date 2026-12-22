@@ -54,10 +54,8 @@ const stepHint = {
  * the link of a manual publication elsewhere. The database enforces the Mandate (approval bound to the revision).
  */
 type PanelProps = {
-  /** Channel picked on the item itself; wins over what was published last time. */
+  /** Channel of the category the item is filed under; wins over what was published last time. */
   chosenChannel?: string | null
-  /** Default of the item's category; used when nothing was picked or published. */
-  suggestedChannel?: string
   document: ContentDocument
   canRequest: boolean
   canPublish: boolean
@@ -129,7 +127,6 @@ export function SitePublishPanel(props: PanelProps) {
 }
 function PublishForm({
   chosenChannel,
-  suggestedChannel,
   document,
   canRequest,
   canPublish,
@@ -199,7 +196,6 @@ function PublishForm({
             display.channel ??
             chosenChannel ??
             initial?.channel ??
-            suggestedChannel ??
             "",
         }),
     slug: slug.trim().toLowerCase(),

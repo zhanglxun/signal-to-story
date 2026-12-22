@@ -92,7 +92,7 @@ export async function createSourceCategory(input: CreateSourceCategoryInput): Pr
     .single()
 
   if (error) {
-    if (error.code === "23514") throw new Error("分类最多支持两层：目标上级本身是子分类，或该分类下已有子分类。")
+    if (error.code === "23514") throw new Error("分类最多支持三层：分组 → 栏目 → 子类，请换一个上级分类。")
     throw new Error("分类创建失败，请检查字段和当前账号权限。")
   }
   return mapSourceCategory(data as unknown as SourceCategoryRow)
@@ -117,7 +117,7 @@ export async function updateSourceCategory(input: UpdateSourceCategoryInput): Pr
     .single()
 
   if (error) {
-    if (error.code === "23514") throw new Error("分类最多支持两层：目标上级本身是子分类，或该分类下已有子分类。")
+    if (error.code === "23514") throw new Error("分类最多支持三层：分组 → 栏目 → 子类，请换一个上级分类。")
     throw new Error("分类更新失败，请检查字段和当前账号权限。")
   }
   return mapSourceCategory(data as unknown as SourceCategoryRow)

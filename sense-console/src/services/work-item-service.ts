@@ -39,23 +39,20 @@ async function guardedUpdate(item: Pick<WorkItem, 'id' | 'updated_at'>, patch: R
 /** Optimistic update: fails if the card changed since it was read. Unknown brief keys are preserved. */
 export function updateWorkItem(item: WorkItem, input: WorkItemInput) {
   const value = workItemInputSchema.parse(input)
-  return guardedUpdate(item, { title: value.title, kind: value.kind, category_id: value.category_id, brief: mergeBrief(item.brief, value) })
+  const brief = mergeBrief(item.brief, value)
+  if (value.category_id !== item.category_id) delete brief.target_channel
+  return guardedUpdate(item, { title: value.title, kind: value.kind, category_id: value.category_id, brief })
 }
 
 export function setWorkItemStatus(item: WorkItem, status: WorkItemStatus) {
   return guardedUpdate(item, { status })
 }
 
-/** 分类和栏目在写稿、审核阶段都可以随时改；其他 brief 键保持不变。 */
+/** 归类只选一次：选了栏目或子类，就以它为准，早先单独指定的 target_channel 随之清除。 */
 export function setWorkItemCategory(item: WorkItem, categoryId: number | null) {
-  return guardedUpdate(item, { category_id: categoryId })
-}
-
-export function setWorkItemChannel(item: WorkItem, channel: string | null) {
   const brief: WorkItemBrief = { ...item.brief }
-  if (channel) brief.target_channel = channel
-  else delete brief.target_channel
-  return guardedUpdate(item, { brief })
+  delete brief.target_channel
+  return guardedUpdate(item, { category_id: categoryId, brief })
 }
 
 export async function listWorkItemDocuments(workItemId: string) {

@@ -62,7 +62,7 @@ function renderPanel(
   return render(
     <QueryClientProvider client={client}>
       <SitePublishPanel
-        suggestedChannel="analysis"
+        chosenChannel="analysis"
         document={props.document ?? doc}
         canRequest={props.canRequest ?? true}
         canPublish={props.canPublish ?? true}

@@ -1,7 +1,8 @@
-import { CornerDownRightIcon, FolderIcon, LayersIcon } from "lucide-react"
+import { Fragment } from "react"
+import { CornerDownRightIcon, LayersIcon } from "lucide-react"
 
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { buildSourceCategoryTree, type SourceCategory } from "@/contracts/source-category"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { buildSourceCategoryTree, isCategoryGroup, type SourceCategory, type SourceCategoryNode } from "@/contracts/source-category"
 
 const ALL_VALUE = "__all__"
 
@@ -12,10 +13,9 @@ const ALL_VALUE = "__all__"
  * this instead of hand-rolling another `NativeSelect`/`Select` over the
  * category list. See `docs/conventions/frontend.md` for the rule.
  *
- * Renders each top-level category as a selectable item followed by its
- * children indented underneath, so the two-level hierarchy from
- * `source_categories.parent_id` stays visible in the closed trigger and the
- * open list alike.
+ * Menu groups are plain headings; channels are selectable, with their
+ * subcategories indented underneath. A chosen subcategory shows as
+ * 「栏目 / 子类」 in the closed trigger.
  */
 export function CategorySelect({
   categories,
@@ -46,10 +46,21 @@ export function CategorySelect({
   // category would show its numeric id instead of its name in the trigger.
   const itemLabels: Record<string, string> = {}
   if (allOptionLabel) itemLabels[ALL_VALUE] = allOptionLabel
-  for (const parent of tree) {
-    itemLabels[String(parent.id)] = parent.name
-    for (const child of parent.children) itemLabels[String(child.id)] = child.name
+  const label = (node: SourceCategoryNode, prefix = "") => {
+    itemLabels[String(node.id)] = prefix + node.name
+    for (const child of node.children) label(child, isCategoryGroup(node) ? "" : `${prefix}${node.name} / `)
   }
+  tree.forEach((node) => label(node))
+
+  const option = (node: SourceCategoryNode, nested = false): React.ReactNode => (
+    <Fragment key={node.id}>
+      <SelectItem value={String(node.id)} className={nested ? "pl-7" : undefined}>
+        {nested && <CornerDownRightIcon className="size-3.5 text-muted-foreground" />}
+        {node.name}
+      </SelectItem>
+      {node.children.map((child) => option(child, true))}
+    </Fragment>
+  )
 
   return (
     <Select
@@ -71,18 +82,16 @@ export function CategorySelect({
             {allOptionLabel}
           </SelectItem>
         )}
-        {tree.map((parent) => (
-          <SelectGroup key={parent.id}>
-            <SelectItem value={String(parent.id)}>
-              <FolderIcon className="text-muted-foreground" />
-              {parent.name}
-            </SelectItem>
-            {parent.children.map((child) => (
-              <SelectItem key={child.id} value={String(child.id)} className="pl-7">
-                <CornerDownRightIcon className="size-3.5 text-muted-foreground" />
-                {child.name}
-              </SelectItem>
-            ))}
+        {tree.map((node) => (
+          <SelectGroup key={node.id}>
+            {isCategoryGroup(node) ? (
+              <>
+                <SelectLabel>{node.name}</SelectLabel>
+                {node.children.map((child) => option(child))}
+              </>
+            ) : (
+              option(node)
+            )}
           </SelectGroup>
         ))}
       </SelectContent>

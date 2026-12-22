@@ -29,9 +29,9 @@ export type UpdateSourceCategoryInput = CreateSourceCategoryInput & {
   id: number
 }
 
-/** A `SourceCategory` with its direct children attached, for tree rendering. */
+/** 三层：菜单分组 → 栏目 → 子类。 */
 export type SourceCategoryNode = SourceCategory & {
-  children: SourceCategory[]
+  children: SourceCategoryNode[]
 }
 
 export function buildSourceCategoryTree(categories: SourceCategory[]): SourceCategoryNode[] {
@@ -43,7 +43,18 @@ export function buildSourceCategoryTree(categories: SourceCategory[]): SourceCat
     siblings.push(category)
     byParent.set(category.parentId, siblings)
   }
-  return sorted
-    .filter((category) => category.parentId === null)
-    .map((category) => ({ ...category, children: byParent.get(category.id) ?? [] }))
+  const nest = (category: SourceCategory): SourceCategoryNode => ({
+    ...category,
+    children: (byParent.get(category.id) ?? []).map(nest),
+  })
+  return sorted.filter((category) => category.parentId === null).map(nest)
+}
+
+/** 只有菜单分组不能直接归类：它是顶级、有下级、自己又没有对应栏目。 */
+export const isCategoryGroup = (node: SourceCategoryNode) =>
+  node.parentId === null && !node.defaultChannel && node.children.length > 0
+
+/** 选了栏目，也包含它下面的子类。 */
+export function isInCategory(categories: readonly SourceCategory[], id: number | null, target: number) {
+  return id === target || categories.some((c) => c.id === id && c.parentId === target)
 }
