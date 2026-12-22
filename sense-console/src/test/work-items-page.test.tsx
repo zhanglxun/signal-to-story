@@ -149,4 +149,17 @@ describe("WorkItemsPage table & dialogs", () => {
     await user.click(await screen.findByRole("option", { name: "模型研究" }))
     expect(mockSetCategory).toHaveBeenCalledWith(expect.objectContaining({ id: "w-1" }), 11)
   })
+
+  it("groups the statuses into stages that never overlap", async () => {
+    renderWorkItems()
+    await screen.findByRole("tab", { name: /待整理 3/ })
+    expect(screen.getAllByRole("tab").map((t) => t.textContent?.trim())).toEqual([
+      "待整理 3",
+      "写稿 1",
+      "待审核 0",
+      "待发布 0",
+      "已完成 0",
+      "全部 1",
+    ])
+  })
 })

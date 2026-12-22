@@ -4,8 +4,16 @@ import { z } from 'zod'
 export const workItemStatuses = ['todo', 'doing', 'waiting', 'review', 'ready', 'done', 'dropped'] as const
 export type WorkItemStatus = (typeof workItemStatuses)[number]
 export const workItemStatusLabels: Record<WorkItemStatus, string> = {
-  todo: '待办', doing: '写稿中', waiting: '等你处理', review: '待审核', ready: '待发布', done: '完成', dropped: '放弃',
+  todo: '待写稿', doing: '写稿中', waiting: '等你处理', review: '待审核', ready: '待发布', done: '已完成', dropped: '已放弃',
 }
+/** 列表标签按阶段归并状态，互不重复；已放弃的只在「全部」里。 */
+export const workItemStages = {
+  writing: { label: '写稿', statuses: ['todo', 'doing', 'waiting'] },
+  review: { label: '待审核', statuses: ['review'] },
+  ready: { label: '待发布', statuses: ['ready'] },
+  done: { label: '已完成', statuses: ['done'] },
+} as const satisfies Record<string, { label: string; statuses: readonly WorkItemStatus[] }>
+export type WorkItemStage = keyof typeof workItemStages
 export const workItemKinds = ['article', 'video'] as const
 export type WorkItemKind = (typeof workItemKinds)[number]
 export const workItemKindLabels: Record<WorkItemKind, string> = { article: '图文', video: '视频' }

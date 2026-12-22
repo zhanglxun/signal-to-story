@@ -50,15 +50,17 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { BulkPublishDialog } from "@/components/work-items/bulk-publish-dialog"
 import { WorkItemForm } from "@/components/work-items/work-item-form"
 import {
   workItemFormValues,
   workItemKindLabels,
   workItemKinds,
   workItemStatusLabels,
-  workItemStatuses,
+  workItemStages,
   type WorkItem,
   type WorkItemKind,
+  type WorkItemStage,
   type WorkItemStatus,
 } from "@/contracts/work-item"
 import { channelLabel, suggestChannel } from "@/lib/site-channel"
@@ -67,6 +69,7 @@ import { listInbox } from "@/services/intake-service"
 import { useContentAction } from "@/hooks/use-content-action"
 import { useContentData } from "@/hooks/use-content-data"
 import { usePagination } from "@/hooks/use-pagination"
+import { preparedItems } from "@/services/bulk-publish-service"
 import { getSourceCategories } from "@/services/source-category-service"
 import {
   createWorkItem,
@@ -75,10 +78,16 @@ import {
   updateWorkItem,
 } from "@/services/work-item-service"
 
-type StatusFilter = "open" | "all" | WorkItemStatus
+type StageFilter = WorkItemStage | "all"
 /** 地址栏 ?tab= 记住当前标签；inbox 是还没变成事项的输入。 */
-type Tab = StatusFilter | "inbox"
-const tabs: readonly string[] = ["inbox", "open", "all", ...workItemStatuses]
+type Tab = StageFilter | "inbox"
+const stages = Object.keys(workItemStages) as WorkItemStage[]
+const tabs: readonly string[] = ["inbox", "all", ...stages]
+const inStage = (item: WorkItem, stage: StageFilter) =>
+  stage === "all" ||
+  (workItemStages[stage].statuses as readonly WorkItemStatus[]).includes(
+    item.status
+  )
 const isOpen = (item: WorkItem) =>
   item.status !== "done" && item.status !== "dropped"
 
@@ -103,8 +112,8 @@ export function WorkItemsPage() {
   const [search, setSearch] = useState("")
   const [params, setParams] = useSearchParams()
   const requested = params.get("tab") ?? ""
-  const tab = (tabs.includes(requested) ? requested : "open") as Tab
-  const filter: StatusFilter = tab === "inbox" ? "open" : tab
+  const tab = (tabs.includes(requested) ? requested : "writing") as Tab
+  const filter: StageFilter = tab === "inbox" ? "writing" : tab
   const inboxCount = useQuery({
     queryKey: ["intake-inbox", org, "count"],
     queryFn: async () => (await listInbox(org!, 1, 1)).totalCount,
@@ -121,13 +130,7 @@ export function WorkItemsPage() {
 
   const keyword = search.trim().toLowerCase()
   const filteredItems = workItems
-    .filter((i) =>
-      filter === "all"
-        ? true
-        : filter === "open"
-          ? isOpen(i)
-          : i.status === filter
-    )
+    .filter((i) => inStage(i, filter))
     .filter((i) => (kindFilter === "all" ? true : i.kind === kindFilter))
     .filter((i) =>
       categoryFilter === null ? true : i.category_id === categoryFilter
@@ -162,10 +165,13 @@ export function WorkItemsPage() {
 
   const organizationId = content.workspace.organization.id
   const canManage = Boolean(content.workspace.canManage)
-  const count = (f: StatusFilter) =>
-    workItems.filter(
-      (i) => f === "all" || (f === "open" ? isOpen(i) : i.status === f)
-    ).length
+  const count = (stage: StageFilter) =>
+    workItems.filter((i) => inStage(i, stage)).length
+  const prepared = preparedItems(workItems, documents)
+  const preparedIds = new Set(prepared.map((p) => p.item.id))
+  const canBulkPublish =
+    canManage &&
+    Boolean(content.workspace.canReview && content.workspace.canPublish)
 
   const hasFilters =
     Boolean(search.trim()) || kindFilter !== "all" || categoryFilter !== null
@@ -187,6 +193,9 @@ export function WorkItemsPage() {
               <WorkflowIcon className="size-4" />
               生产流程说明
             </Link>
+            {canBulkPublish && (
+              <BulkPublishDialog prepared={prepared} documents={documents} />
+            )}
             {canManage && (
               <Button onClick={() => setCreateOpen(true)}>
                 <PlusIcon className="size-4" />
@@ -207,10 +216,9 @@ export function WorkItemsPage() {
           <TabsTrigger value="inbox">
             待整理 {inboxCount.data ?? ""}
           </TabsTrigger>
-          <TabsTrigger value="open">进行中 {count("open")}</TabsTrigger>
-          {workItemStatuses.map((s) => (
+          {stages.map((s) => (
             <TabsTrigger key={s} value={s}>
-              {workItemStatusLabels[s]} {count(s)}
+              {workItemStages[s].label} {count(s)}
             </TabsTrigger>
           ))}
           <TabsTrigger value="all">全部 {count("all")}</TabsTrigger>
@@ -382,7 +390,9 @@ export function WorkItemsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
-                          {docs.length} 份 · {approvedCount} 已通过
+                          {!docs.length && preparedIds.has(item.id)
+                            ? "已有成稿，待你核对"
+                            : `${docs.length} 份 · ${approvedCount} 已通过`}
                         </TableCell>
                         <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
                           {dateFormatter.format(new Date(item.updated_at))}
@@ -429,12 +439,12 @@ export function WorkItemsPage() {
                                       onClick={() =>
                                         void run(
                                           () => setWorkItemStatus(item, "todo"),
-                                          "已设为待办"
+                                          "已设为待写稿"
                                         )
                                       }
                                     >
                                       <RotateCcwIcon className="size-4" />
-                                      设为待办
+                                      设为待写稿
                                     </DropdownMenuItem>
                                   )}
                                   {item.status !== "done" && (

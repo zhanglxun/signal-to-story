@@ -8,7 +8,7 @@
 
 ## 2. 页面（导航最多两级）
 
-菜单以[读者站 README](../../sense-site/README.md#菜单结构2026-12-22-定稿) 为准。真实模式通过 `npm run dev:live` 和 `npm run build:live` 启用。首页 `/`、全部内容 `/explore`、搜索 `/search`、栏目 `/browse/:code`、内容 `/content/:slug`。离线样例与真实模式隔离，真实接口报错不会回退到样例。
+菜单以[读者站 README](../../sense-site/README.md#菜单结构2026-12-22-定稿) 为准。真实模式通过 `npm run dev:live` 和 `npm run build` 启用。首页 `/`、全部内容 `/explore`、搜索 `/search`、栏目 `/browse/:code`、内容 `/content/:slug`。离线样例与真实模式隔离，真实接口报错不会回退到样例。
 
 - [栏目字典](../../sense-console/src/config/site-channels.json)按编码保存名称、分组、布局、顺序与是否启用（`enabled`）。停用的栏目不进菜单、后台不能新选，已发布的旧稿仍可打开。两端独立构建，更新后同步到 [读者站副本](../../sense-site/src/config/site-channels.json)。根测试校验两份配置与 D1 编码列表。改名称或顺序无需迁移；增加合法编码需新迁移并更新对应校验。
 - 分类的默认栏目存 `source_categories.default_channel`，在后台「来源分类」页维护，子分类沿用上级。事项的 `brief.target_channel` 优先。没有栏目不能发布（数据库拦截）。已发布稿件页可筛选未归类内容。

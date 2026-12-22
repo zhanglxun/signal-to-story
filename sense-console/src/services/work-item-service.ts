@@ -64,7 +64,7 @@ export async function listWorkItemDocuments(workItemId: string) {
 }
 
 /** New documents belong to a work item (never project_id). A platform copy starts from the master's text. */
-export async function createWorkItemDocument(item: Pick<WorkItem, 'id' | 'organization_id' | 'title'>, platform: Platform | 'master', source?: ContentDocument) {
+export async function createWorkItemDocument(item: Pick<WorkItem, 'id' | 'organization_id' | 'title'>, platform: Platform | 'master', source?: Pick<ContentDocument, 'title' | 'body'>) {
   const { data, error } = await db().from('content_documents').insert({
     organization_id: item.organization_id, work_item_id: item.id, platform,
     title: source?.title ?? item.title, body: source?.body ?? '',

@@ -20,7 +20,7 @@ services:
       args:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
         VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
-        VITE_SITE_SLUG: ${VITE_SITE_SLUG:-signal-to-story}
+        VITE_SITE_ORGANIZATION_ID: ${VITE_SITE_ORGANIZATION_ID:-}
     ports:
       - "${SITE_PORT:-4174}:80"
     restart: unless-stopped

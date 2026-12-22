@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build --mode live",
+    "build:demo": "tsc -b && vite build --mode demo --outDir dist-demo",
+    "deploy": "npm run build && npx wrangler@4 deploy",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -13,8 +15,7 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "dev:live": "vite --mode live",
-    "dev:preview": "vite --mode preview",
-    "build:live": "tsc -b && vite build --mode live"
+    "dev:preview": "vite --mode preview"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

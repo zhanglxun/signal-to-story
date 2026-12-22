@@ -474,7 +474,7 @@ export function WorkItemDetailPage() {
                       onClick={() =>
                         void run(
                           () => setWorkItemStatus(item, "todo"),
-                          "已恢复为待办"
+                          "已恢复为待写稿"
                         )
                       }
                     >

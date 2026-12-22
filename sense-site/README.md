@@ -33,10 +33,10 @@
 ```bash
 npm install
 npm run dev             # 本地离线 JSON 原型，无需 .env.local
-npm run typecheck && npm run lint && npm run test && npm run build
+npm run typecheck && npm run lint && npm run test
 ```
 
-默认使用离线样例。菜单调整见上一节，样例内容在 [site.json](src/reader/site.json)。离线问答、会员、订阅和联系表单只做演示，禁止用该构建代替线上站点。
+默认使用离线样例。菜单调整见上一节，样例内容在 [site.json](src/reader/site.json)。离线问答、会员、订阅和联系表单只做演示，不能上线。
 
 ## 真实发布数据
 
@@ -44,14 +44,15 @@ npm run typecheck && npm run lint && npm run test && npm run build
 
 ```bash
 npm run dev:live -- --host 127.0.0.1 --port 5197
-npm run build:live
+npm run build        # 上线用：真实数据，缺少任一配置就失败
+npm run deploy       # 构建并手动上传到 Cloudflare（首次先执行 npx wrangler login）
 ```
 
 **「今天」取自 AI 日报**：最新一期日报的「本期内容」按顺序展示，第一条作头条，其余为「今日更新」；日报日期不是当天时显示日期。首页配置里指定了头条时以配置为准。
 
 **预览真实样稿**：`npm run dev:preview -- --host 127.0.0.1 --port 5194` 使用真实模式的界面，数据来自 [entries.json](src/preview/entries.json)（与已发布行同结构，2026-12-22 收集，尚未人工审核）。它不进入离线和 live 构建。
 
-两个构建命令都写入 dist，最后一次构建生效。live 通过匿名 Data API 读取指定组织的已发布快照，缺少配置或查询失败时显示错误，不混用样例。支持 15 个启用栏目、标签筛选、日报和专题。首页配置见[站点模块](../docs/modules/site.md)，搜索仅匹配标题和摘要。书架是浏览器本地收藏，按组织与演示数据隔离。旧版路由仅供回归测试。
+`npm run build` 写入 dist，只用于真实站点；演示版用 `npm run build:demo`，写入 dist-demo，禁止上线。live 通过匿名 Data API 读取指定组织的已发布快照，缺少配置或查询失败时显示错误，不混用样例。支持 15 个启用栏目、标签筛选、日报和专题。首页配置见[站点模块](../docs/modules/site.md)，搜索仅匹配标题和摘要。书架是浏览器本地收藏，按组织与演示数据隔离。旧版路由仅供回归测试。
 
 ## 结构
 
