@@ -1,19 +1,23 @@
 import { z } from 'zod'
 
-/** 事项（work_items）：一张卡只有这一个状态。它随母稿的送审、定稿、发布由数据库自动更新，也可手动改。 */
+/**
+ * 事项（work_items）的状态由数据库按稿件、AI 任务和上线情况推导，人只能放弃（dropped）和恢复。
+ * 数据库里写稿分三步（todo / doing / waiting），界面统一叫「写稿」。
+ */
 export const workItemStatuses = ['todo', 'doing', 'waiting', 'review', 'ready', 'done', 'dropped'] as const
 export type WorkItemStatus = (typeof workItemStatuses)[number]
-export const workItemStatusLabels: Record<WorkItemStatus, string> = {
-  todo: '待写稿', doing: '写稿中', waiting: '等你处理', review: '待审核', ready: '待发布', done: '已完成', dropped: '已放弃',
-}
-/** 列表标签按阶段归并状态，互不重复；已放弃的只在「全部」里。 */
+/** 界面上的状态：标签页、徽标和说明共用这一份，互不重复，相加等于全部。 */
 export const workItemStages = {
-  writing: { label: '写稿', statuses: ['todo', 'doing', 'waiting'] },
-  review: { label: '待审核', statuses: ['review'] },
-  ready: { label: '待发布', statuses: ['ready'] },
-  done: { label: '已完成', statuses: ['done'] },
-} as const satisfies Record<string, { label: string; statuses: readonly WorkItemStatus[] }>
+  writing: { label: '写稿', statuses: ['todo', 'doing', 'waiting'], help: '还没有稿件、正在写，或 AI 没写完。没写完的会显示警告图标。' },
+  review: { label: '待审核', statuses: ['review'], help: '稿件写好了，等你通过或退回。' },
+  ready: { label: '可发布', statuses: ['ready'], help: '稿件齐了，等你最后核对并发布，读者还看不到。' },
+  done: { label: '已发布', statuses: ['done'], help: '读者现在能在读者站看到。下线后回到「可发布」。' },
+  dropped: { label: '已放弃', statuses: ['dropped'], help: '不做了。可以恢复，也可以永久删除。' },
+} as const satisfies Record<string, { label: string; statuses: readonly WorkItemStatus[]; help: string }>
 export type WorkItemStage = keyof typeof workItemStages
+export function workItemStageOf(status: WorkItemStatus): WorkItemStage {
+  return status === 'todo' || status === 'doing' || status === 'waiting' ? 'writing' : status
+}
 export const workItemKinds = ['article', 'video'] as const
 export type WorkItemKind = (typeof workItemKinds)[number]
 export const workItemKindLabels: Record<WorkItemKind, string> = { article: '图文', video: '视频' }

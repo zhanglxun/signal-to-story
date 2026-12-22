@@ -127,7 +127,7 @@
 | `status` | `todo` / `doing` / `waiting` / `review` / `ready` / `done` / `dropped`，唯一状态，随母稿的送审、定稿、发布自动变化 |
 | `created_by` `created_at` `updated_at` | — |
 
-`status` 由两方写：人拖卡；少数 RPC 在任务变化时同步写（入队 → `doing`，提问或请求批准 → `waiting`，AI 写完草稿 → `review`）。上一版的 `parent_id`、`angle`、`platforms`、`origin_trigger_id`、`mandate`、`priority`、`assignee_id`、`exec_session`、`closed_*` 先不做：单人使用不需要负责人；来源可以从 `intake_events.work_item_id` 反查；会话信息放 `chat_sessions`。
+`status` 只由数据库推导，人只能放弃和恢复（规则见 [content.md](modules/content.md) 第 2 节，2026-12-22 起取代「人拖卡」）。上一版的 `parent_id`、`angle`、`platforms`、`origin_trigger_id`、`mandate`、`priority`、`assignee_id`、`exec_session`、`closed_*` 先不做：单人使用不需要负责人；来源可以从 `intake_events.work_item_id` 反查；会话信息放 `chat_sessions`。
 
 ### 4.3 `content_documents`：稿件，也是发布记录
 

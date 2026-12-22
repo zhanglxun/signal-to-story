@@ -82,7 +82,7 @@ describe("job state drives the board column", () => {
   it("queued/running → doing, pending_review → review, blocked/failed → waiting, succeeded/cancelled keep it", async () => {
     const { org, item, docs } = await setup()
     // Creating the master already moved the card to doing; reset it to isolate the job trigger.
-    await db.asUser(org.members.owner, (tx) => tx.query("update public.work_items set status='todo' where id=$1", [item]))
+    await db.asPostgres((tx) => tx.query("update public.work_items set status='todo' where id=$1", [item]))
     const a = await enqueue(org, "s1", docs[0])
     expect(await itemStatus(item)).toBe("doing")
     const ca = await claim()
@@ -100,7 +100,7 @@ describe("job state drives the board column", () => {
     await db.asServiceRole((tx) => tx.query("select public.fail_agent_job($1,$2,'boom',false)", [c.id, cc.lease_epoch]))
     expect(await itemStatus(item)).toBe("waiting")
     // a chat turn never moves the card
-    await db.asUser(org.members.owner, (tx) => tx.query("update public.work_items set status='review' where id=$1", [item]))
+    await db.asPostgres((tx) => tx.query("update public.work_items set status='review' where id=$1", [item]))
     await enqueue(org, "chat-s", null, "chat_turn", item)
     expect(await itemStatus(item)).toBe("review")
   })
@@ -108,7 +108,7 @@ describe("job state drives the board column", () => {
   it("never moves a card the human closed (done / dropped)", async () => {
     const { org, item, docs } = await setup()
     for (const closed of ["done", "dropped"]) {
-      await db.asUser(org.members.owner, (tx) => tx.query("update public.work_items set status=$2 where id=$1", [item, closed]))
+      await db.asPostgres((tx) => tx.query("update public.work_items set status=$2 where id=$1", [item, closed]))
       const j = await enqueue(org, `closed-${closed}`, docs[0])
       expect(await itemStatus(item)).toBe(closed)
       const c = await claim()

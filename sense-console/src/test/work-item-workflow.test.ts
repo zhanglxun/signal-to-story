@@ -155,28 +155,29 @@ describe("deriveWorkItemWorkflow", () => {
       })
     ).toMatchObject({ currentStep: 3, substate: "approved_published" })
 
+    const liveDoc = { ...approvedDoc, published_revision: approvedDoc.revision, published_at: "2026-11-23T04:00:00Z" }
     expect(
       deriveWorkItemWorkflow({
         item: makeItem({ status: "done" }),
-        documents: [approvedDoc],
-        activeDoc: approvedDoc,
+        documents: [liveDoc],
+        activeDoc: liveDoc,
         draftJobs: [],
       })
     ).toMatchObject({ currentStep: 4, substate: "done_clean" })
   })
 
-  it("flags the exact flomo mismatch when card status is done while documents remain draft", () => {
-    const draftDoc = makeDoc({ status: "draft", revision: 2 })
-    const wf = deriveWorkItemWorkflow({
-      item: makeItem({ status: "done" }),
-      documents: [draftDoc],
-      activeDoc: draftDoc,
-      draftJobs: [makeJob()],
-    })
-    expect(wf.currentStep).toBe(4)
-    expect(wf.substate).toBe("done_unapproved_mismatch")
-    expect(wf.steps[1].visual).toBe("attention")
-    expect(wf.hasUnapprovedDocs).toBe(true)
+  it("keeps guiding a newer version of a live article through review and publishing", () => {
+    const newer = { revision: 3, published_revision: 2, published_at: "2026-11-23T04:00:00Z" }
+    const step = (doc: ContentDocument) =>
+      deriveWorkItemWorkflow({ item: makeItem({ status: "done" }), documents: [doc], activeDoc: doc, draftJobs: [] }).substate
+    expect(step(makeDoc({ ...newer, status: "draft" }))).toBe("draft_ready")
+    expect(step(makeDoc({ ...newer, status: "approved" }))).toBe("approved_ready_to_publish")
+  })
+
+  it("is ready to publish without a draft when the item brings its own finished text", () => {
+    expect(
+      deriveWorkItemWorkflow({ item: makeItem({ status: "ready" }), documents: [], activeDoc: null, draftJobs: [] })
+    ).toMatchObject({ currentStep: 3, substate: "prepared" })
   })
 })
 

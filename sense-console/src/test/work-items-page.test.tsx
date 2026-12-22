@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router"
 import { describe, expect, it, vi } from "vitest"
@@ -7,7 +7,9 @@ import { describe, expect, it, vi } from "vitest"
 import { WorkItemsPage } from "@/pages/work-items-page"
 
 const mockSetCategory = vi.fn().mockResolvedValue({})
-const mockSetStatus = vi.fn().mockResolvedValue({})
+const mockDrop = vi.fn().mockResolvedValue({})
+const mockRestore = vi.fn().mockResolvedValue({})
+const mockDelete = vi.fn().mockResolvedValue(undefined)
 vi.mock("@/services/intake-service", () => ({
   listInbox: vi.fn().mockResolvedValue({ events: [], totalCount: 3 }),
 }))
@@ -35,6 +37,8 @@ vi.mock("@/hooks/use-content-data", () => ({
     workspace: {
       organization: { id: "org-1", name: "测试组织" },
       canManage: true,
+      canReview: true,
+      canPublish: true,
     },
     data: {
       workItems: [
@@ -50,6 +54,18 @@ vi.mock("@/hooks/use-content-data", () => ({
           created_at: "2026-11-19T01:00:00Z",
           updated_at: "2026-11-19T02:00:00Z",
         },
+        ...(["waiting", "review", "ready", "done", "dropped"] as const).map((status) => ({
+          id: `w-${status}`,
+          organization_id: "org-1",
+          kind: "article",
+          title: `卡片 ${status}`,
+          brief: {},
+          category_id: null,
+          status,
+          created_by: "u-1",
+          created_at: "2026-11-19T01:00:00Z",
+          updated_at: "2026-11-19T02:00:00Z",
+        })),
       ],
       documents: [
         {
@@ -59,9 +75,10 @@ vi.mock("@/hooks/use-content-data", () => ({
           platform: "master",
           title: "母稿",
           body: "正文",
-          status: "approved",
+          status: "draft",
           revision: 1,
         },
+        { id: "d-2", organization_id: "org-1", work_item_id: "w-done", platform: "master", title: "母稿", body: "正文", status: "draft", revision: 3, published_revision: 2, published_at: "2026-12-06T00:00:00Z", slug: "live" },
       ],
     },
   }),
@@ -91,7 +108,9 @@ vi.mock("@/services/source-category-service", () => ({
 vi.mock("@/services/work-item-service", () => ({
   createWorkItem: (...args: unknown[]) => mockCreateWorkItem(...args),
   updateWorkItem: vi.fn(),
-  setWorkItemStatus: (...args: unknown[]) => mockSetStatus(...args),
+  dropWorkItem: (...args: unknown[]) => mockDrop(...args),
+  restoreWorkItem: (...args: unknown[]) => mockRestore(...args),
+  deleteWorkItem: (...args: unknown[]) => mockDelete(...args),
   setWorkItemCategory: (...args: unknown[]) => mockSetCategory(...args),
 }))
 
@@ -116,7 +135,6 @@ describe("WorkItemsPage table & dialogs", () => {
     ).toBeInTheDocument()
     expect(screen.getByRole("table")).toBeInTheDocument()
     expect(screen.getByText("企业 Agent 落地复盘")).toBeInTheDocument()
-    expect(screen.getByText("稿件已通过")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "企业 Agent 落地复盘" })).toHaveAttribute("href", "/work-items/w-1")
 
     // Open create dialog from top-right button
@@ -150,28 +168,58 @@ describe("WorkItemsPage table & dialogs", () => {
     expect(mockSetCategory).toHaveBeenCalledWith(expect.objectContaining({ id: "w-1" }), 11)
   })
 
-  it("acts only on the rows that are ticked", async () => {
+  it("acts only on the rows that are ticked, and deletes only after confirming", async () => {
     const user = userEvent.setup()
-    renderWorkItems()
-    const changeStatus = await screen.findByRole("button", { name: "改状态" })
-    expect(changeStatus).toBeDisabled()
+    renderWorkItems("/work-items?tab=all")
+    const remove = await screen.findByRole("button", { name: "删除" })
+    expect(remove).toBeDisabled()
     await user.click(screen.getByRole("checkbox", { name: "选择 企业 Agent 落地复盘" }))
-    expect(screen.getByText("已选 1 / 1 条")).toBeInTheDocument()
-    await user.click(changeStatus)
-    await user.click(await screen.findByRole("menuitem", { name: "设为已完成" }))
-    expect(mockSetStatus).toHaveBeenCalledWith(expect.objectContaining({ id: "w-1" }), "done")
+    await user.click(screen.getByRole("checkbox", { name: "选择 卡片 done" }))
+    expect(screen.getByText("已选 2 / 6 条")).toBeInTheDocument()
+
+    // The live item is left out: it has to be taken down first.
+    await user.click(screen.getByRole("button", { name: "删除 1 条" }))
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("永久删除 1 个事项")
+    expect(mockDelete).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("button", { name: "永久删除" }))
+    expect(mockDelete.mock.calls).toEqual([["w-1"]])
   })
 
-  it("groups the statuses into stages that never overlap", async () => {
+  it("gives every status its own tab, and the tabs add up to 全部", async () => {
     renderWorkItems()
     await screen.findByRole("tab", { name: /待整理 3/ })
     expect(screen.getAllByRole("tab").map((t) => t.textContent?.trim())).toEqual([
       "待整理 3",
-      "写稿 1",
-      "待审核 0",
-      "待发布 0",
-      "已完成 0",
-      "全部 1",
+      "写稿 2",
+      "待审核 1",
+      "可发布 1",
+      "已发布 1",
+      "已放弃 1",
+      "全部 6",
     ])
+  })
+
+  it("shows the actions of each status as icons, without a menu", async () => {
+    renderWorkItems("/work-items?tab=all")
+    await screen.findByText("AI 工程")
+    const names = (title: string) =>
+      within(screen.getByRole("link", { name: title }).closest("tr")!)
+        .getAllByLabelText(new RegExp(`：${title}$`))
+        .map((el) => el.getAttribute("aria-label")!.split("：")[0])
+    expect(names("卡片 waiting")).toEqual(["去写稿", "编辑", "放弃"])
+    expect(names("卡片 review")).toEqual(["去审核", "编辑", "放弃"])
+    expect(names("卡片 ready")).toEqual(["补齐信息后发布", "编辑", "放弃"])
+    expect(names("卡片 done")).toEqual(["在读者站查看", "编辑稿件", "从读者站下线"])
+    expect(names("卡片 dropped")).toEqual(["恢复", "永久删除"])
+  })
+
+  it("explains the statuses in one place and only flags rows that need attention", async () => {
+    const user = userEvent.setup()
+    renderWorkItems("/work-items?tab=all")
+    expect(await screen.findByRole("button", { name: "AI 没有写完，进去查看原因或重新出稿" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "有修改还没发布，读者看到的是旧版" })).toBeInTheDocument()
+    expect(screen.queryByText("稿件写好了，等你通过或退回。")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "各状态的含义" }))
+    expect(await screen.findByText("稿件写好了，等你通过或退回。")).toBeInTheDocument()
   })
 })

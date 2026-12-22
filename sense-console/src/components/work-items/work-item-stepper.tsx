@@ -8,6 +8,7 @@ import {
   DownloadIcon,
   ExternalLinkIcon,
   PencilIcon,
+  RocketIcon,
   RotateCcwIcon,
   SparklesIcon,
 } from "lucide-react"
@@ -98,8 +99,8 @@ export function WorkItemStepper({
   onScrollToPublish,
   onCopyMarkdown,
   onExportMarkdown,
-  onMarkDone,
-  onReopenItem,
+  onPublishPrepared,
+  onRestore,
 }: {
   /** Reader-site address of the live master; null while nothing is live. */
   siteUrl?: string | null
@@ -119,8 +120,9 @@ export function WorkItemStepper({
   onScrollToPublish: () => void
   onCopyMarkdown: () => void
   onExportMarkdown: () => void
-  onMarkDone: () => void
-  onReopenItem: () => void
+  /** 成稿已备好且有发布权限时才传。 */
+  onPublishPrepared?: () => void
+  onRestore: () => void
 }) {
   const stages = workflowStages(workflow)
   const { substate, activeJob, latestJob } = workflow
@@ -160,7 +162,6 @@ export function WorkItemStepper({
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant={
-                substate === "done_unapproved_mismatch" ||
                 substate === "ai_failed" ||
                 substate === "changes_requested"
                   ? "destructive"
@@ -194,6 +195,13 @@ export function WorkItemStepper({
                 创建母稿
               </Button>
             </>
+          )}
+
+          {substate === "prepared" && onPublishPrepared && (
+            <Button disabled={busy} onClick={onPublishPrepared}>
+              <RocketIcon className="size-4" />
+              审核并发布
+            </Button>
           )}
 
           {substate === "empty_doc" && canManage && (
@@ -294,22 +302,11 @@ export function WorkItemStepper({
                   复制 Markdown
                 </Button>
               )}
-              {canManage && (
-                <Button variant="outline" disabled={busy} onClick={onMarkDone}>
-                  标记事项完成
-                </Button>
-              )}
             </>
           )}
 
           {substate === "approved_published" && (
             <>
-              {canManage && (
-                <Button disabled={busy} onClick={onMarkDone}>
-                  <CheckCircle2Icon className="size-4" />
-                  标记事项完成
-                </Button>
-              )}
               {hasActiveDoc && (
                 <Button variant="outline" onClick={onCopyMarkdown}>
                   <CopyIcon className="size-4" />
@@ -345,36 +342,13 @@ export function WorkItemStepper({
                 查看数据与复盘
                 <ArrowRightIcon className="size-4" />
               </Button>
-              {canManage && (
-                <Button variant="outline" disabled={busy} onClick={onReopenItem}>
-                  <RotateCcwIcon className="size-4" />
-                  重新打开
-                </Button>
-              )}
-            </>
-          )}
-
-          {substate === "done_unapproved_mismatch" && (
-            <>
-              {canManage && canReview && hasActiveDoc && (
-                <Button disabled={busy || dirty} onClick={onApproveDirectly}>
-                  <CheckCircle2Icon className="size-4" />
-                  补做定稿
-                </Button>
-              )}
-              {canManage && (
-                <Button variant="outline" disabled={busy} onClick={onReopenItem}>
-                  <RotateCcwIcon className="size-4" />
-                  切回待审核
-                </Button>
-              )}
             </>
           )}
 
           {substate === "dropped" && canManage && (
-            <Button variant="outline" disabled={busy} onClick={onReopenItem}>
+            <Button variant="outline" disabled={busy} onClick={onRestore}>
               <RotateCcwIcon className="size-4" />
-              重新打开
+              恢复
             </Button>
           )}
         </div>

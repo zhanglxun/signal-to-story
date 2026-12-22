@@ -115,7 +115,7 @@ describe("IntakePage table & create dialog", () => {
     expect(await screen.findByText("AI Agent 工作流拆解")).toBeInTheDocument()
     expect(screen.getByText("IM")).toBeInTheDocument()
     expect(await screen.findByText("AI 工程")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "转为事项" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /^转为事项：/ })).toBeInTheDocument()
     expect(screen.getByRole("columnheader", { name: "链接" })).toBeInTheDocument()
     expect(screen.getByRole("columnheader", { name: "摘要" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "https://example.com/agent" })).toHaveAttribute("href", "https://example.com/agent")

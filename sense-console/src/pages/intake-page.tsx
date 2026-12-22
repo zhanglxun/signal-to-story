@@ -2,9 +2,9 @@ import { useState } from "react"
 import { useNavigate } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import {
+  ArrowRightCircleIcon,
   FolderInputIcon,
   InboxIcon,
-  MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
@@ -13,6 +13,8 @@ import {
 
 import { Field } from "@/components/content/content-common"
 import { PaginationBar } from "@/components/pagination-bar"
+import { IconAction } from "@/components/shared/icon-action"
+import { SelectionBar } from "@/components/shared/selection-bar"
 import { TruncatedText } from "@/components/shared/truncated-text"
 import { CategorySelect } from "@/components/source-categories/category-select"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -27,13 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import {
@@ -283,30 +278,32 @@ export function IntakeInbox() {
           )}
         </div>
 
-        {canManage && activeSelectedIds.length === 0 && (
+        {canManage && (
           <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
-            <PlusIcon className="size-4" />
+            <PlusIcon data-icon="inline-start" />
             新建输入
           </Button>
         )}
-        {canManage && activeSelectedIds.length > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">
-              已选 {activeSelectedIds.length} 条
-            </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={handleBatchIgnore}
-            >
-              <Trash2Icon className="size-3.5" />
-              批量忽略
-            </Button>
-          </div>
-        )}
       </div>
+
+      {canManage && (
+        <SelectionBar
+          count={activeSelectedIds.length}
+          total={totalCount}
+          busy={busy}
+          onClear={() => setSelectedIds([])}
+        >
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={busy || !activeSelectedIds.length}
+            onClick={handleBatchIgnore}
+          >
+            <Trash2Icon data-icon="inline-start" />
+            忽略
+          </Button>
+        </SelectionBar>
+      )}
 
       {/* 标准数据表格：一行一条，长文本截断，悬停看全文 */}
       <div className="overflow-hidden rounded-md border">
@@ -329,7 +326,7 @@ export function IntakeInbox() {
               <TableHead className="w-36">分类</TableHead>
               <TableHead className="hidden w-28 sm:table-cell">创建时间</TableHead>
               {canManage && (
-                <TableHead className="w-48 text-right">操作</TableHead>
+                <TableHead className="w-36 pr-3 text-right">操作</TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -421,22 +418,10 @@ export function IntakeInbox() {
                     </TableCell>
                     {canManage && (
                       <TableCell className="text-right">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            aria-label={`编辑 ${title}`}
-                            onClick={() => setEditingEvent(event)}
-                          >
-                            <PencilIcon className="size-3.5" />
-                            编辑
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
+                        <div className="flex items-center justify-end gap-0.5">
+                          <IconAction
+                            tip="转为事项"
+                            label={`转为事项：${title}`}
                             disabled={busy}
                             onClick={() =>
                               void run(async () => {
@@ -445,41 +430,35 @@ export function IntakeInbox() {
                               }, "已转为事项")
                             }
                           >
-                            转为事项
-                          </Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={`更多操作 ${title}`}
-                                  disabled={busy}
-                                />
-                              }
-                            >
-                              <MoreHorizontalIcon className="size-4" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-40">
-                              <DropdownMenuItem
-                                onClick={() => setAttachingEvent(event)}
-                              >
-                                <FolderInputIcon className="size-4" />
-                                归入已有事项…
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onClick={() =>
-                                  void run(() => ignoreInput(event), "已忽略")
-                                }
-                              >
-                                <Trash2Icon className="size-4" />
-                                忽略
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                            <ArrowRightCircleIcon />
+                          </IconAction>
+                          <IconAction
+                            tip="归入已有事项"
+                            label={`归入已有事项：${title}`}
+                            disabled={busy}
+                            onClick={() => setAttachingEvent(event)}
+                          >
+                            <FolderInputIcon />
+                          </IconAction>
+                          <IconAction
+                            tip="编辑"
+                            label={`编辑 ${title}`}
+                            disabled={busy}
+                            onClick={() => setEditingEvent(event)}
+                          >
+                            <PencilIcon />
+                          </IconAction>
+                          <IconAction
+                            tip="忽略（不再显示，原始记录保留）"
+                            label={`忽略：${title}`}
+                            destructive
+                            disabled={busy}
+                            onClick={() =>
+                              void run(() => ignoreInput(event), "已忽略")
+                            }
+                          >
+                            <Trash2Icon />
+                          </IconAction>
                         </div>
                       </TableCell>
                     )}

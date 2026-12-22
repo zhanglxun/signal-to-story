@@ -95,7 +95,7 @@ export function ContentOverviewPage({
         {[
           ["进行中事项", openItems.length],
           ["待审阅 / 审核", reviewQueue.length],
-          ["已定稿待发布", documents.filter((d) => d.status === "approved" && !d.published_at && !d.published_url).length],
+          ["可发布", workItems.filter((i) => i.status === "ready").length],
           ["已发布稿件", published.length],
         ].map(([label, count]) => (
           <Card key={label}>

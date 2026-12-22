@@ -5,7 +5,7 @@ import {
   type SitePublishMeta,
 } from "@/contracts/site-publish"
 import type { SourceCategory } from "@/contracts/source-category"
-import { workItemStatusLabels, type WorkItem } from "@/contracts/work-item"
+import type { WorkItem } from "@/contracts/work-item"
 import { suggestChannel } from "@/lib/site-channel"
 import {
   approveDocumentDirectly,
@@ -42,9 +42,9 @@ export function checkPublishable(
 ): PreparedItem | string {
   const { site_meta, slug, text } = item.brief
   const document = masterOf(item, documents)
-  if (document && isLiveOnSite(document)) return "已在读者站上线"
-  if (item.status === "done" || item.status === "dropped")
-    return `事项${workItemStatusLabels[item.status]}，要发布请先设为待写稿`
+  if (item.status === "done" || (document && isLiveOnSite(document)))
+    return "已在读者站上线"
+  if (item.status === "dropped") return "已放弃，要发布请先恢复"
   // A reviewed document wins over the text the item was collected with.
   const body = document?.body.trim()
     ? document.body

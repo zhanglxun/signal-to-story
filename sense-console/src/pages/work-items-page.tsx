@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
-import { PlusIcon, RocketIcon, WorkflowIcon, XIcon } from "lucide-react"
+import { PlusIcon, WorkflowIcon, XIcon } from "lucide-react"
 
 import { ContentState } from "@/components/content/content-common"
 import { PageHeader } from "@/components/page-header"
@@ -23,22 +23,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Toggle } from "@/components/ui/toggle"
 import { BulkPublishDialog } from "@/components/work-items/bulk-publish-dialog"
+import {
+  ConfirmItemsDialog,
+  type ItemConfirm,
+} from "@/components/work-items/confirm-items-dialog"
 import { WorkItemBulkBar } from "@/components/work-items/work-item-bulk-bar"
 import { WorkItemForm } from "@/components/work-items/work-item-form"
+import type { RowAction } from "@/components/work-items/work-item-row-actions"
 import { WorkItemsTable } from "@/components/work-items/work-items-table"
 import {
   workItemFormValues,
   workItemKindLabels,
   workItemKinds,
-  workItemStatusLabels,
+  workItemStageOf,
   workItemStages,
   type WorkItem,
   type WorkItemKind,
   type WorkItemStage,
-  type WorkItemStatus,
 } from "@/contracts/work-item"
 import { isInCategory } from "@/contracts/source-category"
 import { IntakeInbox } from "@/pages/intake-page"
@@ -50,8 +54,9 @@ import { preparedItems } from "@/services/bulk-publish-service"
 import { getSourceCategories } from "@/services/source-category-service"
 import {
   createWorkItem,
+  dropWorkItem,
+  restoreWorkItem,
   setWorkItemCategory,
-  setWorkItemStatus,
   updateWorkItem,
 } from "@/services/work-item-service"
 
@@ -61,10 +66,7 @@ type Tab = StageFilter | "inbox"
 const stages = Object.keys(workItemStages) as WorkItemStage[]
 const tabs: readonly string[] = ["inbox", "all", ...stages]
 const inStage = (item: WorkItem, stage: StageFilter) =>
-  stage === "all" ||
-  (workItemStages[stage].statuses as readonly WorkItemStatus[]).includes(
-    item.status
-  )
+  stage === "all" || workItemStageOf(item.status) === stage
 
 const PAGE_SIZE = 20
 
@@ -96,9 +98,9 @@ export function WorkItemsPage() {
   })
   const [kindFilter, setKindFilter] = useState<WorkItemKind | "all">("all")
   const [categoryFilter, setCategoryFilter] = useState<number | null>(null)
-  const [onlyPublishable, setOnlyPublishable] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const [publishing, setPublishing] = useState<string[] | null>(null)
+  const [confirming, setConfirming] = useState<ItemConfirm | null>(null)
   const navigate = useNavigate()
   const { busy, run } = useContentAction()
 
@@ -119,7 +121,6 @@ export function WorkItemsPage() {
         categoryFilter === null ||
         isInCategory(categories, i.category_id, categoryFilter)
     )
-    .filter((i) => !onlyPublishable || publishableIds.has(i.id))
     .filter((i) => {
       if (!keyword) return true
       const briefText =
@@ -155,26 +156,29 @@ export function WorkItemsPage() {
   const canPublish =
     canManage &&
     Boolean(content.workspace.canReview && content.workspace.canPublish)
-  const liveIds = new Set(
-    documents.filter((d) => d.published_at).map((d) => d.work_item_id)
-  )
   // Only rows the current tab and filters still show can be acted on.
   const selected = filteredItems.filter((i) => picked.includes(i.id))
-  const publishableHere = workItems.filter(
-    (i) => inStage(i, filter) && publishableIds.has(i.id)
-  ).length
+
+  function handleAction(action: RowAction, item: WorkItem) {
+    if (action === "edit") setEditingItem(item)
+    else if (action === "publish") setPublishing([item.id])
+    else if (action === "drop")
+      void run(() => dropWorkItem(item), "已放弃，可在「已放弃」里恢复")
+    else if (action === "restore")
+      void run(() => restoreWorkItem(item), "已恢复")
+    else setConfirming({ kind: action, items: [item] })
+  }
 
   const hasFilters =
     Boolean(search.trim()) ||
     kindFilter !== "all" ||
-    categoryFilter !== null ||
-    onlyPublishable
+    categoryFilter !== null
 
   return (
     <div className="space-y-4">
       <PageHeader
         title="事项"
-        description="从收集到发布都在这里：待整理的线索选好栏目、转为事项，然后写稿审核，最后发布。状态随稿件自动更新。"
+        description="从收集到发布都在这里：待整理的线索选好栏目、转为事项，然后写稿、审核，最后发布到读者站。"
         actions={
           <>
             <Link
@@ -199,7 +203,6 @@ export function WorkItemsPage() {
         onValueChange={(value) => {
           if (!value) return
           setPicked([])
-          setOnlyPublishable(false)
           setParams({ tab: String(value) }, { replace: true })
         }}
       >
@@ -207,6 +210,8 @@ export function WorkItemsPage() {
           <TabsTrigger value="inbox">
             待整理 {inboxCount.data ?? ""}
           </TabsTrigger>
+          {/* 待整理是还没变成事项的线索，不计入后面的「全部」。 */}
+          <Separator orientation="vertical" className="mx-1 h-4 self-center" />
           {stages.map((s) => (
             <TabsTrigger key={s} value={s}>
               {workItemStages[s].label} {count(s)}
@@ -260,16 +265,6 @@ export function WorkItemsPage() {
               onChange={setCategoryFilter}
               allOptionLabel="全部栏目"
             />
-            {(publishableHere > 0 || onlyPublishable) && (
-              <Toggle
-                variant="outline"
-                pressed={onlyPublishable}
-                onPressedChange={setOnlyPublishable}
-              >
-                <RocketIcon data-icon="inline-start" />
-                只看可发布 {publishableHere}
-              </Toggle>
-            )}
             {hasFilters && (
               <Button
                 variant="ghost"
@@ -277,7 +272,6 @@ export function WorkItemsPage() {
                   setSearch("")
                   setKindFilter("all")
                   setCategoryFilter(null)
-                  setOnlyPublishable(false)
                 }}
               >
                 重置
@@ -288,10 +282,10 @@ export function WorkItemsPage() {
 
           {canManage && (
             <WorkItemBulkBar
+              tab={filter}
               selected={selected}
               categories={categories}
               total={filteredItems.length}
-              liveIds={liveIds}
               publishableCount={
                 selected.filter((i) => publishableIds.has(i.id)).length
               }
@@ -299,6 +293,7 @@ export function WorkItemsPage() {
               onSelectAll={() => setPicked(filteredItems.map((i) => i.id))}
               onClear={() => setPicked([])}
               onPublish={() => setPublishing(selected.map((i) => i.id))}
+              onConfirm={setConfirming}
             />
           )}
 
@@ -306,7 +301,6 @@ export function WorkItemsPage() {
             items={pageItems}
             documents={documents}
             categories={categories}
-            publishableIds={publishableIds}
             selectedIds={new Set(selected.map((i) => i.id))}
             canManage={canManage}
             canPublish={canPublish}
@@ -320,14 +314,7 @@ export function WorkItemsPage() {
             onCategory={(item, id) =>
               void run(() => setWorkItemCategory(item, id), "栏目已更新")
             }
-            onStatus={(item, status) =>
-              void run(
-                () => setWorkItemStatus(item, status),
-                `已设为${workItemStatusLabels[status]}`
-              )
-            }
-            onEdit={setEditingItem}
-            onPublish={(item) => setPublishing([item.id])}
+            onAction={handleAction}
           />
 
           <PaginationBar
@@ -337,6 +324,17 @@ export function WorkItemsPage() {
             onPageChange={setPage}
           />
         </>
+      )}
+
+      {confirming && (
+        <ConfirmItemsDialog
+          {...confirming}
+          documents={documents}
+          onClose={(done) => {
+            setConfirming(null)
+            if (done) setPicked([])
+          }}
+        />
       )}
 
       {publishing && (

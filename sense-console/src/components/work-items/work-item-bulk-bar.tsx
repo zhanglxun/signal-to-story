@@ -1,7 +1,13 @@
-import { useState } from "react"
-import { ChevronDownIcon, RocketIcon, XIcon } from "lucide-react"
-import { toast } from "sonner"
+import {
+  ArchiveRestoreIcon,
+  ArchiveXIcon,
+  ChevronDownIcon,
+  CloudOffIcon,
+  RocketIcon,
+  Trash2Icon,
+} from "lucide-react"
 
+import { SelectionBar } from "@/components/shared/selection-bar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -11,87 +17,51 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import type { ItemConfirm } from "@/components/work-items/confirm-items-dialog"
 import {
   buildSourceCategoryTree,
   isCategoryGroup,
   type SourceCategory,
   type SourceCategoryNode,
 } from "@/contracts/source-category"
+import type { WorkItem, WorkItemStage } from "@/contracts/work-item"
+import { useBulkAction } from "@/hooks/use-bulk-action"
 import {
-  workItemStatusLabels,
-  type WorkItem,
-  type WorkItemStatus,
-} from "@/contracts/work-item"
-import { useContentAction } from "@/hooks/use-content-action"
-import {
+  dropWorkItem,
+  restoreWorkItem,
   setWorkItemCategory,
-  setWorkItemStatus,
 } from "@/services/work-item-service"
 
-/** 人能直接设的状态；其余状态随稿件送审、定稿、发布自动变化。 */
-const manualStatuses = ["todo", "done", "dropped"] as const
-
-/** 勾选后的批量操作。没有勾选时按钮禁用但仍显示，表格位置不会跳动。 */
+/** 勾选事项后的批量操作；每个按钮只处理适用的条目，其余跳过。 */
 export function WorkItemBulkBar({
+  tab,
   selected,
   categories,
   total,
-  liveIds,
   publishableCount,
   canPublish,
   onSelectAll,
   onClear,
   onPublish,
+  onConfirm,
 }: {
+  tab: WorkItemStage | "all"
   selected: readonly WorkItem[]
   categories: SourceCategory[]
   /** 当前筛选结果的总条数（跨分页）。 */
   total: number
-  liveIds: ReadonlySet<string>
   publishableCount: number
   canPublish: boolean
   onSelectAll: () => void
   onClear: () => void
   onPublish: () => void
+  onConfirm: (confirm: ItemConfirm) => void
 }) {
-  const { busy, run } = useContentAction()
-  const [done, setDone] = useState(0)
-  const count = selected.length
-  const disabled = busy || !count
-
-  async function updateAll(
-    rows: readonly WorkItem[],
-    update: (item: WorkItem) => Promise<unknown>,
-    label: string
-  ) {
-    const errors: string[] = []
-    const skipped = count - rows.length
-    setDone(0)
-    // One by one: a card someone else just changed fails alone, the rest still go through.
-    const ok = await run(async () => {
-      for (const item of rows) {
-        try {
-          await update(item)
-        } catch (error) {
-          errors.push(
-            `${item.title}：${error instanceof Error ? error.message : "更新失败"}`
-          )
-        }
-        setDone((n) => n + 1)
-      }
-    }, null)
-    if (!ok) return
-    const summary = [
-      `${rows.length - errors.length} 条已${label}`,
-      skipped && `${skipped} 条无需更改或已上线，已跳过`,
-      errors.length && `${errors.length} 条未更新`,
-    ]
-      .filter(Boolean)
-      .join("，")
-    if (errors.length)
-      toast.warning(summary, { description: errors.slice(0, 3).join("\n") })
-    else toast.success(summary)
-  }
+  const { busy, progress, runEach } = useBulkAction()
+  const offline = selected.filter((i) => i.status !== "done")
+  const live = selected.filter((i) => i.status === "done")
+  const dropped = selected.filter((i) => i.status === "dropped")
+  const open = offline.filter((i) => i.status !== "dropped")
 
   const categoryOptions = (
     node: SourceCategoryNode,
@@ -100,15 +70,15 @@ export function WorkItemBulkBar({
     <DropdownMenuItem
       key={node.id}
       className={nested ? "pl-6" : undefined}
-      onClick={() =>
-        void updateAll(
-          selected.filter(
-            (i) => !liveIds.has(i.id) && i.category_id !== node.id
-          ),
+      onClick={() => {
+        const rows = offline.filter((i) => i.category_id !== node.id)
+        void runEach(
+          rows,
           (i) => setWorkItemCategory(i, node.id),
-          `归到「${node.name}」`
+          `已归到「${node.name}」`,
+          selected.length - rows.length
         )
-      }
+      }}
     >
       {node.name}
     </DropdownMenuItem>,
@@ -116,29 +86,24 @@ export function WorkItemBulkBar({
   ]
 
   return (
-    <div
-      role="toolbar"
-      aria-label="批量操作"
-      className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2"
+    <SelectionBar
+      count={selected.length}
+      total={total}
+      busy={busy}
+      progress={progress}
+      onSelectAll={onSelectAll}
+      onClear={onClear}
     >
-      <span className="px-1 text-sm" aria-live="polite">
-        {busy ? `正在处理 ${done} / ${count}` : `已选 ${count} / ${total} 条`}
-      </span>
-      {count < total && (
-        <Button variant="link" size="sm" disabled={busy} onClick={onSelectAll}>
-          选择全部 {total} 条
-        </Button>
-      )}
-      {count > 0 && (
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onClear}>
-          <XIcon data-icon="inline-start" />
-          取消选择
-        </Button>
-      )}
-      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+      {tab !== "done" && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<Button variant="outline" size="sm" disabled={disabled} />}
+            render={
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || !offline.length}
+              />
+            }
           >
             改栏目
             <ChevronDownIcon data-icon="inline-end" />
@@ -158,42 +123,70 @@ export function WorkItemBulkBar({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button variant="outline" size="sm" disabled={disabled} />}
-          >
-            改状态
-            <ChevronDownIcon data-icon="inline-end" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            {manualStatuses.map((status: WorkItemStatus) => (
-              <DropdownMenuItem
-                key={status}
-                variant={status === "dropped" ? "destructive" : "default"}
-                onClick={() =>
-                  void updateAll(
-                    selected.filter((i) => i.status !== status),
-                    (i) => setWorkItemStatus(i, status),
-                    `设为「${workItemStatusLabels[status]}」`
-                  )
-                }
-              >
-                设为{workItemStatusLabels[status]}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {canPublish && (
+      )}
+      {tab !== "done" && tab !== "dropped" && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || !open.length}
+          onClick={() =>
+            void runEach(
+              open,
+              dropWorkItem,
+              "已放弃，可在「已放弃」里恢复",
+              selected.length - open.length
+            )
+          }
+        >
+          <ArchiveXIcon data-icon="inline-start" />
+          放弃
+        </Button>
+      )}
+      {tab === "dropped" && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || !dropped.length}
+          onClick={() => void runEach(dropped, restoreWorkItem, "已恢复")}
+        >
+          <ArchiveRestoreIcon data-icon="inline-start" />
+          恢复
+        </Button>
+      )}
+      {tab === "done" ? (
+        canPublish && (
           <Button
+            variant="outline"
             size="sm"
-            disabled={disabled || !publishableCount}
-            onClick={onPublish}
+            disabled={busy || !live.length}
+            onClick={() => onConfirm({ kind: "unpublish", items: live })}
           >
-            <RocketIcon data-icon="inline-start" />
-            {count ? `审核并发布 ${publishableCount} 条` : "审核并发布"}
+            <CloudOffIcon data-icon="inline-start" />
+            下线
           </Button>
-        )}
-      </div>
-    </div>
+        )
+      ) : (
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={busy || !offline.length}
+          title={live.length ? "已发布的要先下线才能删除" : undefined}
+          onClick={() => onConfirm({ kind: "delete", items: offline })}
+        >
+          <Trash2Icon data-icon="inline-start" />
+          {offline.length && live.length ? `删除 ${offline.length} 条` : "删除"}
+        </Button>
+      )}
+      {canPublish && (tab === "ready" || tab === "all") && (
+        <Button
+          size="sm"
+          disabled={busy || !publishableCount}
+          onClick={onPublish}
+        >
+          <RocketIcon data-icon="inline-start" />
+          {selected.length ? `审核并发布 ${publishableCount} 条` : "审核并发布"}
+        </Button>
+      )}
+    </SelectionBar>
   )
 }

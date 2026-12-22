@@ -114,9 +114,9 @@ describe("work_items", () => {
     const id = w.rows[0].id
     expect((await db.asUser(viewer, (tx) => tx.query("select id from public.work_items where id = $1", [id]))).rows).toHaveLength(1)
     await expectDenied(db.asUser(viewer, (tx) => tx.query("insert into public.work_items(organization_id, title) values ($1, 'x')", [org.organizationId])))
-    await db.asUser(owner, (tx) => tx.query("update public.work_items set status = 'doing' where id = $1", [id]))
+    await db.asUser(owner, (tx) => tx.query("update public.work_items set title = 'V2' where id = $1", [id]))
     await expectDenied(db.asUser(owner, (tx) => tx.query("update public.work_items set organization_id = $1 where id = $2", [other.organizationId, id])))
-    await expectDenied(db.asUser(owner, (tx) => tx.query("update public.work_items set status = 'stuck' where id = $1", [id])), /check/)
+    await expectDenied(db.asPostgres((tx) => tx.query("update public.work_items set status = 'stuck' where id = $1", [id])), /check/)
     expect((await db.asUser(other.members.owner, (tx) => tx.query("select id from public.work_items where id = $1", [id]))).rows).toHaveLength(0)
   })
 })

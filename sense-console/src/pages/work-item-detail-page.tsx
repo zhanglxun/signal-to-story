@@ -1,15 +1,16 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useParams } from "react-router"
+import { Link, useNavigate, useParams } from "react-router"
 import {
-  CircleSlashIcon,
+  ArchiveRestoreIcon,
+  ArchiveXIcon,
   FileTextIcon,
   InboxIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
-  RotateCcwIcon,
   SparklesIcon,
+  Trash2Icon,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -20,18 +21,9 @@ import {
   type DocumentViewMode,
 } from "@/components/content/document-editor"
 import { DocumentHistoryPanel } from "@/components/content/document-history-panel"
+import { MarkdownPreview } from "@/components/content/markdown-preview"
 import { SitePublishPanel } from "@/components/content/site-publish-panel"
 import { TextHandoff } from "@/components/content/text-handoff"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import {
   Breadcrumb,
@@ -70,17 +62,12 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CategorySelect } from "@/components/source-categories/category-select"
 import { WorkItemForm } from "@/components/work-items/work-item-form"
+import { BulkPublishDialog } from "@/components/work-items/bulk-publish-dialog"
+import { ConfirmItemsDialog } from "@/components/work-items/confirm-items-dialog"
 import { WorkItemStatusBadge } from "@/components/work-items/work-item-status-badge"
 import { WorkItemStepper } from "@/components/work-items/work-item-stepper"
 import {
@@ -94,9 +81,6 @@ import {
   intakeSourceLabels,
   workItemFormValues,
   workItemKindLabels,
-  workItemStatusLabels,
-  workItemStatuses,
-  type WorkItemStatus,
 } from "@/contracts/work-item"
 import { downloadText, useContentAction } from "@/hooks/use-content-action"
 import { useDocumentDraftJobs } from "@/hooks/use-document-draft-jobs"
@@ -116,7 +100,8 @@ import {
   listWorkItemDocuments,
   listWorkItemInputs,
   setWorkItemCategory,
-  setWorkItemStatus,
+  dropWorkItem,
+  restoreWorkItem,
   updateWorkItem,
 } from "@/services/work-item-service"
 
@@ -161,7 +146,9 @@ export function WorkItemDetailPage() {
   )
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false)
   const [briefDialogOpen, setBriefDialogOpen] = useState(false)
-  const [confirmDoneOpen, setConfirmDoneOpen] = useState(false)
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
+  const navigate = useNavigate()
   const [userSidebarTab, setUserSidebarTab] = useState<
     "ai" | "context" | "history" | null
   >(null)
@@ -229,6 +216,10 @@ export function WorkItemDetailPage() {
     setActive(docId)
     setEditorDirty(false)
     setEditorViewMode(null)
+  }
+
+  function handleRestore() {
+    void run(() => restoreWorkItem(item), "已恢复")
   }
 
   async function handleCreateMasterAndDraft() {
@@ -314,16 +305,6 @@ export function WorkItemDetailPage() {
     )
   }
 
-  function handleBoardStatusChange(next: string | null) {
-    if (!next || next === item.status) return
-    const nextStatus = next as WorkItemStatus
-    if (nextStatus === "done" && workflow.hasUnapprovedDocs) {
-      setConfirmDoneOpen(true)
-      return
-    }
-    void run(() => setWorkItemStatus(item, nextStatus), "状态已更新")
-  }
-
   return (
     <div className="space-y-6">
       <Breadcrumb>
@@ -367,27 +348,7 @@ export function WorkItemDetailPage() {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {canManage ? (
-            <Select
-              items={workItemStatusLabels}
-              value={item.status}
-              disabled={busy}
-              onValueChange={handleBoardStatusChange}
-            >
-              <SelectTrigger aria-label="事项状态" className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {workItemStatuses.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {workItemStatusLabels[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <WorkItemStatusBadge status={item.status} />
-          )}
+          <WorkItemStatusBadge status={item.status} />
 
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -437,32 +398,33 @@ export function WorkItemDetailPage() {
               {canManage && (
                 <>
                   <DropdownMenuSeparator />
-                  {item.status !== "dropped" ? (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() =>
-                        void run(
-                          () => setWorkItemStatus(item, "dropped"),
-                          "已标记放弃"
-                        )
-                      }
-                    >
-                      <CircleSlashIcon className="size-4" />
-                      标记放弃
+                  {item.status === "dropped" ? (
+                    <DropdownMenuItem onClick={handleRestore}>
+                      <ArchiveRestoreIcon className="size-4" />
+                      恢复
                     </DropdownMenuItem>
                   ) : (
                     <DropdownMenuItem
+                      disabled={item.status === "done"}
                       onClick={() =>
                         void run(
-                          () => setWorkItemStatus(item, "todo"),
-                          "已恢复为待写稿"
+                          () => dropWorkItem(item),
+                          "已放弃，可在「已放弃」里恢复"
                         )
                       }
                     >
-                      <RotateCcwIcon className="size-4" />
-                      重新打开
+                      <ArchiveXIcon className="size-4" />
+                      {item.status === "done" ? "放弃（需先下线）" : "放弃"}
                     </DropdownMenuItem>
                   )}
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={item.status === "done"}
+                    onClick={() => setConfirmDeleteOpen(true)}
+                  >
+                    <Trash2Icon className="size-4" />
+                    {item.status === "done" ? "删除（需先下线）" : "删除…"}
+                  </DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>
@@ -488,27 +450,23 @@ export function WorkItemDetailPage() {
         onScrollToPublish={handleScrollToPublish}
         onCopyMarkdown={() => void handleCopyMarkdown()}
         onExportMarkdown={handleExportMarkdown}
-        onMarkDone={() =>
-          void run(() => setWorkItemStatus(item, "done"), "事项已标记完成")
+        onPublishPrepared={
+          canManage && canReview && canPublish
+            ? () => setPublishOpen(true)
+            : undefined
         }
-        onReopenItem={() =>
-          void run(
-            () =>
-              setWorkItemStatus(
-                item,
-                workflow.substate === "done_unapproved_mismatch" &&
-                  selected?.body.trim()
-                  ? "review"
-                  : "todo"
-              ),
-            "已重新打开事项"
-          )
-        }
+        onRestore={handleRestore}
       />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div id="document-editor-section" className="min-w-0 space-y-6">
-          {!selected ? (
+          {!selected && workflow.substate === "prepared" ? (
+            <Card>
+              <CardContent>
+                <MarkdownPreview body={briefText} />
+              </CardContent>
+            </Card>
+          ) : !selected ? (
             <Card>
               <CardContent className="py-12">
                 <Empty>
@@ -848,30 +806,25 @@ export function WorkItemDetailPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={confirmDoneOpen} onOpenChange={setConfirmDoneOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>稿件尚未定稿，确定将事项标为完成？</AlertDialogTitle>
-            <AlertDialogDescription>
-              手动改状态不会让稿件通过审核，也不会发布到读者站。正常流程里，定稿后自动变为「待发布」，发布后自动变为「完成」。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>先去定稿</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmDoneOpen(false)
-                void run(
-                  () => setWorkItemStatus(item, "done"),
-                  "已将事项标记为完成"
-                )
-              }}
-            >
-              仍然标记完成
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirmDeleteOpen && (
+        <ConfirmItemsDialog
+          kind="delete"
+          items={[item]}
+          documents={documents}
+          onClose={(done) => {
+            setConfirmDeleteOpen(false)
+            if (done) navigate("/work-items", { replace: true })
+          }}
+        />
+      )}
+      {publishOpen && (
+        <BulkPublishDialog
+          items={[item]}
+          documents={documents}
+          categories={categoryList}
+          onClose={() => setPublishOpen(false)}
+        />
+      )}
     </div>
   )
 }

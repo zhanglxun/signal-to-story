@@ -1,26 +1,9 @@
 import { Link } from "react-router"
-import {
-  CheckCircle2Icon,
-  CircleSlashIcon,
-  EyeIcon,
-  InboxIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  RocketIcon,
-  RotateCcwIcon,
-  Settings2Icon,
-} from "lucide-react"
+import { InboxIcon, Settings2Icon } from "lucide-react"
 
 import { CategorySelect } from "@/components/source-categories/category-select"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   Empty,
   EmptyDescription,
@@ -37,16 +20,22 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { WorkItemCover } from "@/components/work-items/work-item-cover"
-import { WorkItemStatusBadge } from "@/components/work-items/work-item-status-badge"
-import { statusLabels, type ContentDocument } from "@/contracts/content"
-import type { SourceCategory } from "@/contracts/source-category"
 import {
-  workItemKindLabels,
-  type WorkItem,
-  type WorkItemStatus,
-} from "@/contracts/work-item"
+  WorkItemRowActions,
+  type RowAction,
+} from "@/components/work-items/work-item-row-actions"
+import {
+  StatusHelp,
+  StatusNotice,
+  WorkItemStatusBadge,
+} from "@/components/work-items/work-item-status-badge"
+import type { ContentDocument } from "@/contracts/content"
+import type { SourceCategory } from "@/contracts/source-category"
+import { workItemKindLabels, type WorkItem } from "@/contracts/work-item"
 import { channelLabel, suggestChannel } from "@/lib/site-channel"
+import { statusNotice } from "@/lib/work-item-notice"
 import { workItemCover } from "@/lib/work-item-cover"
+import { checkPublishable } from "@/services/bulk-publish-service"
 
 function itemSummary(item: WorkItem) {
   const meta = item.brief.site_meta as { summary?: unknown } | undefined
@@ -54,48 +43,28 @@ function itemSummary(item: WorkItem) {
   return typeof text === "string" ? text.trim() : ""
 }
 
-/** 状态徽标下面的一句话：稿件现在到哪了。 */
-function progressNote(
-  item: WorkItem,
-  docs: readonly ContentDocument[],
-  publishable: boolean
-) {
-  if (docs.some((d) => d.published_at)) return "已在读者站上线"
-  if (publishable) return "成稿已备好，待你核对"
-  const master = docs.find((d) => d.platform === "master") ?? docs[0]
-  if (!master) return "还没有稿件"
-  const note = `稿件${statusLabels[master.status]}`
-  return item.status === "done" ? `${note}，未上线` : note
-}
-
 export function WorkItemsTable({
   items,
   documents,
   categories,
-  publishableIds,
   selectedIds,
   canManage,
   canPublish,
   busy,
   onSelect,
   onCategory,
-  onStatus,
-  onEdit,
-  onPublish,
+  onAction,
 }: {
   items: readonly WorkItem[]
   documents: readonly ContentDocument[]
   categories: SourceCategory[]
-  publishableIds: ReadonlySet<string>
   selectedIds: ReadonlySet<string>
   canManage: boolean
   canPublish: boolean
   busy: boolean
   onSelect: (ids: string[], on: boolean) => void
   onCategory: (item: WorkItem, categoryId: number | null) => void
-  onStatus: (item: WorkItem, status: WorkItemStatus) => void
-  onEdit: (item: WorkItem) => void
-  onPublish: (item: WorkItem) => void
+  onAction: (action: RowAction, item: WorkItem) => void
 }) {
   const dates = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" })
   const pageSelected = items.filter((i) => selectedIds.has(i.id)).length
@@ -139,13 +108,16 @@ export function WorkItemsTable({
                 </Link>
               </span>
             </TableHead>
-            <TableHead className="w-40">状态</TableHead>
+            <TableHead className="w-28">
+              <span className="inline-flex items-center gap-1">
+                状态
+                <StatusHelp />
+              </span>
+            </TableHead>
             <TableHead className="hidden w-32 lg:table-cell">
               更新时间
             </TableHead>
-            <TableHead className="w-12">
-              <span className="sr-only">操作</span>
-            </TableHead>
+            <TableHead className="w-28 pr-3 text-right">操作</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -159,7 +131,7 @@ export function WorkItemsTable({
                     </EmptyMedia>
                     <EmptyTitle>没有匹配的事项</EmptyTitle>
                     <EmptyDescription>
-                      可以从「待整理」把线索转为事项，或点击右上角「新建事项」。
+                      换个状态标签或清空筛选看看，也可以从「待整理」把线索转为事项。
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -170,7 +142,13 @@ export function WorkItemsTable({
             const docs = documents.filter((d) => d.work_item_id === item.id)
             const live = docs.find((d) => d.published_at)
             const summary = itemSummary(item)
-            const publishable = publishableIds.has(item.id)
+            const check = checkPublishable(item, docs, categories)
+            const publishable = typeof check !== "string"
+            const notice = statusNotice(
+              item,
+              docs,
+              typeof check === "string" ? check : null
+            )
             // Once live, what readers actually see wins over the plan.
             const channel = live
               ? channelLabel(live.published_meta?.channel)
@@ -238,80 +216,25 @@ export function WorkItemsTable({
                     />
                   )}
                 </TableCell>
-                <TableCell className="whitespace-normal">
-                  <div className="space-y-1.5">
+                <TableCell>
+                  <div className="flex items-center gap-1">
                     <WorkItemStatusBadge status={item.status} />
-                    <p className="text-xs text-muted-foreground">
-                      {progressNote(item, docs, publishable)}
-                    </p>
+                    {notice && <StatusNotice {...notice} />}
                   </div>
                 </TableCell>
                 <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
                   {dates.format(new Date(item.updated_at))}
                 </TableCell>
-                <TableCell>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`操作事项 ${item.title}`}
-                          disabled={busy}
-                        />
-                      }
-                    >
-                      <MoreHorizontalIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-44">
-                      <DropdownMenuItem
-                        render={<Link to={`/work-items/${item.id}`} />}
-                      >
-                        <EyeIcon />
-                        查看详情
-                      </DropdownMenuItem>
-                      {canPublish && publishable && (
-                        <DropdownMenuItem onClick={() => onPublish(item)}>
-                          <RocketIcon />
-                          审核并发布…
-                        </DropdownMenuItem>
-                      )}
-                      {canManage && (
-                        <>
-                          <DropdownMenuItem onClick={() => onEdit(item)}>
-                            <PencilIcon />
-                            编辑事项…
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          {item.status !== "todo" && (
-                            <DropdownMenuItem
-                              onClick={() => onStatus(item, "todo")}
-                            >
-                              <RotateCcwIcon />
-                              设为待写稿
-                            </DropdownMenuItem>
-                          )}
-                          {item.status !== "done" && (
-                            <DropdownMenuItem
-                              onClick={() => onStatus(item, "done")}
-                            >
-                              <CheckCircle2Icon />
-                              设为已完成
-                            </DropdownMenuItem>
-                          )}
-                          {item.status !== "dropped" && (
-                            <DropdownMenuItem
-                              variant="destructive"
-                              onClick={() => onStatus(item, "dropped")}
-                            >
-                              <CircleSlashIcon />
-                              设为已放弃
-                            </DropdownMenuItem>
-                          )}
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                <TableCell className="pr-3">
+                  <WorkItemRowActions
+                    item={item}
+                    live={live}
+                    publishable={publishable}
+                    canManage={canManage}
+                    canPublish={canPublish}
+                    busy={busy}
+                    onAction={onAction}
+                  />
                 </TableCell>
               </TableRow>
             )

@@ -9,7 +9,6 @@ import type { WorkItem } from "@/contracts/work-item"
 const mockGetWorkItem = vi.fn()
 const mockListDocs = vi.fn()
 const mockListInputs = vi.fn()
-const mockSetStatus = vi.fn()
 
 vi.mock("@/services/content-workspace-service", () => ({
   getContentWorkspace: vi.fn().mockResolvedValue({
@@ -24,7 +23,10 @@ vi.mock("@/services/work-item-service", () => ({
   getWorkItem: (...args: unknown[]) => mockGetWorkItem(...args),
   listWorkItemDocuments: (...args: unknown[]) => mockListDocs(...args),
   listWorkItemInputs: (...args: unknown[]) => mockListInputs(...args),
-  setWorkItemStatus: (...args: unknown[]) => mockSetStatus(...args),
+  dropWorkItem: vi.fn(),
+  restoreWorkItem: vi.fn(),
+  deleteWorkItem: vi.fn(),
+  setWorkItemCategory: vi.fn(),
   updateWorkItem: vi.fn(),
   createWorkItemDocument: vi.fn(),
 }))
@@ -102,7 +104,8 @@ beforeEach(() => {
 })
 
 describe("WorkItemDetailPage guided workflow", () => {
-  it("shows the three-stage progress strip and highlights the done-without-approval recovery action", async () => {
+  it("shows the three-stage progress strip and keeps a live article with a newer draft on the review step", async () => {
+    mockListDocs.mockResolvedValue([{ ...draftMaster, slug: "flomo", published_at: "2026-12-22T00:00:00Z", published_revision: 1 }])
     renderDetail()
 
     expect(
@@ -110,13 +113,19 @@ describe("WorkItemDetailPage guided workflow", () => {
     ).toBeInTheDocument()
     for (const name of [/1\. 收集/, /2\. 写稿与审核/, /3\. 发布/]) expect(screen.getByText(name)).toBeInTheDocument()
 
-    expect(
-      screen.getByText("事项已标完成，但稿件尚未定稿")
-    ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "补做定稿" })).toBeInTheDocument()
-    expect(
-      screen.getByRole("button", { name: "切回待审核" })
-    ).toBeInTheDocument()
+    expect(screen.getByText("草稿编辑完成，待确认定稿")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "一键确认并定稿" })).toBeInTheDocument()
+    expect(screen.queryByRole("combobox", { name: "事项状态" })).not.toBeInTheDocument()
+  })
+
+  it("offers to publish an item whose text and details are ready before it has a draft", async () => {
+    mockGetWorkItem.mockResolvedValue({ ...baseItem, status: "ready" })
+    mockListDocs.mockResolvedValue([])
+    renderDetail()
+    expect(await screen.findByText("成稿和发布信息都已备好")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "审核并发布" })).toBeInTheDocument()
+    expect(screen.getAllByText("研究卡片笔记设计理念").length).toBeGreaterThan(0)
+    expect(screen.queryByText("开始撰写第一篇母稿")).not.toBeInTheDocument()
   })
 
   it("shows step 2 solo 1-click approval CTA when the card is waiting in review with a draft", async () => {

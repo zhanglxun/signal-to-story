@@ -16,6 +16,7 @@ React 19、TypeScript strict、Vite、React Router 7、Tailwind CSS 4、TanStack
    - 分类层级下拉一律使用 `CategorySelect`（`components/source-categories/category-select.tsx`）。直接传扁平的分类数组即可，由组件自己建树和缩进。菜单分组只作标题，不能选。唯一的例外是「选择上级分类」，它要能选分组，用 `NativeSelect`。
    - `ChannelSelect` 只用于「栏目分类」页，设置某个栏目对应哪个读者站页面；给内容归类一律用 `CategorySelect`。
    - 事项状态徽标一律使用 `WorkItemStatusBadge`，封面缩略图使用 `WorkItemCover`（均在 `components/work-items/`）。
+   - 列表行操作用 `IconAction`（图标 + 悬停说明），勾选后的批量操作用 `SelectionBar`（均在 `components/shared/`）；删除、下线前用 `ConfirmItemsDialog` 确认。
    - 数据表格按 shadcn Data Table 的写法：首列复选框（表头选本页，半选用 `indeterminate`，选中行加 `data-state="selected"`），行内操作收进一个 `ghost` + `icon` 的「⋯」菜单，不可逆或负面操作用 `variant="destructive"`。
    - 按钮只用 `Button` 自带的 `variant` / `size`；按钮里的图标加 `data-icon="inline-start"` 或 `"inline-end"`，不手写图标尺寸；链接形按钮用 `buttonVariants`。
 6. 更新 shadcn 组件前先运行 `npx shadcn@latest info`，逐个组件更新；`--overwrite` 会覆盖本地改动，执行前先看差异。

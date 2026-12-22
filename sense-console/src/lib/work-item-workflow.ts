@@ -41,6 +41,7 @@ export type WorkflowStepVisual = 'done' | 'current' | 'upcoming' | 'running' | '
 
 export type WorkflowSubstate =
   | 'no_master'
+  | 'prepared'
   | 'empty_doc'
   | 'ai_running'
   | 'ai_failed'
@@ -51,7 +52,6 @@ export type WorkflowSubstate =
   | 'approved_ready_to_publish'
   | 'approved_published'
   | 'done_clean'
-  | 'done_unapproved_mismatch'
   | 'dropped'
 
 export type WorkflowStepItem = {
@@ -131,34 +131,23 @@ export function deriveWorkItemWorkflow(input: {
     }
   }
 
-  if (item.status === 'done') {
-    if (!hasApprovedDoc) {
-      return {
-        ...base,
-        currentStep: 4,
-        substate: 'done_unapproved_mismatch',
-        headline: '事项已标完成，但稿件尚未定稿',
-        description:
-          '手动把状态改为「完成」不会让稿件通过审核，也不会发布。请点击「补做定稿」或切回「待审核」。',
-        steps: makeSteps(4, {
-          1: { visual: activeDoc?.body.trim() ? 'done' : 'attention', detail: activeDoc?.body.trim() ? '已有草稿' : '缺少正文' },
-          2: { visual: 'attention', detail: '尚未定稿' },
-          3: { visual: 'upcoming', detail: '需定稿后解锁' },
-          4: { visual: 'attention', detail: '状态待对齐' },
-        }),
-      }
-    }
+  // 已上线但又改出了新版本：继续走审核和发布，不显示「已发布」。
+  const hasNewerVersion = Boolean(
+    activeDoc?.published_at && activeDoc.published_revision != null && activeDoc.revision > activeDoc.published_revision
+  )
+
+  if (item.status === 'done' && !activeJob && !hasNewerVersion && (!activeDoc || isLiveOnSite(activeDoc))) {
     return {
       ...base,
       currentStep: 4,
       substate: 'done_clean',
-      headline: '已完成闭环',
-      description: '稿件已通过审核定稿，可随时复盘表现或复制导出 Markdown。',
+      headline: '已发布，读者现在能看到',
+      description: '修改正文会生成新版本，重新发布后才会替换线上内容。',
       steps: makeSteps(4, {
         1: { visual: 'done', detail: '已成稿' },
         2: { visual: 'done', detail: `v${activeDoc?.revision ?? 1} 已定稿` },
-        3: { visual: 'done', detail: liveOnSite || hasPublishedRecord ? '已发布' : '可导出/分发' },
-        4: { visual: 'done', detail: '已完成' },
+        3: { visual: 'done', detail: '已发布' },
+        4: { visual: 'done', detail: '已发布' },
       }),
     }
   }
@@ -172,6 +161,21 @@ export function deriveWorkItemWorkflow(input: {
       description: '执行节点通过预检与评估后会自动写入新版本并切换到审阅阶段，无需手动刷新。',
       steps: makeSteps(1, {
         1: { visual: 'running', detail: activeJob.status === 'queued' ? '排队等待节点' : '生成与评估中' },
+      }),
+    }
+  }
+
+  if (!activeDoc && item.status === 'ready') {
+    return {
+      ...base,
+      currentStep: 3,
+      substate: 'prepared',
+      headline: '成稿和发布信息都已备好',
+      description: '核对下面的正文，确认后直接发布到读者站。',
+      steps: makeSteps(3, {
+        1: { visual: 'done', detail: '已成稿' },
+        2: { visual: 'done', detail: '发布时由你确认' },
+        3: { visual: 'current', detail: '等你发布' },
       }),
     }
   }
@@ -215,7 +219,7 @@ export function deriveWorkItemWorkflow(input: {
   }
 
   if (activeDoc.status === 'approved') {
-    const published = liveOnSite || hasPublishedRecord
+    const published = !hasNewerVersion && (liveOnSite || hasPublishedRecord)
     return {
       ...base,
       currentStep: 3,
@@ -223,7 +227,7 @@ export function deriveWorkItemWorkflow(input: {
       headline: published ? '稿件已定稿并上线' : '稿件已定稿，可以发布或导出',
       description: published
         ? '可在下方「在读者站查看」，或继续生成各平台适配版本。'
-        : '现在可一键发布到读者站、添加平台版本，或复制/导出 Markdown 后将事项标记完成。',
+        : '现在可一键发布到读者站、添加平台版本，或复制/导出 Markdown。',
       steps: makeSteps(3, {
         1: { visual: 'done', detail: '已成稿' },
         2: { visual: 'done', detail: `v${activeDoc.revision} 已定稿` },

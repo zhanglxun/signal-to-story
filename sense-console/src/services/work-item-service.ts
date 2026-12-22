@@ -1,7 +1,7 @@
 import type { ContentDocument, Platform } from '@/contracts/content'
 import {
   intakeEventSchema, mergeBrief, workItemInputSchema, workItemSchema,
-  type IntakeEvent, type WorkItem, type WorkItemBrief, type WorkItemInput, type WorkItemStatus,
+  type IntakeEvent, type WorkItem, type WorkItemBrief, type WorkItemInput,
 } from '@/contracts/work-item'
 import { allRows, db, fail } from '@/services/content-service'
 
@@ -17,10 +17,10 @@ export async function getWorkItem(id: string): Promise<WorkItem> {
 }
 
 /** Insert a card. created_by / created_at / updated_at are set by the database. */
-export async function insertWorkItem(org: string, values: { title: string; kind: WorkItem['kind']; brief: WorkItemBrief; category_id?: number | null; status?: WorkItemStatus }) {
+export async function insertWorkItem(org: string, values: { title: string; kind: WorkItem['kind']; brief: WorkItemBrief; category_id?: number | null }) {
   const { data, error } = await db().from('work_items').insert({
     organization_id: org, title: values.title, kind: values.kind, brief: values.brief,
-    category_id: values.category_id ?? null, status: values.status ?? 'todo',
+    category_id: values.category_id ?? null,
   }).select().single()
   fail(error); return parseItem(data)
 }
@@ -44,8 +44,19 @@ export function updateWorkItem(item: WorkItem, input: WorkItemInput) {
   return guardedUpdate(item, { title: value.title, kind: value.kind, category_id: value.category_id, brief })
 }
 
-export function setWorkItemStatus(item: WorkItem, status: WorkItemStatus) {
-  return guardedUpdate(item, { status })
+export function dropWorkItem(item: WorkItem) {
+  return guardedUpdate(item, { status: 'dropped' })
+}
+
+/** 恢复后回到哪个状态由数据库按稿件的实际进度决定，这里传的 todo 只表示「不再放弃」。 */
+export function restoreWorkItem(item: WorkItem) {
+  return guardedUpdate(item, { status: 'todo' })
+}
+
+/** 永久删除事项和稿件。已上线或 AI 正在处理时数据库会拒绝。 */
+export async function deleteWorkItem(id: string) {
+  const { error } = await db().rpc('delete_work_item', { p_id: id })
+  fail(error)
 }
 
 /** 归类只选一次：选了栏目或子类，就以它为准，早先单独指定的 target_channel 随之清除。 */
