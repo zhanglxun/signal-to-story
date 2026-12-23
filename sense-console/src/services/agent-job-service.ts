@@ -308,6 +308,11 @@ export async function cancelAgentJob(jobId: string): Promise<AgentJob> {
   return mapAgentJob(data)
 }
 
+export async function deleteAgentJob(jobId: string): Promise<void> {
+  const { error } = await db().rpc("delete_agent_job", { p_id: jobId })
+  fail(error)
+}
+
 export async function resumeAgentJob(jobId: string, options: { extraRounds?: number; extraBudgetCents?: number } = {}): Promise<AgentJob> {
   const { data, error } = await db().rpc("resume_agent_job", {
     p_job_id: jobId,

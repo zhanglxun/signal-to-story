@@ -1,12 +1,10 @@
-import channels from "@/config/site-channels.json"
-import {qualityNotes} from "@/lib/site-channel"
-import {NativeSelect,NativeSelectOption} from "@/components/ui/native-select"
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router"
 import { CheckCircle2Icon, ShieldCheckIcon } from "lucide-react"
 
 import { ContentState } from "@/components/content/content-common"
+import { PublishedDocumentsList } from "@/components/content/published-documents-list"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -31,7 +29,6 @@ export function ContentOverviewPage({
 }: {
   mode?: "overview" | "reviews" | "pipeline" | "analytics"
 }) {
-  const [channel,setChannel]=useState("")
   const content = useContentData()
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("all")
   const queryClient = useQueryClient()
@@ -64,17 +61,16 @@ export function ContentOverviewPage({
     (r) => r.kind === "submitted"
   ).length
   const published = documents.filter((d) => d.published_at || d.published_url)
-  const visiblePublications=published.filter(d=>!channel||d.published_at&&(d.published_meta?.channel??"missing")===channel)
 
   const titles = {
     overview: "创作工作台",
     reviews: "待审核稿件",
     pipeline: "内容生产流程",
-    analytics: "发布记录",
+    analytics: "已发布稿件",
   }
 
   return (
-    <div className="space-y-6">
+    <div className={mode === "analytics" ? "space-y-4" : "space-y-6"}>
       <PageHeader
         title={titles[mode]}
         description={
@@ -82,7 +78,9 @@ export function ContentOverviewPage({
             ? "三段：收集与事项 → 写稿与审核 → 发布到读者站。视频执行独立接入。"
             : mode === "reviews"
               ? "统一汇聚 AI 刚写完待审阅的草稿与已提交待审核的稿件，进入详情页可一键定稿。"
-              : "所有状态来自云端实际记录。"
+              : mode === "analytics"
+                ? "读者站上线来自发布操作；外部平台为人工发布后回填的链接。系统不抓取阅读数据。"
+                : "所有状态来自云端实际记录。"
         }
         actions={
           <Button nativeButton={false} render={<Link to="/work-items" />}>
@@ -91,23 +89,25 @@ export function ContentOverviewPage({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          ["进行中事项", openItems.length],
-          ["待审阅 / 审核", reviewQueue.length],
-          ["可发布", workItems.filter((i) => i.status === "ready").length],
-          ["已发布稿件", published.length],
-        ].map(([label, count]) => (
-          <Card key={label}>
-            <CardContent className="py-5">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <p className="mt-2 text-3xl font-semibold tabular-nums">
-                {count}
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {mode !== "analytics" && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ["进行中事项", openItems.length],
+            ["待审阅 / 审核", reviewQueue.length],
+            ["可发布", workItems.filter((i) => i.status === "ready").length],
+            ["已发布稿件", published.length],
+          ].map(([label, count]) => (
+            <Card key={label}>
+              <CardContent className="py-5">
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <p className="mt-2 text-3xl font-semibold tabular-nums">
+                  {count}
+                </p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {(mode === "overview" || mode === "reviews") && (
         <Card>
@@ -257,41 +257,7 @@ export function ContentOverviewPage({
       )}
 
       {mode === "analytics" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>已发布稿件</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              读者站上线来自发布操作；外部平台为人工发布后回填的链接。系统不抓取阅读数据。
-            </p>
-            <NativeSelect aria-label="按栏目筛选" value={channel} onChange={e=>setChannel(e.target.value)}>
-            <NativeSelectOption value="">全部栏目</NativeSelectOption><NativeSelectOption value="missing">待归类</NativeSelectOption>
-            {Object.entries(channels).map(([k,v])=><NativeSelectOption key={k} value={k}>{v.label}</NativeSelectOption>)}</NativeSelect>
-            {!!published.length&&!visiblePublications.length&&<p>此栏目暂无已发布的稿件。</p>}
-            {!published.length && (
-              <p className="text-sm">还没有已发布的稿件。稿件定稿后可在事项详情页发布或回填链接。</p>
-            )}
-            {visiblePublications.map((doc) => (
-              <div key={doc.id} className="rounded-lg border p-4">
-                <Link className="font-medium hover:underline" to={`/work-items/${doc.work_item_id}`}>
-                  {doc.published_title ?? doc.title}
-                </Link>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {doc.published_at&& <span>{channels[doc.published_meta?.channel as keyof typeof channels]?.label} {qualityNotes(doc.published_meta).join(" · ")} · </span>}
-                  {doc.platform === "master" ? "母稿" : platforms[doc.platform]}
-                  {doc.published_at ? ` · 读者站 v${doc.published_revision} · ${new Date(doc.published_at).toLocaleString()}` : ""}
-                  {doc.published_url ? " · 外部链接已登记" : ""}
-                </p>
-                {doc.published_url ? (
-                  <a className="mt-1 block text-sm break-all underline" href={doc.published_url} target="_blank" rel="noreferrer">
-                    {doc.published_url}
-                  </a>
-                ) : null}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+        <PublishedDocumentsList documents={documents} workItems={workItems} />
       )}
     </div>
   )

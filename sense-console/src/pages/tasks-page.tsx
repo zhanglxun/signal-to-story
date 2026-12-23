@@ -6,34 +6,33 @@ import {
   CheckCircle2Icon,
   CircleHelpIcon,
   CircleSlashIcon,
-  ClapperboardIcon,
   ClockIcon,
-  ExternalLinkIcon,
   EyeIcon,
-  FileTextIcon,
   InboxIcon,
-  MoreHorizontalIcon,
   NotebookPenIcon,
-  PlayIcon,
   RefreshCwIcon,
-  RotateCcwIcon,
+  TriangleAlertIcon,
   XIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { PageHeader } from "@/components/page-header"
 import { PaginationBar } from "@/components/pagination-bar"
+import { TaskRowActions } from "@/components/tasks/task-row-actions"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Empty,
   EmptyContent,
@@ -65,14 +64,11 @@ import type { AgentJob, AgentJobStatus } from "@/contracts/agent-job"
 import { platforms as platformLabels } from "@/contracts/content"
 import { usePagination } from "@/hooks/use-pagination"
 import {
-  APPROVAL_ACTION_LABEL,
   attentionCount,
   buildRetryMap,
-  canRetryJob,
   getJobDisplayTitle,
   getJobKindLabel,
   groupTasks,
-  isTerminalJob,
   JOB_STATUS_LABEL,
   JOB_STATUS_VARIANT,
   matchesStatusTab,
@@ -82,7 +78,12 @@ import {
   type TaskStatusTab,
 } from "@/lib/task-center"
 import { cn } from "@/lib/utils"
-import { cancelAgentJob, resumeAgentJob, retryAgentJob } from "@/services/agent-job-service"
+import {
+  cancelAgentJob,
+  deleteAgentJob,
+  resumeAgentJob,
+  retryAgentJob,
+} from "@/services/agent-job-service"
 import { getContentWorkspace } from "@/services/content-workspace-service"
 import { listRunnerNodes, nodeState } from "@/services/runner-node-service"
 import { getTaskCenter, type JobTargetInfo } from "@/services/task-center-service"
@@ -141,6 +142,7 @@ export function TasksPage() {
   const [search, setSearch] = useState("")
   const [kindFilter, setKindFilter] = useState<string>("all")
   const [pendingJobId, setPendingJobId] = useState<string | null>(null)
+  const [deletingJob, setDeletingJob] = useState<{ job: AgentJob; title: string } | null>(null)
 
   const statusTab = resolveInitialStatusTab(location.hash, searchParams.get("status"))
   const setStatusTab = (nextTab: TaskStatusTab) => {
@@ -220,8 +222,19 @@ export function TasksPage() {
     onError: (error) => toast.error((error as Error).message),
   })
 
+  const deleteMutation = useMutation({
+    mutationFn: (job: AgentJob) => deleteAgentJob(job.id),
+    onMutate: (job) => setPendingJobId(job.id),
+    onSettled: () => setPendingJobId(null),
+    onSuccess: () => {
+      setDeletingJob(null)
+      toast.success("已删除任务记录")
+      void invalidateRelated()
+    },
+    onError: (error) => toast.error((error as Error).message),
+  })
+
   const jobs = query.data?.jobs ?? []
-  const approvals = query.data?.approvals ?? []
   const targets = query.data?.targets ?? {}
   const usage = query.data?.usage ?? {}
 
@@ -320,11 +333,10 @@ export function TasksPage() {
   }
 
   const retryMap = buildRetryMap(jobs)
-  const attentionTotal = attentionCount(groupTasks(jobs, approvals))
+  const attentionTotal = attentionCount(groupTasks(jobs))
   const hasFilters = Boolean(keyword) || kindFilter !== "all"
   const hasQueuedJobs = jobs.some((j) => j.status === "queued")
   const hasOnlineNode = nodesQuery.data ? nodesQuery.data.some((n) => nodeState(n) === "online") : true
-  const showApprovalsCard = approvals.length > 0 && (statusTab === "all" || statusTab === "blocked_needs_human")
 
   return (
     <div className="space-y-4">
@@ -341,53 +353,6 @@ export function TasksPage() {
             </Link>
           </AlertDescription>
         </Alert>
-      )}
-
-      {showApprovalsCard && (
-        <Card size="sm">
-          <CardHeader className="border-b">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <span>待批准的高风险动作</span>
-              <Badge variant="outline" className="tabular-nums">
-                {approvals.length}
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="divide-y p-0">
-            {approvals.map((approval) => {
-              const targetLink = approval.requestedByJob
-                ? `/tasks/${approval.requestedByJob}`
-                : approval.targetType === "video_plan"
-                  ? "/video/storyboards"
-                  : null
-              return (
-                <div
-                  key={approval.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm"
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge>{APPROVAL_ACTION_LABEL[approval.action] ?? approval.action}</Badge>
-                      <span className="truncate font-medium text-foreground">
-                        {approval.summary || `${approval.targetType} ${approval.targetId}`}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {timeFormat.format(new Date(approval.createdAt))}
-                    </span>
-                    {targetLink && (
-                      <Button variant="outline" size="sm" nativeButton={false} render={<Link to={targetLink} />}>
-                        去处理
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </CardContent>
-        </Card>
       )}
 
       <Tabs
@@ -474,7 +439,7 @@ export function TasksPage() {
               <TableHead className="w-28">状态</TableHead>
               <TableHead className="hidden w-36 md:table-cell">进度</TableHead>
               <TableHead className="hidden w-36 sm:table-cell">更新时间</TableHead>
-              <TableHead className="w-40 text-right">操作</TableHead>
+              <TableHead className="w-28 pr-3 text-right">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -614,130 +579,20 @@ export function TasksPage() {
                         {timeFormat.format(new Date(job.updatedAt))}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        {job.status === "failed" ? (
-                          hasActiveRetry && latestRetry ? (
-                            <Link
-                              to={`/tasks/${latestRetry.id}`}
-                              className={buttonVariants({ variant: "outline", size: "sm" })}
-                            >
-                              查看重试
-                            </Link>
-                          ) : canDispatch ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={isRowBusy}
-                              onClick={() => retryMutation.mutate(job)}
-                            >
-                              {isRowBusy ? (
-                                <Spinner className="size-3.5" />
-                              ) : (
-                                <RotateCcwIcon className="size-3.5" />
-                              )}
-                              {isRowBusy ? "重试中" : "重试"}
-                            </Button>
-                          ) : (
-                            <Link
-                              to={`/tasks/${job.id}`}
-                              className={buttonVariants({ variant: "outline", size: "sm" })}
-                            >
-                              详情
-                            </Link>
-                          )
-                        ) : job.status === "blocked_needs_human" && canDispatch ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={isRowBusy}
-                            onClick={() => resumeMutation.mutate(job)}
-                          >
-                            {isRowBusy ? (
-                              <Spinner className="size-3.5" />
-                            ) : (
-                              <PlayIcon className="size-3.5" />
-                            )}
-                            继续
-                          </Button>
-                        ) : job.status === "pending_review" ? (
-                          <Link
-                            to={target?.workItemId ? `/work-items/${target.workItemId}` : `/tasks/${job.id}`}
-                            className={buttonVariants({ variant: "outline", size: "sm" })}
-                          >
-                            去审核
-                          </Link>
-                        ) : (
-                          <Link
-                            to={`/tasks/${job.id}`}
-                            className={buttonVariants({ variant: "outline", size: "sm" })}
-                          >
-                            详情
-                          </Link>
-                        )}
-
-                        <DropdownMenu>
-                          <DropdownMenuTrigger
-                            render={
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`更多操作 ${title}`}
-                                disabled={isRowBusy}
-                              />
-                            }
-                          >
-                            <MoreHorizontalIcon className="size-4" />
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem onClick={() => navigate(`/tasks/${job.id}`)}>
-                              <ExternalLinkIcon className="size-4" />
-                              查看执行日志
-                            </DropdownMenuItem>
-                            {target?.workItemId && (
-                              <DropdownMenuItem
-                                onClick={() => navigate(`/work-items/${target.workItemId}`)}
-                              >
-                                <FileTextIcon className="size-4" />
-                                打开所属事项
-                              </DropdownMenuItem>
-                            )}
-                            {!target?.workItemId && target?.targetType === "video_plan" && (
-                              <DropdownMenuItem onClick={() => navigate("/video/storyboards")}>
-                                <ClapperboardIcon className="size-4" />
-                                打开分镜工坊
-                              </DropdownMenuItem>
-                            )}
-                            {canDispatch && canRetryJob(job) && !hasActiveRetry && (
-                              <DropdownMenuItem onClick={() => retryMutation.mutate(job)}>
-                                <RotateCcwIcon className="size-4" />
-                                {job.status === "failed" ? "重试任务" : "重新发起"}
-                              </DropdownMenuItem>
-                            )}
-                            {canDispatch && job.status === "blocked_needs_human" && (
-                              <DropdownMenuItem onClick={() => resumeMutation.mutate(job)}>
-                                <PlayIcon className="size-4" />
-                                追加一轮继续
-                              </DropdownMenuItem>
-                            )}
-                            {canDispatch && !isTerminalJob(job.status) && !job.cancelRequestedAt && (
-                              <>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  variant="destructive"
-                                  onClick={() => cancelMutation.mutate(job)}
-                                >
-                                  <XIcon className="size-4" />
-                                  取消任务
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+                    <TableCell className="pr-3">
+                      <TaskRowActions
+                        job={job}
+                        target={target}
+                        title={title}
+                        latestRetry={latestRetry}
+                        hasActiveRetry={hasActiveRetry}
+                        canDispatch={canDispatch}
+                        busy={isRowBusy}
+                        onRetry={(next) => retryMutation.mutate(next)}
+                        onResume={(next) => resumeMutation.mutate(next)}
+                        onCancel={(next) => cancelMutation.mutate(next)}
+                        onDelete={(next) => setDeletingJob({ job: next, title })}
+                      />
                     </TableCell>
                   </TableRow>
                 )
@@ -748,6 +603,40 @@ export function TasksPage() {
       </div>
 
       <PaginationBar page={page} pageCount={pageCount} totalCount={totalCount} onPageChange={setPage} />
+
+      <AlertDialog
+        open={Boolean(deletingJob)}
+        onOpenChange={(open) => {
+          if (!open && !deleteMutation.isPending) setDeletingJob(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia>
+              <TriangleAlertIcon />
+            </AlertDialogMedia>
+            <AlertDialogTitle>
+              删除任务“{deletingJob?.title}”？
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              删除后无法恢复，该任务的执行步骤记录会一并移除；关联的稿件与事项不受影响。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>取消</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleteMutation.isPending}
+              onClick={(event) => {
+                event.preventDefault()
+                if (deletingJob) deleteMutation.mutate(deletingJob.job)
+              }}
+            >
+              {deleteMutation.isPending ? "删除中…" : "确认删除"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

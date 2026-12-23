@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   retryAgentJob: vi.fn(),
   resumeAgentJob: vi.fn(),
   cancelAgentJob: vi.fn(),
+  deleteAgentJob: vi.fn(),
   getAgentJob: vi.fn(),
   listAgentJobSteps: vi.fn(),
   toastSuccess: vi.fn(),
@@ -37,6 +38,7 @@ vi.mock("@/services/agent-job-service", () => ({
   retryAgentJob: mocks.retryAgentJob,
   resumeAgentJob: mocks.resumeAgentJob,
   cancelAgentJob: mocks.cancelAgentJob,
+  deleteAgentJob: mocks.deleteAgentJob,
   getAgentJob: mocks.getAgentJob,
   listAgentJobSteps: mocks.listAgentJobSteps,
 }))
@@ -219,13 +221,13 @@ describe("TasksPage shadcn table, tabs & real retry", () => {
     expect(within(table).getByText("失败的公众号稿件")).toBeInTheDocument()
     expect(within(table).queryByText("待审核母稿")).not.toBeInTheDocument()
 
-    // Click real Retry button on the failed job
-    await user.click(within(table).getByRole("button", { name: "重试" }))
+    // Click real Retry icon action on the failed job
+    await user.click(within(table).getByRole("button", { name: "重试：失败的公众号稿件" }))
     await waitFor(() => expect(mocks.retryAgentJob).toHaveBeenCalledWith(failedJob))
     expect(mocks.toastSuccess).toHaveBeenCalledWith("已重新提交任务进入队列")
 
-    // After refetch, failed job shows "已重试" link and "查看重试" instead of duplicate retry button
-    expect(await within(table).findByRole("link", { name: "查看重试" })).toHaveAttribute(
+    // After refetch, failed job shows "已重试" link and "查看重试" icon action instead of duplicate retry button
+    expect(await within(table).findByRole("button", { name: "查看重试：失败的公众号稿件" })).toHaveAttribute(
       "href",
       "/tasks/job-retry-2",
     )
@@ -233,7 +235,7 @@ describe("TasksPage shadcn table, tabs & real retry", () => {
 
     // Switch back to 全部 and test kind Select filter + search + resume
     await user.click(screen.getByRole("tab", { name: /全部/ }))
-    await user.click(within(table).getByRole("button", { name: "继续" }))
+    await user.click(within(table).getByRole("button", { name: "继续：待拍板小红书草稿" }))
     await waitFor(() => expect(mocks.resumeAgentJob).toHaveBeenCalledWith("job-block-1", { extraRounds: 1 }))
 
     const kindSelect = screen.getByRole("combobox", { name: "按任务类型筛选" })
@@ -302,9 +304,67 @@ describe("TasksPage shadcn table, tabs & real retry", () => {
     expect(failedTab).toHaveAttribute("aria-selected", "true")
     expect(await screen.findByText(/当前没有在线执行节点/)).toBeInTheDocument()
     expect(screen.getByText("网络异常")).toBeInTheDocument()
+    expect(screen.queryByText("待批准的高风险动作")).not.toBeInTheDocument()
   })
 
-  it("cancels an active job from the row action menu", async () => {
+  it("hides the high-risk approval card even on the all tab and deletes a finished job after confirmation", async () => {
+    const failedJob = makeJob({ id: "job-del-1", status: "failed", error: "执行失败" })
+    const runningJob = makeJob({ id: "job-live-1", status: "running" })
+    mocks.getTaskCenter.mockResolvedValue({
+      jobs: [failedJob, runningJob],
+      approvals: [
+        {
+          id: "appr-1",
+          organizationId: "org-1",
+          action: "paid_video_render",
+          targetType: "video_plan",
+          targetId: "plan-1",
+          targetRevision: 1,
+          status: "pending",
+          summary: "云端镜头付费渲染确认",
+          payload: {},
+          estimatedCostCents: 35,
+          requestedByJob: null,
+          requestedBy: "user-1",
+          decidedBy: null,
+          decidedAt: null,
+          reason: "",
+          expiresAt: "2026-11-30T00:00:00Z",
+          createdAt: "2026-11-23T08:00:00Z",
+        },
+      ],
+      targets: {
+        "doc-1": {
+          targetType: "content_document",
+          documentId: "doc-1",
+          title: "可删除的失败任务",
+          platform: "master",
+          workItemId: "wi-1",
+        },
+      },
+      usage: {},
+    })
+    mocks.deleteAgentJob.mockResolvedValue(undefined)
+
+    const user = userEvent.setup()
+    renderWithRoutes("/tasks")
+
+    const table = await screen.findByRole("table")
+    expect(screen.queryByText("待批准的高风险动作")).not.toBeInTheDocument()
+
+    // Active job cannot be deleted, only finished jobs expose delete icon action
+    const deleteButtons = within(table).getAllByRole("button", { name: /^删除：/ })
+    expect(deleteButtons).toHaveLength(1)
+
+    await user.click(deleteButtons[0])
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "确认删除" }))
+
+    await waitFor(() => expect(mocks.deleteAgentJob).toHaveBeenCalledWith("job-del-1"))
+    expect(mocks.toastSuccess).toHaveBeenCalledWith("已删除任务记录")
+  })
+
+  it("cancels an active job from the direct row icon action", async () => {
     const runningJob = makeJob({ id: "job-run-cancel", status: "running" })
     mocks.getTaskCenter.mockResolvedValue({
       jobs: [runningJob],
@@ -325,9 +385,7 @@ describe("TasksPage shadcn table, tabs & real retry", () => {
     const user = userEvent.setup()
     renderWithRoutes("/tasks")
 
-    const menuTrigger = await screen.findByRole("button", { name: "更多操作 运行中稿件" })
-    await user.click(menuTrigger)
-    await user.click(await screen.findByRole("menuitem", { name: "取消任务" }))
+    await user.click(await screen.findByRole("button", { name: "取消任务：运行中稿件" }))
 
     await waitFor(() => expect(mocks.cancelAgentJob).toHaveBeenCalledWith("job-run-cancel"))
     expect(mocks.toastSuccess).toHaveBeenCalledWith("已请求取消任务")
