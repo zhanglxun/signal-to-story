@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { MarkdownView } from "@/components/site/markdown-view"
 import { VideoPlayer } from "@/components/site/video-player"
+import { storyCards } from "@/components/story/story-blocks"
 import {
   entryFormats,
   type EntryFormat,
@@ -20,9 +21,13 @@ import { renderMarkdown } from "@/lib/markdown"
 import { siteEnv } from "@/lib/env"
 import { InfoPage, PlannedPage } from "./info-page"
 import { isInfoPage, isPlannedPage } from "./info-pages"
+import { AccountPage } from "./account-page"
+import { MembershipPage } from "./membership-page"
 import { ReaderShell } from "./shell"
 import { useLocal } from "./navigation"
 import { Save, type Saves } from "./cards"
+import { ReadingGuide } from "./reading-guide"
+import { ReaderTools } from "./reader-tools"
 
 import { card } from "@/services/reader-card"
 import { channels, channelCode } from "@/services/channels"
@@ -60,56 +65,69 @@ function Detail({ slug, saves }: { slug: string; saves: Saves }) {
     )
   if (!body.data) return <p>正在加载正文…</p>
   const md = stripLeadingTitle(cleanArticleMarkdown(body.data.markdown))
+  const rendered = renderMarkdown(md)
   return (
-    <article>
-      <small>
-        {card(item).channel} ·{" "}
-        {item.issue_date ?? formatDate(item.published_at)} ·{" "}
-        {estimateReadingMinutes(md)} 分钟阅读{" "}
-        <Save id={item.id} saves={saves} />
-      </small>
-      <h1>{item.title}</h1>
-      <p>{item.summary}</p>
-      {item.tags?.map((t) => (
-        <Link
-          className="mr-3 text-sm underline"
-          key={t}
-          to={"/explore?tag=" + encodeURIComponent(t)}
-        >
-          #{t}
-        </Link>
-      ))}
-      {/* A video already shows its own poster. */}
-      {item.cover_url && !body.data.media.some((m) => m.kind === "video") && (
-        <img className="cover" src={item.cover_url} alt={item.cover_alt} />
-      )}
-      {body.data.media.map((m, index) =>
-        m.kind === "audio" ? (
-          <audio key={index} controls preload="none" src={m.url} />
-        ) : m.kind === "video" ? (
-          <VideoPlayer key={index} media={m} />
-        ) : (
-          <figure key={index}>
-            <img src={m.url} alt={m.alt} />
-            <figcaption>{m.caption}</figcaption>
-          </figure>
-        ),
-      )}
-      <MarkdownView html={renderMarkdown(md).html} />
-      {!hasReferenceSection(md) && body.data.source_refs.length > 0 && (
-        <section className="site-prose">
-          <h2>参考来源</h2>
-          {body.data.source_refs.map((r, i) => (
-            <p key={i}>
-              <a href={r.url} rel="noopener noreferrer" target="_blank">
-                {r.title || r.url}
-              </a>
-            </p>
-          ))}
-        </section>
-      )}
-      <Related item={item} saves={saves} />
-    </article>
+    <>
+      <article>
+        <small>
+          {card(item).channel} ·{" "}
+          {item.issue_date ?? formatDate(item.published_at)} ·{" "}
+          {estimateReadingMinutes(md)} 分钟阅读{" "}
+          <Save id={item.id} saves={saves} />
+        </small>
+        <h1>{item.title}</h1>
+        <p>{item.summary}</p>
+        {item.tags?.map((t) => (
+          <Link
+            className="mr-3 text-sm underline"
+            key={t}
+            to={"/explore?tag=" + encodeURIComponent(t)}
+          >
+            #{t}
+          </Link>
+        ))}
+        {/* A video already shows its own poster. */}
+        {item.cover_url && !body.data.media.some((m) => m.kind === "video") && (
+          <img className="cover" src={item.cover_url} alt={item.cover_alt} />
+        )}
+        {body.data.media.map((m, index) =>
+          m.kind === "audio" ? (
+            <audio key={index} controls preload="none" src={m.url} />
+          ) : m.kind === "video" ? (
+            <VideoPlayer key={index} media={m} />
+          ) : (
+            <figure key={index}>
+              <img src={m.url} alt={m.alt} />
+              <figcaption>{m.caption}</figcaption>
+            </figure>
+          ),
+        )}
+        <ReadingGuide
+          key={item.id}
+          headings={rendered.headings}
+          cards={storyCards(md)}
+        />
+        <MarkdownView parts={rendered.parts} />
+        {!hasReferenceSection(md) && body.data.source_refs.length > 0 && (
+          <section className="site-prose">
+            <h2>参考来源</h2>
+            {body.data.source_refs.map((r, i) => (
+              <p key={i}>
+                <a href={r.url} rel="noopener noreferrer" target="_blank">
+                  {r.title || r.url}
+                </a>
+              </p>
+            ))}
+          </section>
+        )}
+        <Related item={item} saves={saves} />
+      </article>
+      <ReaderTools
+        key={item.id}
+        documentId={item.id}
+        headings={rendered.headings}
+      />
+    </>
   )
 }
 function Listing({
@@ -216,28 +234,37 @@ export function LiveReader() {
         )
       : undefined
   const shelf = section === "browse" && slug === "我的书架"
+  const isAccount = section === "account"
+  const isMembership =
+    section === "membership" || (section === "browse" && slug === "会员中心")
   const named =
     section === "updates"
       ? "更新日志"
-      : section === "account"
+      : isAccount
         ? "个人中心"
-        : section === "browse"
-          ? slug
-          : ""
+        : isMembership
+          ? "会员中心"
+          : section === "browse"
+            ? slug
+            : ""
   const extra = isInfoPage(named) || isPlannedPage(named)
   const page = channel
     ? channels[channel].label
-    : extra || (section === "browse" && (format || shelf))
-      ? named
-      : section === "content" && slug
-        ? "正文"
-        : section === "search"
-          ? "搜索"
-          : section === "explore"
-            ? "全部内容"
-            : !section
-              ? "今天"
-              : "页面未找到"
+    : isAccount
+      ? "个人中心"
+      : isMembership
+        ? "会员中心"
+        : extra || (section === "browse" && (format || shelf))
+          ? named
+          : section === "content" && slug
+            ? "正文"
+            : section === "search"
+              ? "搜索"
+              : section === "explore"
+                ? "全部内容"
+                : !section
+                  ? "今天"
+                  : "页面未找到"
   return (
     <ReaderShell
       page={page}
@@ -246,6 +273,10 @@ export function LiveReader() {
     >
       {page === "页面未找到" ? (
         <Link to="/">返回今天</Link>
+      ) : isAccount ? (
+        <AccountPage />
+      ) : isMembership ? (
+        <MembershipPage live />
       ) : isInfoPage(named) ? (
         <InfoPage page={named} />
       ) : isPlannedPage(named) ? (

@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,6 +19,7 @@ vi.mock("@/services/content-service", () => ({ setPublishedUrl: vi.fn() }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { SitePublishPanel } from "@/components/content/site-publish-panel"
+import { preparedMetaFor } from "@/services/bulk-publish-service"
 import { sitePublishState } from "@/lib/site-publish-step"
 
 const doc = {
@@ -54,6 +56,7 @@ function renderPanel(
     canRequest?: boolean
     canPublish?: boolean
     document?: ContentDocument
+    prepared?: ComponentProps<typeof SitePublishPanel>["prepared"]
   } = {}
 ) {
   const client = new QueryClient({
@@ -64,6 +67,7 @@ function renderPanel(
       <SitePublishPanel
         chosenChannel="analysis"
         document={props.document ?? doc}
+        prepared={props.prepared}
         canRequest={props.canRequest ?? true}
         canPublish={props.canPublish ?? true}
       />
@@ -171,6 +175,32 @@ describe("SitePublishPanel", () => {
     expect(
       screen.queryByRole("button", { name: "请求发布批准" })
     ).not.toBeInTheDocument()
+  })
+  it("prefills a rewritten revision with the details prepared for it", async () => {
+    const document = {
+      ...doc,
+      published_revision: 1,
+      published_at: "2026-11-26T00:00:00Z",
+      published_meta: { summary: "旧摘要", format: "article" },
+      slug: "t",
+    } as ContentDocument
+    const site_meta = {
+      summary: "新摘要",
+      format: "article",
+      channel: "analysis",
+      related_ids: ["not-a-document"],
+    }
+    const brief = { slug: "t", site_meta, site_meta_revision: document.revision }
+    expect(
+      preparedMetaFor({ brief }, document.revision + 1)
+    ).toBeUndefined()
+    renderPanel({
+      document,
+      prepared: preparedMetaFor({ brief }, document.revision),
+    })
+    expect(await screen.findByLabelText("读者摘要（1–500 字）")).toHaveValue(
+      "新摘要"
+    )
   })
   it("warns that old approvals are void after a new revision, and shows the live snapshot with offline", async () => {
     svc.listSitePublishApprovals.mockResolvedValue([

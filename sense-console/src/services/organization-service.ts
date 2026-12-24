@@ -184,3 +184,16 @@ export async function createOrganizationAccount(input: CreateOrganizationAccount
 
   return data as { account: OrganizationAccount }
 }
+
+export async function hasActiveOrganizationMembership(userId: string) {
+  const { data, error } = await requireSupabase()
+    .from("organization_members")
+    .select("organization_id, profiles!inner(status)")
+    .eq("user_id", userId)
+    .neq("role", "reader")
+    .eq("profiles.status", "active")
+    .limit(1)
+
+  if (error || !data) throw new Error("暂时无法核实组织成员身份。")
+  return data.length > 0
+}

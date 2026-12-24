@@ -1,3 +1,4 @@
+import { withoutStoryBlocks } from '@/components/story/story-blocks'
 import type { AgentJob } from '@/contracts/agent-job'
 import type { ContentDocument } from '@/contracts/content'
 import { isLiveOnSite } from '@/contracts/site-publish'
@@ -11,7 +12,7 @@ export type MarkdownStats = {
 }
 
 export function analyzeMarkdown(body: string): MarkdownStats {
-  const chars = body.replace(/\s+/g, '').length
+  const chars = withoutStoryBlocks(body).replace(/\s+/g, '').length
   const readingMinutes = chars === 0 ? 0 : Math.max(1, Math.ceil(chars / 400))
   const unverifiedCount = body.match(/\[待核实[^\]]*\]/g)?.length ?? 0
   const headingCount = body.match(/^#{1,6}\s+\S/gm)?.length ?? 0

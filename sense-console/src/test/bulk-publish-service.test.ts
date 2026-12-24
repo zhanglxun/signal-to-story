@@ -149,3 +149,8 @@ it("says why an item cannot be published, and follows the category's channel", (
   }
   expect(reason(followed)).toMatchObject({ meta: { channel: "case" } })
 })
+
+it("holds back an article whose figures cannot be drawn", () => {
+  const broken = item(1, {}, { text: "正文\n\n```story-bars\n{\n```" })
+  expect(checkPublishable(broken, [], [])).toMatch(/图卡 bars/)
+})

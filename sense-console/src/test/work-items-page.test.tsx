@@ -13,6 +13,9 @@ const mockDelete = vi.fn().mockResolvedValue(undefined)
 vi.mock("@/services/intake-service", () => ({
   listInbox: vi.fn().mockResolvedValue({ events: [], totalCount: 3 }),
 }))
+vi.mock("@/hooks/use-document-draft-jobs", () => ({
+  useDocumentDraftJobs: vi.fn().mockReturnValue({ data: [] }),
+}))
 vi.mock("@/services/content-workspace-service", () => ({
   getContentWorkspace: vi.fn().mockResolvedValue({ organization: { id: "org-1" }, canManage: true }),
 }))
@@ -221,5 +224,49 @@ describe("WorkItemsPage table & dialogs", () => {
     expect(screen.queryByText("稿件写好了，等你通过或退回。")).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "各状态的含义" }))
     expect(await screen.findByText("稿件写好了，等你通过或退回。")).toBeInTheDocument()
+  })
+
+  it("separates 待整理 into its own tab group and renders a refresh button", async () => {
+    const user = userEvent.setup()
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const invalidateSpy = vi.spyOn(qc, "invalidateQueries")
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={["/work-items"]}>
+          <WorkItemsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    await screen.findByRole("tab", { name: /待整理 3/ })
+    const lists = screen.getAllByRole("tablist")
+    expect(lists).toHaveLength(2)
+    expect(within(lists[0]).getAllByRole("tab").map((t) => t.textContent?.trim())).toEqual(["待整理 3"])
+    expect(within(lists[1]).getAllByRole("tab").map((t) => t.textContent?.trim())).toEqual([
+      "写稿 2",
+      "待审核 1",
+      "可发布 1",
+      "已发布 1",
+      "已放弃 1",
+      "全部 6",
+    ])
+
+    await user.click(screen.getByRole("button", { name: "刷新" }))
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["cloud-content", "org-1"] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["intake-inbox", "org-1"] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["source-categories", "org-1"] })
+  })
+
+  it("opens a right-side review drawer with rendered Markdown and the edit form", async () => {
+    const user = userEvent.setup()
+    renderWorkItems()
+    await screen.findByText("企业 Agent 落地复盘")
+    await user.click(screen.getByRole("button", { name: "编辑：企业 Agent 落地复盘" }))
+
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog).toHaveAttribute("data-side", "right")
+    expect(within(dialog).getByText("标题与栏目信息")).toBeInTheDocument()
+    expect(within(dialog).getByRole("link", { name: "打开详情页" })).toHaveAttribute("href", "/work-items/w-1")
+    expect(within(dialog).getByText("母稿")).toBeInTheDocument()
+    expect(within(dialog).getByRole("tab", { name: "阅读预览" })).toBeInTheDocument()
   })
 })

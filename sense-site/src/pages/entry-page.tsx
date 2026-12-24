@@ -113,7 +113,7 @@ export function EntryPage() {
         ) : (
           <>
             {video && <VideoPlayer media={video} />}
-            {rendered && <MarkdownView html={rendered.html} />}
+            {rendered && <MarkdownView parts={rendered.parts} />}
             {sources.length > 0 && (
               <section
                 aria-labelledby="refs-heading"

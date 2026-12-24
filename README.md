@@ -23,7 +23,7 @@ npm --prefix sense-console run dev -- --host 127.0.0.1 --port 5198 --strictPort
 ### 2. 读者站 Demo · [打开 5196](http://127.0.0.1:5196/)
 
 ```bash
-npm --prefix sense-site run dev -- --host 127.0.0.1 --port 5196 --strictPort
+npm --prefix sense-site run dev:demo -- --host 127.0.0.1 --port 5196 --strictPort
 ```
 
 使用本地 JSON 样例，无需配置数据库。适合预览完整栏目和页面效果。
@@ -31,7 +31,7 @@ npm --prefix sense-site run dev -- --host 127.0.0.1 --port 5196 --strictPort
 ### 3. 读者站 Live · [打开 5197](http://127.0.0.1:5197/)
 
 ```bash
-npm --prefix sense-site run dev:live -- --host 127.0.0.1 --port 5197 --strictPort
+npm --prefix sense-site run dev -- --host 127.0.0.1 --port 5197 --strictPort
 ```
 
 只读取指定组织已发布的内容。后台审核通过后还需正式发布，刷新此页面才能看到新版。

@@ -1,5 +1,7 @@
 import MarkdownIt from "markdown-it"
 
+import { renderStoryParts } from "@/components/story/story-blocks"
+
 /**
  * The only sanctioned Markdown renderer. `html: false` escapes raw HTML (no <script>, <iframe>,
  * event attributes); markdown-it's default validateLink rejects javascript:/vbscript:/data: URLs.
@@ -16,4 +18,9 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 
 export function renderSafeMarkdown(markdown: string): string {
   return md.render(markdown)
+}
+
+/** Same rendering, cut at story fences so the preview can draw the figures readers will see. */
+export function renderSafeParts(markdown: string) {
+  return renderStoryParts(md, markdown)
 }

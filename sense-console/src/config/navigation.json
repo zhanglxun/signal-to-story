@@ -177,6 +177,30 @@
           ]
         },
         {
+          "id": "reader-membership",
+          "label": "读者与会员",
+          "items": [
+            {
+              "id": "reader-plans",
+              "label": "套餐与权益",
+              "path": "/readers/plans",
+              "icon": "Crown"
+            },
+            {
+              "id": "reader-orders",
+              "label": "会员订单",
+              "path": "/readers/orders",
+              "icon": "ReceiptText"
+            },
+            {
+              "id": "reader-codes",
+              "label": "激活码",
+              "path": "/readers/codes",
+              "icon": "TicketCheck"
+            }
+          ]
+        },
+        {
           "id": "system-config",
           "label": "接入与设置",
           "items": [

@@ -3,7 +3,7 @@
 这里放的是**从迁移文件生成**的上线脚本，不要手改。改了迁移就重新生成：
 
 ```bash
-npx tsx testing/db/release.ts          # 生成 supabase/release/0.5.0-step{1..6}.sql 与 1.0.0-step7.sql
+npx tsx testing/db/release.ts          # 生成 supabase/release/0.5.0-step{1..6}.sql 与 1.0.0-step{7,8}.sql
 npx vitest run testing/db/release*.test.ts   # 在模拟线上状态的 PGlite 上演练
 ```
 
@@ -20,6 +20,7 @@ npx vitest run testing/db/release*.test.ts   # 在模拟线上状态的 PGlite �
 | 第 5 批（最终） | `0.5.0-step5.sql` | DB4 + DB5 + DB3 + V1 退役（`20261126100000`～`20261126100300`） | 已生成并通过 PGlite 演练，待 Codex 执行（给 Codex 的提示词：[0.5.0-step5-codex-prompt.md](0.5.0-step5-codex-prompt.md)） |
 | 第 6 批 | `0.5.0-step6.sql` | DB3b（`20261127100000`：Chat 回合正确性、结构化消息、运行时配置、节点能力目录、`node_claim_job`） | 2026-11-25 已执行并核对 |
 | 第 7 批 | `1.0.0-step7.sql` | 速记字段与收件箱编辑（`20261205100000`：`brief` 512KB、`quick_capture` 分类、`edit_intake_event`） | 已生成并通过 PGlite 演练，待执行 |
+| 第 8 批 | `1.0.0-step8.sql` | 统一账号与可配置付费会员（`20261224100000`：3 张只读表 + 13 个 RPC + 统一账号与可配置多档套餐，DB-D18） | 2026-12-24 已执行（执行前补上漏推的 `20261223101500_delete_agent_job`；`membership-pay` 已部署，`payment-webhook` 待商户参数到位后部署） |
 
 ---
 
@@ -525,3 +526,41 @@ npx vitest run testing/db/release*.test.ts   # 在模拟线上状态的 PGlite �
 1. 速记（`Cmd+K`）填链接、标题、摘要、分类 → 收件箱一行里显示标题、链接、摘要、分类。
 2. 收件箱点「编辑」改标题、摘要、分类 → 保存后列表更新；再「转为事项」→ 事项的标题、分类和 Brief 正文是改过的内容。
 3. 收件箱每页 10 条，翻页正常。
+
+---
+
+## 1.0.0 第 8 批（DB-D18：统一账号与可配置付费会员）
+
+**做什么**：在一个事务里执行迁移 `20261224100000_reader_membership.sql`，任何一步失败都会整体回滚。
+
+1. 前置检查：迁移历史最后一条必须是 `20261223101500`；`membership_plans` / `membership_orders` / `membership_redemption_codes` 均还不存在。
+2. 统一账号体系：向已有组织插入系统角色 `reader`（仅 `site.read`、`is_assignable = false`），在 `organization_members` 增加 `membership_expires_at` / `last_seen_at` 并收紧 `is_organization_member` / `can_view_profile` / `organization_members` RLS。
+3. 新建 3 张只读表（客户端角色均无直接写权限，`service_role` 也无直接表读写权限）、RLS 与索引，并向已有组织写入 `free`（0 元永久）、`monthly`（2900 分 / 30 天）和 `annual`（26900 分 / 365 天）三档默认套餐。
+4. 创建 13 个 `public.*` RPC（读者端 4 个、回调端 1 个仅授权 `service_role`、后台端 8 个，含 `admin_upsert_membership_plan` 与 `admin_delete_membership_plan`）与内部履约/重算函数。
+5. 写入迁移历史 `20261224100000`。
+
+**不做什么**：不新建独立读者账号表；不修改已有 `anon` 公开阅读契约；不改动已有后台成员角色；脚本里没有密钥。
+
+### 执行步骤
+
+1. **只读预检**：查询以下结果必须符合预期，任一不符**立即停下对账**，不要直接执行 `supabase db push`：
+
+   ```sql
+   select max(version) from supabase_migrations.schema_migrations; -- 必须是 20261223101500
+   select to_regclass('public.membership_plans'), to_regclass('public.membership_orders'); -- 均为 null
+   ```
+
+2. **备份后执行脚本**：在 SQL Editor 整份粘贴运行 `supabase/release/1.0.0-step8.sql`，或使用 `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/release/1.0.0-step8.sql`。
+3. **核对结果**：
+
+   ```sql
+   select max(version) from supabase_migrations.schema_migrations; -- 20261224100000
+   select count(*) as public_tables from pg_tables where schemaname = 'public'; -- 24
+   select tablename, rowsecurity from pg_tables
+    where schemaname = 'public' and tablename in ('membership_plans','membership_orders','membership_redemption_codes')
+    order by 1; -- 3 行 rowsecurity 均为 true
+   select plan_key, amount_cents, duration_days, is_active from public.membership_plans order by sort_order; -- free(0/null)、monthly(2900/30)、annual(26900/365)
+   select role_key, permissions, is_assignable from public.organization_roles where role_key = 'reader'; -- {site.read}, false
+   ```
+
+4. **部署与 Auth 配置**：先部署 `membership-pay` 与 `payment-webhook`（即使暂未配商户密钥，也需先部署 `membership-pay` 以返回 `503 PAYMENT_NOT_CONFIGURED`），再部署后台，按 [docs/tasks/site-auth-and-membership.md](../../docs/tasks/site-auth-and-membership.md) 第 2 节完成 Supabase Auth 配置，最后部署读者站。

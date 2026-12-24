@@ -50,6 +50,21 @@ export interface DocumentRow {
   body?: string
 }
 
+/** A document as the reader site shows it: the published snapshot, never the working draft. */
+export interface PublishedArticle {
+  id: string
+  organization_id: string
+  published_title: string
+  published_body: string
+  published_meta: Record<string, unknown> | null
+  published_at: string
+}
+export interface NewChatSession {
+  organizationId: string
+  title: string
+  runtimeConfig: Record<string, unknown>
+}
+
 /** Everything the entry does as the user. Reads go through RLS; writes only through RPCs. */
 export interface UserDataApi {
   rpc<T = unknown>(fn: string, args: Record<string, unknown>): Promise<DbResult<T>>
@@ -58,6 +73,13 @@ export interface UserDataApi {
   listWorkItemDocuments(workItemId: string): Promise<DocumentRow[]>
   /** With an excerpt of the body (first 500 characters). */
   getDocument(id: string): Promise<DocumentRow | null>
+  /** Organizations where this user is owner or admin. */
+  listAdminOrganizations(userId: string): Promise<string[]>
+  getPublishedArticle(id: string): Promise<PublishedArticle | null>
+  /** Same insert as the console: the owner is always the caller (RLS + guard_chat_session). */
+  createChatSession(input: NewChatSession): Promise<string>
+  /** runtime_config of one of the user's own open sessions; null when there is no such session. */
+  getChatSessionConfig(sessionId: string): Promise<Record<string, unknown> | null>
 }
 
 /** Verified identity of a bearer token. */
@@ -103,6 +125,35 @@ export function supabaseUserData(client: SupabaseClient): UserDataApi {
       if (!data) return null
       const row = data as DocumentRow
       return { ...row, body: (row.body ?? "").slice(0, 500) }
+    },
+    async listAdminOrganizations(userId) {
+      const { data, error } = await client.from("organization_members").select("organization_id").eq("user_id", userId).in("role", ["owner", "admin"])
+      fail("organization_members", error)
+      return ((data as { organization_id: string }[] | null) ?? []).map((m) => m.organization_id)
+    },
+    async getPublishedArticle(id) {
+      const { data, error } = await client
+        .from("content_documents")
+        .select("id,organization_id,published_title,published_body,published_meta,published_at")
+        .eq("id", id)
+        .not("published_at", "is", null)
+        .maybeSingle()
+      fail("content_documents", error)
+      return (data as PublishedArticle | null) ?? null
+    },
+    async createChatSession(input) {
+      const { data, error } = await client
+        .from("chat_sessions")
+        .insert({ organization_id: input.organizationId, title: input.title, runtime_config: input.runtimeConfig })
+        .select("id")
+        .single()
+      fail("chat_sessions", error)
+      return (data as { id: string }).id
+    },
+    async getChatSessionConfig(sessionId) {
+      const { data, error } = await client.from("chat_sessions").select("runtime_config").eq("id", sessionId).is("archived_at", null).maybeSingle()
+      fail("chat_sessions", error)
+      return (data as { runtime_config: Record<string, unknown> } | null)?.runtime_config ?? null
     },
   }
 }
@@ -177,6 +228,30 @@ export function sqlUserData(run: <T>(fn: (sql: SqlExecutor) => Promise<T>) => Pr
           "select id, organization_id, work_item_id, platform, title, status, revision, left(body, 500) as body from public.content_documents where id::text = $1",
           [id],
         )).rows[0] ?? null),
+    listAdminOrganizations: (userId) =>
+      run(async (sql) =>
+        (await sql.query<{ organization_id: string }>(
+          "select organization_id from public.organization_members where user_id::text = $1 and role in ('owner','admin')",
+          [userId],
+        )).rows.map((m) => m.organization_id)),
+    getPublishedArticle: (id) =>
+      run(async (sql) =>
+        (await sql.query<PublishedArticle>(
+          "select id, organization_id, published_title, published_body, published_meta, published_at::text as published_at from public.content_documents where id::text = $1 and published_at is not null",
+          [id],
+        )).rows[0] ?? null),
+    createChatSession: (input) =>
+      run(async (sql) =>
+        (await sql.query<{ id: string }>(
+          "insert into public.chat_sessions(organization_id, title, runtime_config) values ($1, $2, $3::jsonb) returning id",
+          [input.organizationId, input.title, JSON.stringify(input.runtimeConfig)],
+        )).rows[0].id),
+    getChatSessionConfig: (sessionId) =>
+      run(async (sql) =>
+        (await sql.query<{ runtime_config: Record<string, unknown> }>(
+          "select runtime_config from public.chat_sessions where id::text = $1 and archived_at is null",
+          [sessionId],
+        )).rows[0]?.runtime_config ?? null),
   }
 }
 

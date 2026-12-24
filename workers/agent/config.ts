@@ -178,6 +178,7 @@ export function resolveQueueLlmClient(
  *   SENSE_HTTP_MAX_TURNS_PER_USER   concurrent turns per user, default 2
  *   SENSE_HTTP_TURNS_PER_MINUTE     turn requests per user per minute, default 20
  *   SENSE_CHAT_BUDGET_CENTS / SENSE_CHAT_MAX_ROUNDS   per-turn limits (database defaults 50 / 8 when unset)
+ *   SENSE_READER_RUNTIME                              cloud runtime for reader questions, e.g. api:qwen:<model>
  */
 export interface HttpEntryConfig {
   port: number
@@ -189,6 +190,8 @@ export interface HttpEntryConfig {
   turnsPerMinute: number
   budgetCents?: number
   maxRounds?: number
+  /** Runtime for reader questions (/v1/reader/turns); unset = the first ready cloud runtime. */
+  readerRuntimeId?: string
 }
 
 function intEnv(env: NodeJS.ProcessEnv, key: string, min: number, max: number): number | undefined {
@@ -216,7 +219,11 @@ export function readHttpConfig(env: NodeJS.ProcessEnv = process.env): HttpEntryC
     }
     if (url.origin !== origin) throw new Error(`SENSE_HTTP_ALLOWED_ORIGINS 只写来源（协议 + 域名 + 端口），不要带路径：${origin}`)
   }
+  const readerRuntimeId = env.SENSE_READER_RUNTIME?.trim() || undefined
+  // The article is outside text: only cloud models without local tools may read it.
+  if (readerRuntimeId && !/^api:[a-z0-9._:-]{1,120}$/.test(readerRuntimeId)) throw new Error("SENSE_READER_RUNTIME 应为云端运行时 id，例如 api:qwen:<model>")
   return {
+    readerRuntimeId,
     port,
     host: env.SENSE_HTTP_HOST?.trim() || "127.0.0.1",
     nodeId: nodeId.toLowerCase(),

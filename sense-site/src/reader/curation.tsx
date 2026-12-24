@@ -8,7 +8,27 @@ import { Hero, Rows, type Saves } from "./cards"
 import { card } from "@/services/reader-card"
 
 /** Reader's own calendar day as YYYY-MM-DD. */
-const localDate = () => new Date().toLocaleDateString("sv-SE")
+const localDate = (value: string | number = Date.now()) =>
+  new Date(value).toLocaleDateString("sv-SE")
+
+function dayLabel(date: string) {
+  if (date === localDate()) return "今日更新"
+  if (date === localDate(Date.now() - 86_400_000)) return "昨天"
+  const [, month, day] = date.split("-").map(Number)
+  return `${month}月${day}日`
+}
+
+/** Consecutive entries published on the same day; the input is already newest first. */
+function byDay(entries: SiteEntry[]) {
+  const groups: { date: string; items: SiteEntry[] }[] = []
+  for (const entry of entries) {
+    const date = localDate(entry.published_at)
+    const last = groups.at(-1)
+    if (last?.date === date) last.items.push(entry)
+    else groups.push({ date, items: [entry] })
+  }
+  return groups
+}
 
 function useOrdered(ids: string[]) {
   const query = useEntries({ ids, limit: 30 })
@@ -38,59 +58,55 @@ export function CuratedHome({
   saves: Saves
 }) {
   const visible = (i: SiteEntry) => !homeConfig.hidden.includes(i.id)
-  const picks = useOrdered([
+  const pickIds = [
     ...new Set([
       ...homeConfig.headline,
       ...homeConfig.featured,
       ...homeConfig.topics,
     ]),
-  ])
-  const { hero, rows, topics } = arrange(latest, picks)
-  const day = useEntries({
-    channel: "daily",
-    limit: 5,
-    newestIssue: true,
-  }).data?.pages[0].items.find((i) => i.channel === "daily" && visible(i))
+  ]
+  const picks = useOrdered(pickIds)
+  // The page follows publishing time alone. Issues and topics have their own place in the sidebar, so
+  // a sidebar query that finishes later never reorders what the reader already sees.
+  const { hero, rows, topics } = arrange(
+    latest.filter((i) => i.channel !== "daily" && i.channel !== "topic"),
+    picks,
+  )
+  const featured = rows.filter((i) => homeConfig.featured.includes(i.id))
+  const days = byDay(rows.filter((i) => !homeConfig.featured.includes(i.id)))
+  const dayQuery = useEntries({ channel: "daily", limit: 5, newestIssue: true })
+  const day = dayQuery.data?.pages[0].items.find(
+    (i) => i.channel === "daily" && visible(i),
+  )
   const topicQuery = useEntries({ channel: "topic", limit: 5 })
   const topic =
     topics[0] ??
     topicQuery.data?.pages[0].items.find(
       (i) => i.channel === "topic" && visible(i),
     )
-  // "Today" is the newest daily issue: its items lead the page, in the order the editor gave them.
-  const issue = useOrdered(day?.related_ids ?? []).filter(visible)
-  const lead = (homeConfig.headline.length ? undefined : issue[0]) ?? hero
-  const today = issue.filter((i) => i.id !== lead?.id)
-  const shown = new Set([lead?.id, day?.id, ...today.map((i) => i.id)])
-  const others = [...(hero ? [hero] : []), ...rows].filter(
-    (i) => !shown.has(i.id),
-  )
+  const waiting = dayQuery.isPending || topicQuery.isPending
   return (
     <>
-      {lead && <Hero hero={card(lead)} />}
-      <div className={day || topic ? "columns-reader" : "mt-8"}>
+      {hero && <Hero hero={card(hero)} />}
+      <div className={waiting || day || topic ? "columns-reader" : "mt-8"}>
         <section className="min-w-0">
-          {today.length > 0 && (
+          {featured.length > 0 && (
             <>
-              <h2>
-                {day?.issue_date === localDate()
-                  ? "今日更新"
-                  : `${day?.issue_date ?? "最近一期"} 更新`}
-              </h2>
-              <Rows items={today.map(card)} saves={saves} />
+              <h2>编辑精选</h2>
+              <Rows items={featured.map(card)} saves={saves} />
             </>
           )}
-          {others.length > 0 && (
-            <>
-              <h2>最新发布</h2>
-              <Rows items={others.map(card)} saves={saves} />
-            </>
-          )}
+          {days.map(({ date, items }) => (
+            <div key={date} className="dayGroup">
+              <h2>{dayLabel(date)}</h2>
+              <Rows items={items.map(card)} saves={saves} />
+            </div>
+          ))}
           <Link className="more" to="/explore">
             浏览全部内容 →
           </Link>
         </section>
-        {(day || topic) && (
+        {(waiting || day || topic) && (
           <aside>
             {day && (
               <Card className="daily">

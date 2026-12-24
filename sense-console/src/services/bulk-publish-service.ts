@@ -1,3 +1,4 @@
+import { storyProblems } from "@/components/story/story-blocks"
 import type { ContentDocument } from "@/contracts/content"
 import {
   isLiveOnSite,
@@ -56,6 +57,8 @@ export function checkPublishable(
       ? "还没有摘要等发布信息，请到详情页发布"
       : "还没有成稿"
   if (!body.trim()) return "还没有成稿"
+  const [problem] = storyProblems(body)
+  if (problem) return problem
   const channel = suggestChannel(categories, item)
   if (!channel) return "请先选读者站栏目"
   const raw = site_meta as Record<string, unknown>
@@ -70,6 +73,41 @@ export function checkPublishable(
   return parsed.success
     ? { item, document, body, meta: parsed.data }
     : `发布信息不完整：${parsed.error.issues[0].message}`
+}
+
+/**
+ * 改版稿件的新发布信息（brief.site_meta）。只在 brief.site_meta_revision 等于当前稿件版本时采用，
+ * 否则是旧稿留下的，应以上次发布的信息为准。related_ids 存的是事项 id，这里不带出。
+ */
+export function preparedMetaFor(
+  item: Pick<WorkItem, "brief">,
+  revision: number
+): Partial<SitePublishMeta> | undefined {
+  const { site_meta, site_meta_revision, slug } = item.brief
+  if (site_meta_revision !== revision) return undefined
+  if (!site_meta || typeof site_meta !== "object") return undefined
+  const parsed = sitePublishMetaSchema.safeParse({
+    ...site_meta,
+    slug,
+    related_ids: [],
+  })
+  if (!parsed.success) return undefined
+  const meta: Partial<SitePublishMeta> = { ...parsed.data }
+  delete meta.slug
+  delete meta.related_ids
+  return meta
+}
+
+/** Agent 给已有母稿准备的改稿正文。版本号对不上（已载入，或稿件又被人改过）就不再提示。 */
+export function preparedRevisionFor(
+  item: Pick<WorkItem, "brief">,
+  document: Pick<ContentDocument, "platform" | "revision" | "body">
+): string | undefined {
+  const { text, site_meta_revision } = item.brief
+  if (document.platform !== "master") return undefined
+  if (site_meta_revision !== document.revision + 1) return undefined
+  if (typeof text !== "string" || !text.trim()) return undefined
+  return text === document.body ? undefined : text
 }
 
 export function preparedItems(

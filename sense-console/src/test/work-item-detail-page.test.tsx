@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -54,6 +54,7 @@ vi.mock("@/services/site-publish-service", () => ({
 }))
 
 import { WorkItemDetailPage } from "@/pages/work-item-detail-page"
+import { saveDocument } from "@/services/content-service"
 import { ContentOverviewPage } from "@/pages/content-overview-page"
 import * as useContentDataHook from "@/hooks/use-content-data"
 
@@ -116,6 +117,22 @@ describe("WorkItemDetailPage guided workflow", () => {
     expect(screen.getByText("草稿编辑完成，待确认定稿")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "一键确认并定稿" })).toBeInTheDocument()
     expect(screen.queryByRole("combobox", { name: "事项状态" })).not.toBeInTheDocument()
+  })
+
+  it("lets a person load a prepared revision, and only while the version still matches", async () => {
+    const live = { ...draftMaster, status: "approved" as const, slug: "flomo", published_at: "2026-12-22T00:00:00Z", published_revision: 2 }
+    mockListDocs.mockResolvedValue([live])
+    mockGetWorkItem.mockResolvedValue({ ...baseItem, brief: { text: "新正文", site_meta_revision: 3 } })
+    vi.mocked(saveDocument).mockResolvedValue({ ...live, revision: 3 })
+    const view = renderDetail()
+    fireEvent.click(await screen.findByRole("button", { name: "载入为新草稿" }))
+    await waitFor(() => expect(saveDocument).toHaveBeenCalledWith(live, baseItem.title, "新正文"))
+    view.unmount()
+
+    mockListDocs.mockResolvedValue([{ ...live, revision: 3 }])
+    renderDetail()
+    await screen.findByRole("list", { name: "创作流程进度" })
+    expect(screen.queryByRole("button", { name: "载入为新草稿" })).not.toBeInTheDocument()
   })
 
   it("offers to publish an item whose text and details are ready before it has a draft", async () => {

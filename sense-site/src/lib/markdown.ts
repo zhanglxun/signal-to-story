@@ -1,5 +1,7 @@
 import MarkdownIt from "markdown-it"
 
+import { renderStoryParts, type StoryPart } from "@/components/story/story-blocks"
+
 export type Heading = { id: string; text: string; level: number }
 
 const SAFE_LINK = /^(https?:|mailto:)/i
@@ -68,8 +70,9 @@ function createRenderer() {
 
 const renderer = createRenderer()
 
-export function renderMarkdown(markdown: string): { html: string; headings: Heading[] } {
+export function renderMarkdown(markdown: string): { html: string; parts: StoryPart[]; headings: Heading[] } {
   const env = { headings: [] as Heading[], used: new Map<string, number>() }
-  const html = renderer.render(markdown, env)
-  return { html, headings: env.headings }
+  const parts = renderStoryParts(renderer, markdown, env)
+  const html = parts.map((part) => ("html" in part ? part.html : "")).join("")
+  return { html, parts, headings: env.headings }
 }

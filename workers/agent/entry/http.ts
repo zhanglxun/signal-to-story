@@ -5,6 +5,7 @@
  *   POST /v1/chat/turns                                     send one turn and stream it
  *   POST /v1/chat/turns/regenerate                          regenerate the answer to a user message
  *   POST /v1/chat/turns/{job_id}/permissions/{request_id}  answer a permission_request (204)
+ *   POST /v1/reader/turns                                   ask about one published article (owner / admin only)
  *   POST /v1/covers                                         generate one cover for a document (JSON answer)
  *   GET  /v1/health                                         { protocol_version: 1, node_id } (no auth)
  *
@@ -16,6 +17,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { ClaimedChatJob, NodeChatApi, UserDataApi, VerifiedUser } from "../backends/chat-db"
 import { type ChatTurnLogger, handleChatTurn } from "../handlers/chat-turn"
+import { type AnswerLength, isAnswerLength, READER_PERSONA_KEY } from "../handlers/reader-ask"
 import { type CoverDeps, type CoverRequest, handleCoverImage } from "../handlers/cover-image"
 import { RUNTIME_ID_PATTERN } from "../runtime-registry"
 import { HttpError, mapDbError } from "./errors"
@@ -34,6 +36,8 @@ export interface ChatHttpOptions {
   /** Data access as the requesting user (publishable key + their JWT). */
   userData(accessToken: string, user: VerifiedUser): UserDataApi
   runtimes: ChatRuntimeResolver
+  /** Runtimes for reader questions, best first; the first ready one answers. None = the feature is off. */
+  readerRuntimeIds?: readonly string[]
   /** AI covers; absent when this node has no image model. */
   covers?: CoverDeps
   /** Cover requests per user per minute (default 3): every one is billed. */
@@ -99,6 +103,26 @@ export interface RegenerateRequest {
   userMessageId: string
 }
 
+export interface ReaderTurnRequest {
+  documentId: string
+  /** null starts a new session. */
+  sessionId: string | null
+  content: string
+  answerLength: AnswerLength
+}
+/** What runTurn needs, whichever endpoint the turn came from. */
+interface PreparedTurn {
+  sessionId: string
+  runtimeId: string
+  thinkingEffort: string
+  content: string
+  parts: TurnRequest["parts"]
+  /** Set when regenerating the answer to this message. */
+  userMessageId?: string
+  /** Extra fields stored with the turn (and as the session's runtime_config). */
+  runtime?: Record<string, unknown>
+}
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 const bad = (message: string) => new HttpError("invalid_request", message)
 
@@ -131,6 +155,17 @@ export function parseRegenerateRequest(body: unknown): RegenerateRequest {
   const base = common(body)
   if (typeof body.user_message_id !== "string" || !UUID.test(body.user_message_id)) throw bad("user_message_id 应为 uuid")
   return { ...base, userMessageId: body.user_message_id }
+}
+
+export function parseReaderTurnRequest(body: unknown): ReaderTurnRequest {
+  if (!isObj(body)) throw bad("请求体应为 JSON 对象")
+  if (typeof body.document_id !== "string" || !UUID.test(body.document_id)) throw bad("document_id 应为 uuid")
+  const sessionId = body.session_id ?? null
+  if (sessionId !== null && (typeof sessionId !== "string" || !UUID.test(sessionId))) throw bad("session_id 应为 uuid")
+  if (typeof body.content !== "string" || !body.content.trim() || body.content.length > 4000) throw bad("问题需为 1–4000 字")
+  const answerLength = body.answer_length ?? "short"
+  if (!isAnswerLength(answerLength)) throw bad("answer_length 应为 short / medium / long")
+  return { documentId: body.document_id, sessionId, content: body.content, answerLength }
 }
 
 export function parseCoverRequest(body: unknown): CoverRequest {
@@ -245,12 +280,47 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
     }
   }
 
-  /** Shared by send and regenerate: enqueue as the user, claim as the node, then stream. */
-  const runTurn = async (req: IncomingMessage, res: ServerResponse, regenerate: boolean) => {
+  /**
+   * A reader's question becomes an ordinary turn. Only an owner or admin of the article's organization may
+   * ask: checked here, before anything is written or any model is called. The site's own check is UX only.
+   */
+  const prepareReaderTurn = async (body: unknown, user: VerifiedUser, userDb: UserDataApi): Promise<PreparedTurn> => {
+    const parsed = parseReaderTurnRequest(body)
+    const organizations = await userDb.listAdminOrganizations(user.id)
+    if (!organizations.length) throw new HttpError("forbidden", "暂时没有权限，问星火目前只对管理员开放")
+    const article = await userDb.getPublishedArticle(parsed.documentId)
+    if (!article) throw new HttpError("not_found", "文章不存在或已下线")
+    if (!organizations.includes(article.organization_id)) throw new HttpError("forbidden", "暂时没有权限，问星火目前只对管理员开放")
+    const runtimeId = (options.readerRuntimeIds ?? []).find((id) => options.runtimes.availability(id) === "ready")
+    if (!runtimeId) throw new HttpError("runtime_unavailable", "本节点没有可用于阅读问答的云端模型")
+    const runtime = { persona_key: READER_PERSONA_KEY, document_id: article.id, answer_length: parsed.answerLength }
+    if (parsed.sessionId) {
+      const config = await userDb.getChatSessionConfig(parsed.sessionId)
+      if (config?.document_id !== article.id) throw bad("会话不存在，或不属于这篇文章")
+    }
+    const sessionId =
+      parsed.sessionId ??
+      (await userDb.createChatSession({
+        organizationId: article.organization_id,
+        title: Array.from(`阅读问答：${article.published_title}`).slice(0, 100).join(""),
+        runtimeConfig: runtime,
+      }))
+    return { sessionId, runtimeId, thinkingEffort: "off", content: parsed.content, parts: [], runtime }
+  }
+
+  /** Shared by send, regenerate and reader questions: enqueue as the user, claim as the node, then stream. */
+  const runTurn = async (req: IncomingMessage, res: ServerResponse, kind: "send" | "regenerate" | "reader") => {
     const { token, user } = await authenticate(req)
     if (!limiter.take(user.id)) throw new HttpError("rate_limited", "请求过于频繁，请稍后再试")
     const body = await readJson(req, maxBody)
-    const parsed = regenerate ? parseRegenerateRequest(body) : parseTurnRequest(body)
+    const userDb = options.userData(token, user)
+    const parsed: PreparedTurn =
+      kind === "reader"
+        ? await prepareReaderTurn(body, user, userDb)
+        : kind === "regenerate"
+          ? { ...parseRegenerateRequest(body), content: "", parts: [] }
+          : parseTurnRequest(body)
+    const regenerate = kind === "regenerate"
     const availability = options.runtimes.availability(parsed.runtimeId)
     if (availability === "unknown") throw bad(`本节点没有运行时 ${parsed.runtimeId}`)
     if (availability === "unavailable") throw new HttpError("runtime_unavailable", `运行时 ${parsed.runtimeId} 当前不可用`)
@@ -258,8 +328,8 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
 
     const release = reserve(user.id)
     try {
-      const userDb = options.userData(token, user)
       const pRuntime = {
+        ...parsed.runtime,
         runtime_id: parsed.runtimeId,
         driver_kind: runtime.kind,
         thinking_effort: parsed.thinkingEffort,
@@ -269,15 +339,15 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
       const { data, error } = regenerate
         ? await userDb.rpc<{ message_id: string; seq: number; agent_job_id: string | null }>("regenerate_chat_turn", {
             p_session_id: parsed.sessionId,
-            p_user_message_id: (parsed as RegenerateRequest).userMessageId,
+            p_user_message_id: parsed.userMessageId,
             p_runtime: pRuntime,
             p_target_node_id: options.nodeId,
           })
         : await userDb.rpc<{ message_id: string; seq: number; agent_job_id: string | null }>("send_chat_message", {
             p_session_id: parsed.sessionId,
-            p_content: (parsed as TurnRequest).content,
+            p_content: parsed.content,
             p_run_agent: true,
-            p_parts: (parsed as TurnRequest).parts,
+            p_parts: parsed.parts,
             p_runtime: pRuntime,
             p_target_node_id: options.nodeId,
           })
@@ -306,7 +376,11 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
         }
       }
 
-      startSse(res, corsHeaders(req))
+      startSse(res, {
+        ...corsHeaders(req),
+        // The site did not choose the session, so tell it which one to continue.
+        ...(kind === "reader" ? { "x-chat-session-id": parsed.sessionId, "access-control-expose-headers": "x-chat-session-id" } : {}),
+      })
       const writer = new SseWriter(res, { pingIntervalMs: options.pingIntervalMs })
       writer.onDisconnect(() => {
         // Not a cancel: the turn keeps running and is persisted. Nobody can answer its permission asks now.
@@ -398,7 +472,12 @@ export function createChatHttpServer(options: ChatHttpOptions): ChatHttpServer {
     }
     if (path === "/v1/chat/turns" || path === "/v1/chat/turns/regenerate") {
       if (req.method !== "POST") throw new HttpError("method_not_allowed", "只支持 POST")
-      await runTurn(req, res, path.endsWith("/regenerate"))
+      await runTurn(req, res, path.endsWith("/regenerate") ? "regenerate" : "send")
+      return
+    }
+    if (path === "/v1/reader/turns") {
+      if (req.method !== "POST") throw new HttpError("method_not_allowed", "只支持 POST")
+      await runTurn(req, res, "reader")
       return
     }
     if (path === "/v1/covers") {

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router"
 import { afterEach, it, expect, vi } from "vitest"
@@ -9,6 +9,8 @@ import {
   type SiteService,
 } from "@/services/site-service"
 import type { SiteEntry } from "@/contracts/site"
+import { setMembershipServiceForTests } from "@/features/membership/service"
+import { fakeMembership } from "./membership-fake"
 const item: SiteEntry = {
   id: "a1",
   slug: "another-slug",
@@ -22,6 +24,7 @@ const item: SiteEntry = {
 }
 afterEach(() => {
   setSiteServiceForTests(null)
+  setMembershipServiceForTests(null)
   vi.restoreAllMocks()
 })
 function open(listEntries: SiteService["listEntries"]) {
@@ -76,41 +79,6 @@ it("paginates without repeating the headline on the list page", async () => {
   expect(screen.getAllByText(item.title)).toHaveLength(1)
 })
 
-it("uses issue ordering, skips unavailable articles and links to actual slugs", async () => {
-  const first = { ...item, id: "1", slug: "first-story", title: "检测条目甲" }
-  const second = { ...item, id: "2", slug: "second-story", title: "检测条目乙" }
-  const day = {
-    ...item,
-    id: "3",
-    channel: "daily",
-    slug: "daily-12",
-    title: "本期日报",
-    issue_date: "2026-12-21",
-    related_ids: ["2", "gone", "1"],
-  }
-  open(async (q) => ({
-    items:
-      q.channel === "daily"
-        ? [day]
-        : q.channel
-          ? []
-          : q.ids?.length
-            ? [first, second]
-            : [item],
-    nextCursor: null,
-  }))
-  const secondLink = await screen.findByRole("link", { name: /检测条目乙/ })
-  const firstLink = screen.getByRole("link", { name: /检测条目甲/ })
-  expect(secondLink).toHaveAttribute("href", "/content/second-story")
-  expect(
-    secondLink.compareDocumentPosition(firstLink) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-  expect(screen.getByText("阅读完整日报")).toHaveAttribute(
-    "href",
-    "/content/daily-12",
-  )
-})
 it("uses the public channel code for a grid even when the title is localized", async () => {
   const user = userEvent.setup()
   open(async (q) => ({
@@ -125,39 +93,75 @@ it("uses the public channel code for a grid even when the title is localized", a
     (await screen.findByText("公开工具")).closest("[data-slot=card]"),
   ).not.toBeNull()
 })
-it("says planned features are not ready and never shows demo accounts", async () => {
+it("keeps planned features honest, opens membership tiers and reader login, and never shows demo accounts", async () => {
   const user = userEvent.setup()
   open(async () => ({ items: [], nextCursor: null }))
+  await user.click(screen.getByRole("link", { name: "问星火" }))
+  expect(screen.getByText(/跨文章问答正在筹备/)).toBeVisible()
+  setMembershipServiceForTests(fakeMembership())
   await user.click(screen.getByRole("link", { name: "会员中心" }))
-  expect(screen.getByText(/会员功能正在筹备/)).toBeVisible()
-  await user.click(screen.getByRole("link", { name: "登录 / 免费注册" }))
-  expect(screen.getByText(/登录与注册正在筹备/)).toBeVisible()
+  const tiers = screen.getByRole("region", { name: "会员档位" })
+  expect(await within(tiers).findByText("免费读者")).toBeVisible()
+  expect(tiers).toHaveTextContent("星火月度会员")
+  expect(tiers).toHaveTextContent("星火年度会员")
+  expect(screen.queryByText(/当前方案：星火/)).toBeNull()
+  await user.click(screen.getAllByRole("link", { name: "登录 / 免费注册" })[0])
+  expect(screen.getByText(/邮箱验证码登录 \/ 注册/)).toBeVisible()
   expect(screen.queryByText("体验读者")).toBeNull()
 })
-it("leads Today with the newest daily issue and lists the rest once", async () => {
-  const row = (id: string, title: string) => ({ ...item, id, slug: id, title })
-  const [a, b, c] = [row("a", "头条甲"), row("b", "今日乙"), row("c", "旧文丙")]
+it("orders Today by publish time and never reshuffles when the daily issue arrives late", async () => {
+  // Local times, so the day grouping holds in every time zone.
+  const at = (daysAgo: number, hour: number) => {
+    const d = new Date()
+    d.setDate(d.getDate() - daysAgo)
+    d.setHours(hour, 0, 0, 0)
+    return d.toISOString()
+  }
+  const row = (id: string, title: string, published_at: string) => ({
+    ...item,
+    id,
+    slug: id,
+    title,
+    published_at,
+  })
+  const newest = row("n", "刚发布甲", at(0, 2))
+  const today = row("t", "今日乙", at(0, 1))
+  const older = row("o", "昨日丙", at(1, 5))
   const day = {
-    ...row("d", "本期日报"),
+    ...row("d", "本期日报", at(1, 9)),
     channel: "daily",
     issue_date: "2026-01-02",
-    related_ids: ["a", "b"],
+    related_ids: ["o"],
   }
-  open(async (q) => ({
-    items:
-      q.channel === "daily"
-        ? [day]
-        : q.channel
-          ? []
-          : q.ids
-            ? [b, a].filter((i) => q.ids!.includes(i.id))
-            : [c, day, b, a],
-    nextCursor: null,
-  }))
-  expect(
-    await screen.findByRole("heading", { level: 1, name: "头条甲" }),
-  ).toBeVisible()
-  expect(screen.getByText("2026-01-02 更新")).toBeVisible()
-  expect(screen.getAllByText("今日乙")).toHaveLength(1)
-  expect(screen.getByText("旧文丙")).toBeVisible()
+  let release = () => {}
+  const late = new Promise<void>((resolve) => (release = resolve))
+  open(async (q) => {
+    if (q.channel === "daily") {
+      await late
+      return { items: [day], nextCursor: null }
+    }
+    return {
+      items: q.channel ? [] : [newest, today, day, older],
+      nextCursor: null,
+    }
+  })
+  const expectOrder = () => {
+    const [a, b, c] = ["刚发布甲", "今日乙", "昨日丙"].map((name) =>
+      screen.getByText(name),
+    )
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING
+    expect(a.tagName).toBe("H1")
+    expect(a.compareDocumentPosition(b) & follows).toBeTruthy()
+    expect(b.compareDocumentPosition(c) & follows).toBeTruthy()
+  }
+  await screen.findByRole("heading", { level: 1, name: "刚发布甲" })
+  expectOrder()
+  expect(screen.getByText("今日更新")).toBeVisible()
+  expect(screen.getByText("昨天")).toBeVisible()
+  release()
+  expect(await screen.findByText("阅读完整日报")).toHaveAttribute(
+    "href",
+    "/content/d",
+  )
+  expectOrder()
 })

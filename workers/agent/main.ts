@@ -94,6 +94,9 @@ async function main() {
       verifyUser: createSupabaseUserVerifier(config.supabaseUrl, config.publishableKey),
       userData: createSupabaseUserDataFactory(config.supabaseUrl, config.publishableKey),
       runtimes: new NodeRuntimeResolver({ registry, acp, piRpc, cliJsonl, localStatuses }),
+      readerRuntimeIds: http.readerRuntimeId
+        ? [http.readerRuntimeId]
+        : registry.buildCatalog().runtimes.filter((r) => r.kind === "api").map((r) => r.id),
       allowedOrigins: http.allowedOrigins,
       leaseSeconds: config.leaseSeconds,
       maxConcurrentTurnsPerUser: http.maxConcurrentTurnsPerUser,

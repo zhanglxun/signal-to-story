@@ -2,18 +2,49 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
 import { siteEnv } from "@/lib/env"
 
-let client: SupabaseClient | null = null
+let publicClient: SupabaseClient | null = null
+let authClient: SupabaseClient | null = null
 
-/** Reader-site client: Project URL + publishable key only. Public reads must not inherit a logged-in session. */
+/**
+ * Public reader-site client: Project URL + publishable key only.
+ * Must stay strictly anonymous (`anon`) because content_documents grants public column-scoped SELECT
+ * exclusively to `anon`; signed-in readers would otherwise lose access to public articles.
+ */
 export function getSiteSupabase() {
   if (!siteEnv.isSupabaseConfigured) return null
-  client ??= createClient(siteEnv.supabaseUrl, siteEnv.supabasePublishableKey, {
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      storageKey: "sense-site.auth",
+  publicClient ??= createClient(
+    siteEnv.supabaseUrl,
+    siteEnv.supabasePublishableKey,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: "sense-site.public-anon",
+      },
     },
-  })
-  return client
+  )
+  return publicClient
+}
+
+/**
+ * Separate Supabase Auth client for reader sessions (Email OTP / Magic Link).
+ * Distinct storageKey prevents GoTrueClient conflicts with the public anon client.
+ */
+export function getReaderAuthSupabase() {
+  if (!siteEnv.isSupabaseConfigured) return null
+  authClient ??= createClient(
+    siteEnv.supabaseUrl,
+    siteEnv.supabasePublishableKey,
+    {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: "pkce",
+        storageKey: "sense-site.reader-auth",
+      },
+    },
+  )
+  return authClient
 }

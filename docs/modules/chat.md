@@ -128,6 +128,7 @@ sequenceDiagram
 | `POST /v1/chat/turns` | `{ session_id, content, parts?, runtime_id, thinking_effort? }` | `200 text/event-stream` | 发送一轮并流式返回；`parts` 为 user 消息的 `@` 引用芯片 |
 | `POST /v1/chat/turns/regenerate` | `{ session_id, user_message_id, runtime_id, thinking_effort? }` | `200 text/event-stream` | 重新生成，事件同上 |
 | `POST /v1/chat/turns/{job_id}/permissions/{request_id}` | `{ decision: "allow" \| "deny" }` | `204` | 回答 `permission_request` |
+| `POST /v1/reader/turns` | `{ document_id, session_id?, content, answer_length }` | `200 text/event-stream` | 读者站「问星火」，事件同上；见第 7 节 |
 | `GET /v1/health` | — | `200 { protocol_version: 1, node_id }` | 前端判断节点是否可达，无需鉴权 |
 
 - `thinking_effort` 取值 `"off" | "low" | "medium" | "high"`，运行时不支持时忽略。
@@ -348,3 +349,13 @@ flowchart TB
 - 本机节点（`SENSE_HTTP_PORT=8787`、`SENSE_API_RUNTIMES=qwen_flash`）上报 `supports_http_sse: true` 与 `api:qwen:qwen3.8-flash`；线上控制台用 Chrome 发起的 2 轮回合均 `succeeded`，user / assistant 消息各 2 条落库。
 - 未验证：公网节点（HTTPS / 隧道）、`/h5/chat` 在手机上、ACP 真机、DeepSeek 等其他厂商、停止与重新生成在真实模型上的表现。
 
+## 7. 读者站「问星火」（2026-12-24，本地完成，未上线）
+
+读者在文章页就这一篇提问。沿用现有会话表、任务记录和 HTTP 入口，没有数据库改动。
+
+- **接口**：`POST /v1/reader/turns`，`answer_length` 为 `short` / `medium` / `long`（取值以 `workers/agent/handlers/reader-ask.ts` 为准）。首次提问不带 `session_id`，新会话 id 在响应头 `x-chat-session-id` 返回。
+- **权限**：节点验证 JWT 后，用提问者自己的身份查组织成员，只有文章所属组织的 owner / 管理员可问，其余返回 `403`「暂时没有权限」，不建会话、不调用模型。读者站的按钮和面板对所有人显示。暂不做额度。
+- **存储**：会话写入 `chat_sessions` / `chat_messages`，标题以「阅读问答：」开头，`runtime_config` 记 `persona_key: "reader"`、`document_id`、`answer_length`。这些会话也会出现在后台 Chat 列表里。
+- **上下文**：每轮重新读取已发布正文，按小节编号后作为引用资料传入；加读者提示词和平台护栏，不给任何工具，只用云端模型（`SENSE_READER_RUNTIME`）。文章下线后返回 `article_unavailable`。
+- **引用**：回答里的 `[n]` 指文章第 n 个二、三级标题，点击跳到该节。节点与读者站各自编号，规则由 `testing/fixtures/reader-sections.json` 固定。
+- **已知限制**：点「停止」后，节点最长约 40 秒才释放会话，期间再问会提示上一条还在收尾；线上使用需要节点有公网 HTTPS 地址，并把读者站域名写进 `SENSE_HTTP_ALLOWED_ORIGINS`。

@@ -23,7 +23,11 @@ import {
   SitePreview,
   type DisplayFields,
 } from "./site-display-fields"
-import { isLiveOnSite, sitePublishMetaSchema } from "@/contracts/site-publish"
+import {
+  isLiveOnSite,
+  sitePublishMetaSchema,
+  type SitePublishMeta,
+} from "@/contracts/site-publish"
 import { siteArticleUrl } from "@/lib/site-url"
 import { useContentAction } from "@/hooks/use-content-action"
 import {
@@ -56,6 +60,8 @@ const stepHint = {
 type PanelProps = {
   /** Channel of the category the item is filed under; wins over what was published last time. */
   chosenChannel?: string | null
+  /** Display details prepared for exactly this revision; they win over what was published last time. */
+  prepared?: Partial<SitePublishMeta>
   document: ContentDocument
   canRequest: boolean
   canPublish: boolean
@@ -127,6 +133,7 @@ export function SitePublishPanel(props: PanelProps) {
 }
 function PublishForm({
   chosenChannel,
+  prepared,
   document,
   canRequest,
   canPublish,
@@ -143,7 +150,11 @@ function PublishForm({
       ? state.approval?.payload.site_meta
       : undefined
   const pending = sitePublishMetaSchema.safeParse(requested)
-  const initial = pending.data ?? document.published_meta
+  const initial =
+    pending.data ??
+    (prepared
+      ? { ...document.published_meta, ...prepared }
+      : document.published_meta)
   const [display, setDisplay] = useState<DisplayFields>(() => ({
     ...(pending.success
       ? {

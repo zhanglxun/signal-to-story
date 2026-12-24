@@ -17,6 +17,7 @@ import { type ChatStreamEvent, type ThinkingEffort, TURN_ERROR_CODES, type TurnS
 import { type ChatTurnResult, runChatTurn } from "../loop/chat/run-turn"
 import type { ClaimedChatJob, NodeChatApi, NodeChatContext, UserDataApi } from "../backends/chat-db"
 import { chatToolSpecs, createChatToolExecutor } from "./chat-tools"
+import { articleReference, isAnswerLength, READER_PERSONA_KEY, readerSystemPrompt } from "./reader-ask"
 
 export interface ResolvedRuntime {
   driver: AgentSessionDriver
@@ -233,11 +234,22 @@ export async function handleChatTurn(options: ChatTurnHandlerOptions): Promise<C
       .filter((m) => m.id !== userMessage.id && (m.role === "user" || m.role === "assistant") && m.content.trim() !== "")
       .filter((m) => m.role === "user" || m.status === "completed")
       .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }))
-    const bound = workItemBlock(ctx)
-    const references = [...(bound ? [bound] : []), ...(await resolveReferences(Array.isArray(userMessage.parts) ? userMessage.parts : [], ctx, options.user, log))]
-    const tools = chatToolSpecs()
+    const runtimeJson = obj(ctx.turn.runtime)
+    const reading = runtimeJson.persona_key === READER_PERSONA_KEY
+    let references: ReferenceBlock[]
+    if (reading) {
+      const article = await options.user.getPublishedArticle(String(runtimeJson.document_id ?? ""))
+      if (!article) return await persistSetupFailure(options, epoch, "article_unavailable", "文章不存在或已下线")
+      references = [articleReference(article)]
+    } else {
+      const bound = workItemBlock(ctx)
+      references = [...(bound ? [bound] : []), ...(await resolveReferences(Array.isArray(userMessage.parts) ? userMessage.parts : [], ctx, options.user, log))]
+    }
+    const tools = reading ? [] : chatToolSpecs()
     const built = buildChatContext({
-      systemPrompt: resolveChatSystemPrompt(ctx.session.runtime_config),
+      systemPrompt: reading
+        ? `${readerSystemPrompt(isAnswerLength(runtimeJson.answer_length) ? runtimeJson.answer_length : "short")}\n\n${CHAT_GUARDRAILS}`
+        : resolveChatSystemPrompt(ctx.session.runtime_config),
       references,
       history,
       current: userMessage.content,
@@ -246,7 +258,6 @@ export async function handleChatTurn(options: ChatTurnHandlerOptions): Promise<C
       toolOverheadTokens: estimateTokens(JSON.stringify(tools)),
     })
 
-    const runtimeJson = obj(ctx.turn.runtime)
     const limits = obj(ctx.turn.limits)
     const effort = THINKING.find((t) => t === runtimeJson.thinking_effort) ?? "off"
     // Regenerate on a resumable runtime starts a fresh runtime-side session (the entry already closed the subprocess).

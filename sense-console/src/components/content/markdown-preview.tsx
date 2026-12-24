@@ -9,7 +9,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { renderSafeMarkdown } from "@/lib/safe-markdown"
+import { StoryFigure } from "@/components/story/story-figure"
+import { renderSafeParts } from "@/lib/safe-markdown"
 import { analyzeMarkdown } from "@/lib/work-item-workflow"
 import { cn } from "@/lib/utils"
 
@@ -43,7 +44,7 @@ export function MarkdownPreview({
   }
 
   const stats = analyzeMarkdown(body)
-  const html = renderSafeMarkdown(body)
+  const parts = renderSafeParts(body)
 
   return (
     <div className={cn("space-y-4", className)}>
@@ -85,12 +86,20 @@ export function MarkdownPreview({
         </h2>
       )}
 
-      {/* renderSafeMarkdown uses markdown-it with html:false */}
-      <div
-        className="console-prose"
-        data-testid="markdown-preview"
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      {/* renderSafeParts uses markdown-it with html:false */}
+      <div data-testid="markdown-preview">
+        {parts.map((part, i) =>
+          "html" in part ? (
+            <div
+              key={i}
+              className="console-prose"
+              dangerouslySetInnerHTML={{ __html: part.html }}
+            />
+          ) : (
+            <StoryFigure key={i} info={part.info} raw={part.raw} showErrors />
+          )
+        )}
+      </div>
     </div>
   )
 }

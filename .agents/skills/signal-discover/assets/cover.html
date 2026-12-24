@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- 1280×720 封面起点。换掉标题、数字和构图；配色保持落日色系。 -->
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1280px; height: 720px; position: relative; overflow: hidden; background: #2b2140; color: #ffe9dc; font-family: "PingFang SC", "Noto Sans SC", sans-serif; }
+  .scene { position: absolute; inset: 0; }
+  main { position: relative; height: 100%; padding: 60px 72px 34px; display: flex; flex-direction: column; }
+  .kicker { font-size: 27px; color: #ffbd97; }
+  h1 { margin-top: 14px; font-size: 80px; line-height: 1.2; font-weight: 600; }
+  .nums { margin-top: auto; display: flex; gap: 72px; }
+  .nums b { display: block; font: 700 92px/1 "Helvetica Neue", sans-serif; }
+  .nums span { display: block; margin-top: 10px; font-size: 27px; }
+  footer { margin-top: 26px; font-size: 19px; color: #ffe3cd; }
+</style>
+<svg class="scene" viewBox="0 0 1280 720" aria-hidden="true">
+  <circle cx="1040" cy="380" r="120" fill="#ff4b35" />
+  <path fill="#93465f" d="M0 540 180 440 330 500 560 380 760 490 940 420 1120 520 1280 440V720H0Z" />
+  <path fill="#17182b" d="M0 620 240 540 480 600 740 520 1000 610 1280 540V720H0Z" />
+</svg>
+<main>
+  <div class="kicker">一句提问，引出反差</div>
+  <h1>主标题第一行<br />主标题第二行</h1>
+  <div class="nums">
+    <div><b>00</b><span>数字说明</span></div>
+    <div><b>00</b><span>数字说明</span></div>
+  </div>
+  <footer>数据：机构，日期，口径</footer>
+</main>

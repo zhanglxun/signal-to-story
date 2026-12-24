@@ -14,3 +14,5 @@
 - `20261222060604_item_flow.sql`：`source_categories.default_channel`、`work_items.status` 增加 `ready` 并跟随母稿、发布必选栏目、`cover_image` 任务与公开桶 `site-covers`。会回填默认栏目和状态明确的旧事项。
 - `20261222103548_source_category_three_levels.sql`：`source_categories` 从最多两层放宽到三层（菜单分组 → 栏目 → 子类）。只改校验函数，不含数据。
 - `20261222154431_item_status_and_delete.sql`：事项状态改为由数据库推导，人只能放弃和恢复；新增 `delete_work_item`。会把成稿齐全的 `todo` 改为 `ready`，并纠正未上线的 `done`。
+- `20261223101500_delete_agent_job.sql`：新增 `delete_agent_job`（幂等 `create or replace function`），允许具备 `agent.dispatch` 权限的人永久删除已结束（`succeeded` / `failed` / `cancelled`）的任务并写审计日志。
+- `20261224100000_reader_membership.sql`（上线第 8 批，DB-D18）：统一读者与后台账号体系（`organization_members` 增加 `membership_expires_at` / `last_seen_at` 并新增 `reader` 角色与收紧 RLS），新增 `membership_plans`（可配置多档套餐、权益列表与结构化参数）、`membership_orders`、`membership_redemption_codes` 3 张只读表与 13 个 RPC，打通读者建档、激活码核销、统一订单→有效期重算、回调履约与后台管理（`account.manage` / `organization.manage`）。

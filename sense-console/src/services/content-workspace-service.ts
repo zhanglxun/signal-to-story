@@ -54,6 +54,7 @@ export async function getContentWorkspace(): Promise<ContentWorkspace> {
     canReview: Boolean(roleDefinition?.permissions?.includes("content.review")),
     canPublish: Boolean(roleDefinition?.permissions?.includes("content.publish")),
     canDispatch: Boolean(roleDefinition?.permissions?.includes("agent.dispatch")),
+    canManageAccounts: Boolean(roleDefinition?.permissions?.includes("account.manage")),
     canManageOrganization: Boolean(roleDefinition?.permissions?.includes("organization.manage")),
   }
 }

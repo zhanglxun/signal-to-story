@@ -89,8 +89,13 @@ import { siteArticleUrl } from "@/lib/site-url"
 import { deriveWorkItemWorkflow } from "@/lib/work-item-workflow"
 import { enqueueContentDraftJob } from "@/services/agent-job-service"
 import {
+  preparedMetaFor,
+  preparedRevisionFor,
+} from "@/services/bulk-publish-service"
+import {
   approveDocumentDirectly,
   reviewDocument,
+  saveDocument,
 } from "@/services/content-service"
 import { getContentWorkspace } from "@/services/content-workspace-service"
 import { getSourceCategories } from "@/services/source-category-service"
@@ -199,6 +204,9 @@ export function WorkItemDetailPage() {
   const categoryList = categories.data ?? []
   const extras = briefExtras(item.brief)
   const briefText = typeof item.brief.text === "string" ? item.brief.text : ""
+  const revisedBody = selected
+    ? preparedRevisionFor(item, selected)
+    : undefined
   const availablePlatforms = platformKeys.filter(
     (p) => !documents.some((d) => d.platform === p)
   )
@@ -258,6 +266,14 @@ export function WorkItemDetailPage() {
         queryKey: ["agent-jobs", "document", selected.id],
       })
     }, "已交给 Agent 出稿，通过评估后会直接写入新草稿")
+  }
+
+  async function handleLoadRevision() {
+    if (!selected || !revisedBody) return
+    await run(async () => {
+      await saveDocument(selected, item.title, revisedBody)
+      setEditorViewMode("preview")
+    }, "已载入为新草稿，读者看到的仍是上次发布的版本")
   }
 
   function handleStartEditing() {
@@ -549,6 +565,28 @@ export function WorkItemDetailPage() {
                 )}
               </div>
 
+              {revisedBody && canManage && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle>有一份改好的新稿等你载入</CardTitle>
+                    <CardDescription>
+                      《{item.title}
+                      》。载入后成为新草稿，由你审核并重新发布；在那之前读者看到的仍是旧版。
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busy || editorDirty}
+                      onClick={() => void handleLoadRevision()}
+                    >
+                      载入为新草稿
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
+
               <DocumentEditor
                 key={selected.id}
                 document={selected}
@@ -585,6 +623,7 @@ export function WorkItemDetailPage() {
                         Boolean(selected.published_url) ? (
                           <SitePublishPanel
                             chosenChannel={suggestChannel(categoryList, item)}
+                            prepared={preparedMetaFor(item, selected.revision)}
                             document={selected}
                             canRequest={canManage}
                             canPublish={canPublish}

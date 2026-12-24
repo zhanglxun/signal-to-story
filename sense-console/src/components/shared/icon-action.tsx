@@ -16,6 +16,8 @@ export function IconAction({
   render,
   onClick,
   children,
+  // Forward Base UI dialog trigger attributes and ref to the actual button.
+  ...triggerProps
 }: {
   tip: string
   label: string
@@ -31,6 +33,7 @@ export function IconAction({
       <TooltipTrigger
         render={
           <Button
+            {...triggerProps}
             variant="ghost"
             size="icon-sm"
             aria-label={label}

@@ -2,6 +2,9 @@ import { Navigate, Route, Routes } from "react-router"
 
 import { AppShell } from "@/components/layout/app-shell"
 import { RequireAuth } from "@/features/auth/require-auth"
+import { MembershipPlansPage } from "@/modules/members/membership-plans-page"
+import { MemberOrdersPage } from "@/modules/members/member-orders-page"
+import { RedemptionCodesPage } from "@/modules/members/redemption-codes-page"
 import { AccountPage } from "@/pages/account-page"
 import { AssetDetailPage } from "@/pages/asset-detail-page"
 import { AssetsPage } from "@/pages/assets-page"
@@ -72,6 +75,10 @@ export default function App() {
           <Route path="/content/knowledge" element={<KnowledgeBasePage />} />
           <Route path="/assets" element={<AssetsPage />} />
           <Route path="/assets/:assetId" element={<AssetDetailPage />} />
+          <Route path="/readers" element={<Navigate to="/system/accounts?group=reader" replace />} />
+          <Route path="/readers/plans" element={<MembershipPlansPage />} />
+          <Route path="/readers/orders" element={<MemberOrdersPage />} />
+          <Route path="/readers/codes" element={<RedemptionCodesPage />} />
           <Route path="/system/accounts" element={<OrganizationAccountsPage />} />
           <Route path="/system/roles" element={<RolesPage />} />
           <Route path="/account" element={<AccountPage />} />

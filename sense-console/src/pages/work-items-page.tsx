@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
-import { useQuery } from "@tanstack/react-query"
-import { PlusIcon, WorkflowIcon, XIcon } from "lucide-react"
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query"
+import { PlusIcon, RefreshCwIcon, WorkflowIcon, XIcon } from "lucide-react"
 
 import { ContentState } from "@/components/content/content-common"
 import { PageHeader } from "@/components/page-header"
@@ -32,8 +32,10 @@ import {
 } from "@/components/work-items/confirm-items-dialog"
 import { WorkItemBulkBar } from "@/components/work-items/work-item-bulk-bar"
 import { WorkItemForm } from "@/components/work-items/work-item-form"
+import { WorkItemReviewDrawer } from "@/components/work-items/work-item-review-drawer"
 import type { RowAction } from "@/components/work-items/work-item-row-actions"
 import { WorkItemsTable } from "@/components/work-items/work-items-table"
+import { cn } from "@/lib/utils"
 import {
   workItemFormValues,
   workItemKindLabels,
@@ -78,14 +80,19 @@ const kindFilterItems: Record<WorkItemKind | "all", string> = {
 
 export function WorkItemsPage() {
   const content = useContentData()
+  const queryClient = useQueryClient()
   const org = content.workspace?.organization?.id
   const categoriesQuery = useQuery({
     queryKey: ["source-categories", org],
     queryFn: () => getSourceCategories(org!),
     enabled: Boolean(org),
   })
+  const fetchingContent = useIsFetching({ queryKey: ["cloud-content", org] })
+  const fetchingInbox = useIsFetching({ queryKey: ["intake-inbox", org] })
+  const fetchingCategories = useIsFetching({ queryKey: ["source-categories", org] })
+  const isRefreshing = fetchingContent + fetchingInbox + fetchingCategories > 0
   const [createOpen, setCreateOpen] = useState(false)
-  const [editingItem, setEditingItem] = useState<WorkItem | null>(null)
+  const [editingItemId, setEditingItemId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [params, setParams] = useSearchParams()
   const requested = params.get("tab") ?? ""
@@ -156,11 +163,15 @@ export function WorkItemsPage() {
   const canPublish =
     canManage &&
     Boolean(content.workspace.canReview && content.workspace.canPublish)
+  const canReview = Boolean(content.workspace.canReview)
+  const editingItem = editingItemId
+    ? (workItems.find((i) => i.id === editingItemId) ?? null)
+    : null
   // Only rows the current tab and filters still show can be acted on.
   const selected = filteredItems.filter((i) => picked.includes(i.id))
 
   function handleAction(action: RowAction, item: WorkItem) {
-    if (action === "edit") setEditingItem(item)
+    if (action === "edit") setEditingItemId(item.id)
     else if (action === "publish") setPublishing([item.id])
     else if (action === "drop")
       void run(() => dropWorkItem(item), "已放弃，可在「已放弃」里恢复")
@@ -174,6 +185,14 @@ export function WorkItemsPage() {
     kindFilter !== "all" ||
     categoryFilter !== null
 
+  function handleRefresh() {
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["cloud-content", organizationId] }),
+      queryClient.invalidateQueries({ queryKey: ["intake-inbox", organizationId] }),
+      queryClient.invalidateQueries({ queryKey: ["source-categories", organizationId] }),
+    ])
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -181,6 +200,18 @@ export function WorkItemsPage() {
         description="从收集到发布都在这里：待整理的线索选好栏目、转为事项，然后写稿、审核，最后发布到读者站。"
         actions={
           <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!organizationId || isRefreshing}
+              onClick={handleRefresh}
+            >
+              <RefreshCwIcon
+                className={cn("size-4", isRefreshing && "animate-spin")}
+              />
+              刷新
+            </Button>
             <Link
               to="/production/flow"
               className={buttonVariants({ variant: "outline" })}
@@ -206,19 +237,23 @@ export function WorkItemsPage() {
           setParams({ tab: String(value) }, { replace: true })
         }}
       >
-        <TabsList className="flex-wrap justify-start group-data-horizontal/tabs:h-auto">
-          <TabsTrigger value="inbox">
-            待整理 {inboxCount.data ?? ""}
-          </TabsTrigger>
-          {/* 待整理是还没变成事项的线索，不计入后面的「全部」。 */}
-          <Separator orientation="vertical" className="mx-1 h-4 self-center" />
-          {stages.map((s) => (
-            <TabsTrigger key={s} value={s}>
-              {workItemStages[s].label} {count(s)}
+        <div className="flex flex-wrap items-center gap-3">
+          {/* 待整理读取线索表，尚未转为事项，独立成组避免与后面的状态混在一起。 */}
+          <TabsList className="group-data-horizontal/tabs:h-auto">
+            <TabsTrigger value="inbox">
+              待整理 {inboxCount.data ?? ""}
             </TabsTrigger>
-          ))}
-          <TabsTrigger value="all">全部 {count("all")}</TabsTrigger>
-        </TabsList>
+          </TabsList>
+          <Separator orientation="vertical" className="hidden h-5 sm:block" />
+          <TabsList className="flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+            {stages.map((s) => (
+              <TabsTrigger key={s} value={s}>
+                {workItemStages[s].label} {count(s)}
+              </TabsTrigger>
+            ))}
+            <TabsTrigger value="all">全部 {count("all")}</TabsTrigger>
+          </TabsList>
+        </div>
       </Tabs>
 
       {tab === "inbox" ? (
@@ -377,40 +412,27 @@ export function WorkItemsPage() {
             </DialogContent>
           </Dialog>
 
-          <Dialog
-            open={Boolean(editingItem)}
-            onOpenChange={(open) => {
-              if (!open) setEditingItem(null)
+          <WorkItemReviewDrawer
+            item={editingItem}
+            documents={documents}
+            categories={categories}
+            canManage={canManage}
+            canReview={canReview}
+            canPublish={canPublish}
+            busy={busy}
+            onClose={() => setEditingItemId(null)}
+            onSave={async (item, input, baseUpdatedAt) => {
+              let nextUpdatedAt: string | undefined
+              const target = baseUpdatedAt
+                ? { ...item, updated_at: baseUpdatedAt }
+                : item
+              await run(async () => {
+                const updated = await updateWorkItem(target, input)
+                nextUpdatedAt = updated.updated_at
+              }, "已保存事项")
+              return nextUpdatedAt
             }}
-          >
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-              <DialogHeader>
-                <DialogTitle>编辑事项</DialogTitle>
-                <DialogDescription>
-                  更新当前事项的基础信息与 Brief。
-                </DialogDescription>
-              </DialogHeader>
-              {editingItem && (
-                <WorkItemForm
-                  key={`${editingItem.id}:${editingItem.updated_at}`}
-                  initial={{
-                    ...workItemFormValues(editingItem),
-                    updated_at: editingItem.updated_at,
-                  }}
-                  categories={categories}
-                  busy={busy}
-                  submitLabel="保存修改"
-                  onSave={async (input) => {
-                    const ok = await run(
-                      () => updateWorkItem(editingItem, input),
-                      "已保存事项"
-                    )
-                    if (ok) setEditingItem(null)
-                  }}
-                />
-              )}
-            </DialogContent>
-          </Dialog>
+          />
         </>
       )}
     </div>

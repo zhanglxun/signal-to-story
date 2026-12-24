@@ -214,6 +214,17 @@ describe("Sidebar V2 (S1-S4)", () => {
     rafSpy.mockRestore()
   })
 
+  it.each([
+    ["/system/accounts", "组织与账号"],
+    ["/readers/plans", "套餐与权益"],
+    ["/readers/orders?userId=u1", "会员订单"],
+    ["/readers/codes", "激活码"],
+  ])("highlights only the matching reader link for %s", (path, label) => {
+    renderShell([path])
+    const menu = within(screen.getByRole("complementary", { name: "系统菜单" }))
+    expect(menu.getAllByRole("link", { current: "page" })).toEqual([menu.getByRole("link", { name: label })])
+  })
+
   it("S4: keeps two-level active highlights accurate across detail routes, module switching, back/forward, and prefix collisions", () => {
     renderShell(
       ["/dashboard", "/work-items/item-42", "/intake/prompts", "/account"],

@@ -44,7 +44,13 @@ export function RolesPage() {
               <TableCell className="max-w-sm text-muted-foreground">{role.description}</TableCell>
               <TableCell><div className="flex max-w-md flex-wrap gap-1">{role.permissions.map((permission) => <Badge key={permission} variant="secondary">{permission}</Badge>)}</div></TableCell>
               <TableCell><Badge variant="outline">{role.isSystem ? "系统角色" : "自定义角色"}</Badge></TableCell>
-              <TableCell><Badge variant={role.isAssignable ? "default" : "outline"}>{role.isAssignable ? "可分配" : "已停用"}</Badge></TableCell>
+              <TableCell>
+                {role.key === "reader" ? (
+                  <Badge variant="secondary">读者站注册</Badge>
+                ) : (
+                  <Badge variant={role.isAssignable ? "default" : "outline"}>{role.isAssignable ? "可分配" : "已停用"}</Badge>
+                )}
+              </TableCell>
             </TableRow>)}</TableBody>
           </Table>
           {query.data.roles.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">暂无角色。</p>}

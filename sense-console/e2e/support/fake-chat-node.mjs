@@ -139,7 +139,7 @@ function applyFilters(rows, params) {
       const id = raw.replace(/^eq\./, "")
       out = out.filter((r) => r.payload?.target?.id === id)
     } else if (raw.startsWith("eq.")) {
-      out = out.filter((r) => String(r[key]) === raw.slice(3))
+      out = out.filter((r) => String(key === "profiles.status" ? r.profiles?.status : r[key]) === raw.slice(3))
     } else if (raw === "is.null") {
       out = out.filter((r) => r[key] == null)
     } else if (raw.startsWith("in.(")) {
@@ -172,7 +172,9 @@ function respondRows(req, res, rows) {
 
 function tableRows(table) {
   if (table === "organizations") return [{ id: ORG_ID, name: "E2E 组织", created_at: "2026-11-01T00:00:00Z" }]
-  if (table === "organization_members") return [{ organization_id: ORG_ID, user_id: USER.id, role: "owner" }]
+  if (table === "organization_members") {
+    return [{ organization_id: ORG_ID, user_id: USER.id, role: "owner", profiles: { status: "active" } }]
+  }
   if (table === "organization_roles") {
     return [{ organization_id: ORG_ID, role_key: "owner", permissions: ["content.manage", "agent.dispatch"] }]
   }

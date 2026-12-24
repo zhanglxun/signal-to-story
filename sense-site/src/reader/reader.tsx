@@ -8,6 +8,7 @@ import { Home } from "./feed"
 import { Rows, Save } from "./cards"
 import { InfoPage } from "./info-page"
 import { isInfoPage } from "./info-pages"
+import { MembershipPage } from "./membership-page"
 import { Services } from "./services"
 import { ReaderShell } from "./shell"
 import { useLocal } from "./navigation"
@@ -24,6 +25,7 @@ export function Reader() {
             explore: "全部内容",
             subscribe: "订阅更新",
             account: "个人中心",
+            membership: "会员中心",
             updates: "更新日志",
           } as Record<string, string>
         )[section] ?? (section ? "页面未找到" : "今天")))
@@ -102,6 +104,8 @@ export function Reader() {
         </>
       ) : isInfoPage(page) ? (
         <InfoPage page={page} />
+      ) : page === "会员中心" ? (
+        <MembershipPage />
       ) : list.length ? (
         <Channel key={page} items={list} saves={saves} />
       ) : (

@@ -408,7 +408,7 @@
   max-width: 750px;
   margin: auto;
   line-height: 1.95;
-  font-size: 18px;
+  font-size: var(--read-size, 18px);
 }
 .reader article > * {
   margin-block: 22px;
@@ -538,7 +538,7 @@
     font-size: 11px;
   }
   .reader article {
-    font-size: 16px;
+    font-size: var(--read-size, 16px);
   }
 }
 .hero h1,
@@ -564,4 +564,304 @@
 }
 .reader article .site-prose p {
   margin: 1.2em 0;
+}
+.reader article .site-prose h2 {
+  display: block;
+  margin: 2.4em 0 0.8em;
+  padding-bottom: 0.4em;
+  font-size: 1.39em;
+  line-height: 1.4;
+}
+.reader article .site-prose h3 {
+  margin: 1.8em 0 0.6em;
+  font-size: 1.11em;
+}
+.reader article .site-prose h2 + h3 {
+  margin-top: 1em;
+}
+/* Reading guide: progress, contents and earned cards */
+.reader article > .readProgress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  margin: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+.readProgress div {
+  height: 100%;
+  background: var(--spark);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.tocInline {
+  border-block: 1px solid var(--line);
+  font-size: 15px;
+}
+.tocInline summary {
+  min-height: 48px;
+  line-height: 48px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.tocInline ol {
+  padding-bottom: 14px;
+}
+.tocInline a {
+  display: block;
+  padding: 7px 0;
+  line-height: 1.5;
+}
+.tocInline li[data-level="3"] {
+  padding-left: 28px;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.tocInline i,
+.tocCard i {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--quiet);
+  display: inline-block;
+  width: 28px;
+}
+.tocInline a[aria-current],
+.tocCard a[aria-current] {
+  color: var(--spark);
+  font-weight: 600;
+}
+.dayGroup + .dayGroup {
+  margin-top: 34px;
+}
+
+/* Contents rail: ticks beside the text, the framed list on hover or keyboard focus */
+.reader article > .tocRail {
+  display: none;
+}
+.reader article > .cardFlight {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 40;
+  width: 250px;
+  margin: 0;
+  pointer-events: none;
+}
+.cardFlight .story-face {
+  min-height: 150px;
+  box-shadow: 0 22px 50px -14px #5b223980;
+}
+.reader article > .cardDeck {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 15;
+  width: 204px;
+  height: 132px;
+  margin: 0;
+  text-align: left;
+  font-size: 14px;
+}
+.cardDeck .deckCard {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.4s;
+}
+.cardDeck .story-face {
+  --sun-y: 32px;
+  --sun-r: 15px;
+  height: 100%;
+  box-shadow: 0 10px 26px -10px #5b22397a;
+}
+.cardDeck .story-face b {
+  font-size: 16px;
+  line-height: 1.45;
+}
+.cardDeck .story-face svg {
+  height: 42px;
+}
+.cardDeck .deckCard[data-depth="1"] {
+  transform: rotate(-5deg) translate(-7px, -5px);
+}
+.cardDeck .deckCard[data-depth="2"] {
+  transform: rotate(5deg) translate(6px, -9px);
+}
+.cardDeck:hover .deckCard[data-depth="1"] {
+  transform: rotate(-9deg) translate(-18px, -10px);
+}
+.cardDeck:hover .deckCard[data-depth="2"] {
+  transform: rotate(8deg) translate(10px, -20px);
+}
+.cardDeck em {
+  position: absolute;
+  top: -11px;
+  right: -9px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: #ff4b35;
+  color: #2c0d0a;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  animation: earned 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.deckEmpty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed #ee8a63;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--quiet);
+}
+.deckEmpty b {
+  font-size: 22px;
+  color: var(--spark);
+}
+@keyframes earned {
+  from {
+    transform: scale(1.7);
+  }
+}
+@media (min-width: 1100px) and (hover: hover) {
+  .reader article > .tocInline {
+    display: none;
+  }
+  .reader article > .tocRail {
+    display: block;
+    /* No left/right: a fixed box then starts at the article's own edge, so the
+       rail keeps a 22px gap to the text at any width, sidebar open or not. */
+    position: fixed;
+    top: 50%;
+    z-index: 25;
+    margin: 0;
+    padding: 16px 8px 16px 18px;
+    transform: translate(calc(-100% - 14px), -50%);
+  }
+  .tocTicks i {
+    display: block;
+    width: 16px;
+    height: 2px;
+    margin: 11px 0 11px auto;
+    border-radius: 1px;
+    background: var(--quiet);
+    opacity: 0.4;
+    transition:
+      width 0.2s,
+      opacity 0.2s;
+  }
+  .tocTicks i[data-level="3"] {
+    width: 9px;
+  }
+  .tocTicks i[data-past="true"] {
+    opacity: 0.85;
+  }
+  .tocTicks i[data-on="true"] {
+    width: 24px;
+    opacity: 1;
+    background: var(--spark);
+  }
+  .tocCard {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    width: min(280px, 23.5vw);
+    max-height: 78vh;
+    overflow: auto;
+    padding: 18px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper);
+    box-shadow: 0 18px 50px -12px #2c1a1c40;
+    font-size: 14px;
+    line-height: 1.5;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(10px, -50%);
+    transition:
+      opacity 0.18s,
+      transform 0.18s;
+  }
+  .tocRail:hover .tocCard,
+  .tocRail:has(:focus-visible) .tocCard {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(0, -50%);
+  }
+  .tocCard small {
+    padding: 0 10px 8px;
+  }
+  .tocCard a {
+    display: flex;
+    padding: 7px 10px;
+    border-radius: 8px;
+  }
+  .tocCard i {
+    flex: none;
+    line-height: 21px;
+  }
+  .tocCard li[data-level="3"] a {
+    padding: 5px 10px 5px 38px;
+    font-size: 13px;
+    color: var(--quiet);
+  }
+  .tocCard a:hover {
+    background: var(--rail);
+  }
+  .tocCard a[aria-current] {
+    background: var(--glow);
+    color: var(--spark);
+  }
+}
+@media (max-width: 1240px) {
+  .reader article > .cardDeck {
+    width: 148px;
+    height: 92px;
+    right: 16px;
+  }
+  .cardDeck .story-face {
+    --sun-y: 22px;
+    --sun-r: 11px;
+    padding: 9px 11px;
+  }
+  .cardDeck .story-face b {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .cardDeck .story-face small {
+    display: none;
+  }
+  .cardDeck .story-face svg {
+    height: 27px;
+  }
+  /* Small screens: a chip until the first card lands, so it covers little text. */
+  .reader article > .cardDeck:has(.deckEmpty) {
+    pointer-events: none;
+  }
+  .deckEmpty {
+    inset: auto 0 0 auto;
+    width: 76px;
+    height: 40px;
+    font-size: 0;
+    pointer-events: auto;
+  }
+  .deckEmpty b {
+    font-size: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .reader article > .cardDeck {
+    bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cardDeck em {
+    animation: none;
+  }
+  .tocCard,
+  .cardDeck .deckCard {
+    transition: none;
+  }
 }

@@ -91,7 +91,7 @@
 | | `video_storyboard_proposals` `video_cost_entries` 视图 `video_plan_cost_summary` | **不做** | 见 R5、R6 |
 | 资产与配置 | `assets` `storage_provider_configs` | 保留 | |
 
-**数量**：0.5 上线后 public schema 共 **21 张表、0 个视图**（上一版约 36 张 + 2 个视图）。
+**数量**：0.5 上线后 public schema 共 **21 张表、0 个视图**（上一版约 36 张 + 2 个视图）；1.0 统一账号与可配置多档会员迁移（DB-D18，`20261224100000_reader_membership.sql`）后共 **24 张表、0 个视图**（不再单独建读者账号表）。
 
 - **沿用已上线的 11 张**：基座 5 张，加 `intake_connections`、`source_categories`、`content_documents`、`assets`、`storage_provider_configs`、`prompt_examples`。
 - **新建或首次上线 10 张**：`intake_events`、`work_items`、`agent_jobs`、`agent_job_steps`、`approval_requests`、`runner_nodes`、`chat_sessions`、`chat_messages`、`video_plans`、`video_shots`。
@@ -366,3 +366,4 @@ DB1～DB5 都只在仓库和 PGlite 上进行，可以和 R2（并入 workers/ag
 | DB-D15 | 2026-11-18 | DB2c 拆成三步：**DB2c-1** 任务表精简（本批，`lease_epoch`、串行、卡片状态同步、`notified_at` 通知）、**DB2c-2** `runner_nodes` + 节点网关、**DB2c-3** AI 直接写草稿并退役 `content_ai_proposals`。上限检查移到节点内的风险已接受（4.4） |
 | DB-D16 | 2026-11-19 | 节点令牌**由数据库直接校验**：worker 用公开 key 调 `node_*` RPC，令牌作参数，RPC 内比对 sha256；不建 Edge Function 代理（少一跳、规则全在库内、PGlite 可测）。这些 RPC 对 anon 开放，没有有效令牌什么也做不了。视频 worker 要读写对象存储，留到 DB5 再切 |
 | DB-D17 | 2026-11-26 | DB2c-3 之后的全部数据库工作（DB4、DB5、DB3 建表、V1 退役）**合并为一个最终批次** `0.5.0-step5.sql`，代码先在仓库改完、PGlite 演练通过后一次上线，不再逐步推送。知识库与决定记忆不建表（worker 读 `knowledge-base/` 文件，控制台只读展示，决定记忆功能下线）。读者站只保留文章（专题、资源、读者注册、收藏下线）。视频 worker 切换节点令牌留待后续 |
+| DB-D18 | 2026-12-24 | **统一账号与可配置付费会员（`1.0.0-step8.sql`）**：取消 `reader_accounts`，统一复用 `profiles` + `organization_members`（新增系统角色 `reader` 仅含 `site.read`、`is_assignable = false`，在 `organization_members` 增加 `membership_expires_at` / `last_seen_at` 并收紧 RLS 使读者仅见自己）；新增 `membership_plans`、`membership_orders`、`membership_redemption_codes` 3 张只读表（public 共 24 张表、0 个视图）及 13 个 RPC。套餐为任意可配置多档（默认 `free` 0 元永久 / `monthly` 2900 分 / `annual` 26900 分，支持 `benefits` 与 `entitlements`，Owner 经 `admin_upsert_membership_plan` / `admin_delete_membership_plan` 维护）；支付、激活码与人工开通统一落成 `membership_orders` 并经 `private.refold_membership` 重算缓存；三张新表对客户端角色只读（`service_role` 也无直接表读写，仅可执行 `fulfill_membership_payment`）；后台复用 `account.manage`（Owner/Admin）与 `organization.manage`（Owner 维护套餐），不新增权限点 |

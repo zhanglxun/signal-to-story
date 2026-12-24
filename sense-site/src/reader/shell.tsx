@@ -49,6 +49,9 @@ import {
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { useTheme } from "@/features/theme/theme"
+import { useReaderAuth } from "@/features/auth/reader-auth-context"
+import { tierLabel } from "@/features/membership/format"
+import { useReaderMembership } from "@/features/membership/queries"
 import { safeStorage } from "@/lib/format"
 import serviceGroups from "./groups.json"
 
@@ -83,8 +86,11 @@ function today() {
   return `${now.getMonth() + 1}月${now.getDate()}日 · 周${"日一二三四五六"[now.getDay()]}`
 }
 
-/** Demo switches between signed-out and signed-in samples; live has no reader accounts yet. */
+/** Demo switches between signed-out and signed-in samples; live uses Supabase Email OTP auth. */
 function Account({ live }: { live: boolean }) {
+  const { user, isLoading, signOut } = useReaderAuth()
+  const loc = useLocation()
+  const account = useReaderMembership(live)
   const [member, set] = useState(
     () => !live && safeStorage()?.getItem(DEMO_MEMBER) === "1",
   )
@@ -92,21 +98,57 @@ function Account({ live }: { live: boolean }) {
     safeStorage()?.setItem(DEMO_MEMBER, next ? "1" : "0")
     set(next)
   }
-  if (!member)
-    return (
-      <div className="join">
-        {live ? (
-          <Link className={buttonVariants({ size: "lg" })} to="/account">
+
+  if (live) {
+    const loginHref =
+      loc.pathname === "/account"
+        ? "/account"
+        : `/account?redirect=${encodeURIComponent(loc.pathname + loc.search)}`
+
+    if (!user)
+      return (
+        <div className="join">
+          <Link className={buttonVariants({ size: "lg" })} to={loginHref}>
             <User />
             登录 / 免费注册
           </Link>
-        ) : (
-          <Button size="lg" onClick={() => change(true)}>
-            <User />
-            登录 / 免费注册
-          </Button>
-        )}
-        <p>{live ? "账号功能筹备中" : "收藏、阅读进度跨设备同步"}</p>
+          <p>{isLoading ? "正在恢复登录状态…" : "邮箱验证码登录 · 免费注册"}</p>
+        </div>
+      )
+
+    return (
+      <Popover>
+        <PopoverTrigger render={<button type="button" className="account" />}>
+          <User />
+          <span>
+            {account.data?.display_name || user.displayName}
+            {/* Never claim a tier before the database has answered. */}
+            <small>
+              {account.data ? tierLabel(account.data) : user.email}
+            </small>
+          </span>
+          <ChevronsUpDown />
+        </PopoverTrigger>
+        <PopoverContent side="top" align="start" className="accountMenu">
+          <Link to="/account">个人中心</Link>
+          <Link to={path("我的书架")}>我的书架</Link>
+          <Link to={path("会员中心")}>会员中心</Link>
+          <button type="button" onClick={() => void signOut()}>
+            退出登录
+          </button>
+        </PopoverContent>
+      </Popover>
+    )
+  }
+
+  if (!member)
+    return (
+      <div className="join">
+        <Button size="lg" onClick={() => change(true)}>
+          <User />
+          登录 / 免费注册
+        </Button>
+        <p>收藏、阅读进度跨设备同步</p>
       </div>
     )
   return (

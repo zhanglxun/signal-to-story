@@ -42,6 +42,20 @@ describe("console navigation", () => {
     expect(resolveNavigation("/tasks").activeModule.id).toBe("content")
   })
 
+  it.each([
+    ["/system/accounts", "accounts"],
+    ["/readers/plans", "reader-plans"],
+    ["/readers/orders", "reader-orders"],
+    ["/readers/codes/", "reader-codes"],
+    ["/readers/orders/42", "reader-orders"],
+  ])("matches only the longest reader menu path for %s", (path, id) => {
+    const { activeModule, activeItem } = resolveNavigation(path)
+    expect(activeModule.id).toBe("system")
+    expect(activeItem?.id).toBe(id)
+    expect(resolveNavigation("/readers/plans-old").activeItem).toBeUndefined()
+    expect(resolveNavigation("/readership").activeItem).toBeUndefined()
+  })
+
   it("inherits the parent menu for detail routes", () => {
     expect(resolveNavigation("/assets/42").activeItem?.id).toBe("assets")
     expect(resolveNavigation("/work-items/item-1").activeItem?.id).toBe("work-items")

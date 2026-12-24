@@ -3,7 +3,7 @@
  * to the repo head (docs/database.md §8.1). The script is generated from the migration files, so the SQL
  * that the tests rehearse is exactly the SQL that runs live.
  *
- *   npx tsx testing/db/release.ts            → supabase/release/0.5.0-step{1..6}.sql, 1.0.0-step7.sql
+ *   npx tsx testing/db/release.ts            → supabase/release/0.5.0-step{1..6}.sql, 1.0.0-step{7,8}.sql
  *
  * Shape: preflight assertions → [retire legacy live-only objects] → pending migrations in order →
  * migration history rows → [V1 backfill (idempotent)] → commit. Any failure rolls everything back.
@@ -158,6 +158,18 @@ export const RELEASES = {
     retireLegacySite: false,
     backfillV1: false,
     appliedWhen: "to_regprocedure('public.edit_intake_event(uuid,text,text,bigint)') is not null",
+  },
+  // Reader accounts, membership plans, orders and redemption codes (docs/tasks/site-auth-and-membership.md).
+  // Three new tables and their RPCs; adds the 'reader' role and two organization_members columns, and narrows
+  // is_organization_member / can_view_profile / the organization_members policy so readers stay outside.
+  step8: {
+    after: "20261223101500",
+    upTo: "20261224100000",
+    label: "1.0.0 step 8 (reader accounts + membership)",
+    file: "1.0.0-step8.sql",
+    retireLegacySite: false,
+    backfillV1: false,
+    appliedWhen: "to_regclass('public.membership_plans') is not null",
   },
 } satisfies Record<string, ReleaseSpec>
 

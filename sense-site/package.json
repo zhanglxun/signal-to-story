@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode live",
+    "dev:demo": "vite --mode demo",
     "build": "tsc -b && vite build --mode live",
     "build:demo": "tsc -b && vite build --mode demo --outDir dist-demo",
     "deploy": "npm run build && npx wrangler@4 deploy",

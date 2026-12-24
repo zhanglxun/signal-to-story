@@ -6,6 +6,7 @@ import {
   CircleIcon,
   ClapperboardIcon,
   CpuIcon,
+  CrownIcon,
   FileTextIcon,
   FilmIcon,
   GaugeIcon,
@@ -18,6 +19,7 @@ import {
   MountainIcon,
   PaletteIcon,
   PlugIcon,
+  ReceiptTextIcon,
   ScrollTextIcon,
   SendIcon,
   SettingsIcon,
@@ -26,7 +28,9 @@ import {
   SquareKanbanIcon,
   SquareTerminalIcon,
   TagsIcon,
+  TicketCheckIcon,
   UserCogIcon,
+  UsersIcon,
   UserRoundIcon,
 } from "lucide-react"
 
@@ -72,6 +76,7 @@ const iconMap: Record<string, LucideIcon> = {
   Building2: Building2Icon,
   Clapperboard: ClapperboardIcon,
   Cpu: CpuIcon,
+  Crown: CrownIcon,
   FileText: FileTextIcon,
   Film: FilmIcon,
   Gauge: GaugeIcon,
@@ -84,6 +89,7 @@ const iconMap: Record<string, LucideIcon> = {
   Mountain: MountainIcon,
   Palette: PaletteIcon,
   Plug: PlugIcon,
+  ReceiptText: ReceiptTextIcon,
   ScrollText: ScrollTextIcon,
   Send: SendIcon,
   Settings: SettingsIcon,
@@ -92,7 +98,9 @@ const iconMap: Record<string, LucideIcon> = {
   SquareKanban: SquareKanbanIcon,
   SquareTerminal: SquareTerminalIcon,
   Tags: TagsIcon,
+  TicketCheck: TicketCheckIcon,
   UserCog: UserCogIcon,
+  Users: UsersIcon,
   UserRound: UserRoundIcon,
 }
 

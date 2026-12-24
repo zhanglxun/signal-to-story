@@ -25,30 +25,31 @@
 - **教程与课程合并**为「教程课程」，不再有单独的「课程」和「我的课程」。
 - **顶栏**固定在页面顶部：左侧为当前位置，右侧为更新日志、明暗切换；离线演示另有会员和订阅。
 - **左下角账号区**：未登录显示「登录 / 免费注册」；登录后显示头像、昵称和身份，点开为个人中心、继续阅读、订阅设置、退出登录。离线演示可点击切换两种状态。
-- **尚未实现的功能**：真实模式中，问星火、会员中心和登录只显示「筹备中」说明，不放演示数据。
+- **尚未实现的功能**：真实模式已提供 Supabase 邮箱验证码登录与读者建档（`/account`，与公开 `anon` 内容读取客户端隔离）、会员状态与订单记录、激活码核销，以及支付宝/微信下单与状态轮询（`/browse/会员中心`；`membership-pay` 函数未配置商户时显示占位收款码并提示请勿付款）。会员档位、价格与权益列表按数据库 `membership_plans` 的启用套餐动态渲染（权益对比表读各套餐的 `entitlements`），读取失败时只展示参考价格、不可下单；离线演示的默认三档在 [membership.ts](src/config/membership.ts)。会员专属内容尚未提供；背景见 [docs/tasks/site-auth-and-membership.md](../docs/tasks/site-auth-and-membership.md)。菜单里的「问星火」（跨文章问答）仍显示「筹备中」说明，不放演示数据；文章页右下角的「问星火」已可就单篇提问，只对后台 owner / 管理员开放，需要 Agent 节点在线。
 - 「关于我们」「联系合作」「更新日志」的文字在 [pages.json](src/config/pages.json)。
 
 ## 运行
 
 ```bash
 npm install
-npm run dev             # 本地离线 JSON 原型，无需 .env.local
+npm run dev             # 默认：读数据库中已发布的内容，需要 .env.live.local
+npm run dev:demo        # 离线样例，不连数据库
 npm run typecheck && npm run lint && npm run test
 ```
 
-默认使用离线样例。菜单调整见上一节，样例内容在 [site.json](src/reader/site.json)。离线问答、会员、订阅和联系表单只做演示，不能上线。
+`npm run dev` 与 `npm run dev:live` 相同。启动后终端 `VITE` 版本号旁会显示当前模式（`live` / `demo` / `preview`），页面按模式选择数据源的代码在 [routes.tsx](src/app/routes.tsx)。菜单调整见上一节，离线样例内容在 [site.json](src/reader/site.json)。离线问答、会员、订阅和联系表单只做演示，不能上线。
 
 ## 真实发布数据
 
 在本目录的 .env.live.local 中按 [.env.example](.env.example) 提供 VITE_SUPABASE_URL、VITE_SUPABASE_PUBLISHABLE_KEY、VITE_SITE_ORGANIZATION_ID。仅使用公开客户端密钥。
 
 ```bash
-npm run dev:live -- --host 127.0.0.1 --port 5197
+npm run dev -- --host 127.0.0.1 --port 5197
 npm run build        # 上线用：真实数据，缺少任一配置就失败
 npm run deploy       # 构建并手动上传到 Cloudflare（首次先执行 npx wrangler login）
 ```
 
-**「今天」取自 AI 日报**：最新一期日报的「本期内容」按顺序展示，第一条作头条，其余为「今日更新」；日报日期不是当天时显示日期。首页配置里指定了头条时以配置为准。
+**「今天」按发布时间倒序**：最新发布的一篇作头条，其余按「今日更新 / 昨天 / 日期」分组；日报和专题放在侧栏，不影响主列表顺序。首页配置里指定了头条时以配置为准。live 模式切回标签页时会自动刷新。
 
 **预览真实样稿**：`npm run dev:preview -- --host 127.0.0.1 --port 5194` 使用真实模式的界面，数据来自 [entries.json](src/preview/entries.json)（与已发布行同结构，2026-12-22 收集，尚未人工审核）。它不进入离线和 live 构建。
 
