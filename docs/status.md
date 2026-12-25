@@ -1,17 +1,17 @@
 # 实现状态与本地验证
 
-> 2026-11-25 · `main`（0.5.0 已合并，`f80cb51` 起）。DB0～DB5、DB3b、R0～R3 已完成；线上库已执行至第 6 批 `20261127100000`；0.5 控制台已部署到 `story.susense.cn`；读者站暂不上线（用户决定）。下一轮迭代见 [tasks/iteration-1.md](tasks/iteration-1.md)。
+> 2026-11-25 · `main`（0.5.0 已合并，`f80cb51` 起）。DB0～DB5、DB3b、R0～R3 已完成；线上库已执行至第 6 批 `20261127100000`；0.5 控制台已部署到 `story.susense.cn`；读者站已部署到 Cloudflare（2026-12-25 更新）。下一轮迭代见 [tasks/iteration-1.md](tasks/iteration-1.md)。
 
 ## 1. 总体状态
 
 - **线上数据库**：按分批发布机制（DB-D14，见 [database.md](database.md) 第 8.1 节与 [supabase/release/README.md](../supabase/release/README.md)）执行完第 1～6 批。第 5 批（DB3 / DB4 / DB5 / V1 退役）于 2026-11-24 核对 9 项通过；第 6 批（DB3b）于 2026-11-25 执行并核对。public schema 为 21 张表、0 个视图，`node_*` RPC 15 个。库内快照未建立。
-- **线上控制台（story.susense.cn）**：2026-11-25 部署 0.5 构建。用户的完整人工验收待做。
+- **线上控制台（story.susense.cn）**：2026-11-25 部署 0.5 构建，2026-12-25 更新（新增 `scene` 图卡）。用户的完整人工验收待做。
 - **执行节点**：本机节点 `jarvis-mac` 在线，开启 HTTP 入口（`127.0.0.1:8787`）与 `qwen3.8-flash` 运行时；手动在终端启动，尚无启停命令（下一轮迭代）。没有公网节点。
 - **验证覆盖**：离线自动化（PGlite 迁移与 RLS、假模型 Agent 循环、假驱动 HTTP 入口、jsdom 前端单测、Python 视频 dry-run、假 Supabase + 假节点的 Chat Playwright）全部通过；线上已真实跑通出稿一次（2026-11-23）与 Chat 两轮（2026-11-25）。
 
 | 能力 | 代码 | 线上 |
 | --- | --- | --- |
-| 稿件、审核、发布（`content_documents.published_*`，读者站 + 外部链接回填） | 已有（DB4） | 库已上线；发布到读者站待读者站上线 |
+| 稿件、审核、发布（`content_documents.published_*`，读者站 + 外部链接回填） | 已有（DB4） | 库与读者站均已上线 |
 | 外部收录网关 `intake-gateway` | 已切换至 `intake_events` | 需确认 Edge Function 已同步至最新版 |
 | 收件箱 `intake_events` 与事项 `work_items` | 已有 | 控制台已部署，待人工验收 |
 | Agent 任务队列（`agent_jobs`、`lease_epoch`、卡片同步、`notified_at`） | 已有 | 已上线 |
@@ -21,7 +21,7 @@
 | Web 速记与「采集 → 出稿待审」 | 已有 | 控制台已部署，待人工验收 |
 | 飞书 / 企微收录与待审通知 | 已有（`supabase/functions/_shared/im`） | 未部署 `im-webhook`、未真机联调 |
 | 视频工坊与 Python 视频 worker | 已有（DB5；引擎仅跑 dry-run） | 库已上线；未真环境联调；视频 worker 仍用 `service_role` |
-| 读者站 `sense-site` | 已改读 `content_documents.published_*` | 暂不上线 |
+| 读者站 `sense-site` | 已改读 `content_documents.published_*` | 已部署到 Cloudflare，线上登录与会员未实测 |
 | 知识库 | 读仓库 `knowledge-base/` 文件 | — |
 | Chat（[modules/chat.md](modules/chat.md)） | 全部实现：DB3b、Pi / ACP 驱动、HTTP/SSE 入口、`chat-turn` 处理器、新 Chat 界面、配置页读节点目录 | 本机节点 + Chrome 已跑通（第 6.4 节）；公网节点、手机端、ACP 真机未验证 |
 

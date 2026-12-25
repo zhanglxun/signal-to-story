@@ -1,0 +1,71 @@
+[
+  {
+    "slug": "human-oversight-cannot-hold-agents",
+    "title": "第一篇：“有人盯着”不等于管住了 Agent",
+    "figures": [
+      "compare",
+      "steps",
+      "bars",
+      "bars",
+      "steps",
+      "funnel",
+      "switches",
+      "bars",
+      "route",
+      "prompt"
+    ],
+    "places": [
+      "top",
+      "top",
+      "s1",
+      "s2",
+      "s2",
+      "s3",
+      "s4",
+      "s4",
+      "s5",
+      "s5"
+    ],
+    "sections": [
+      "自己派的活，自己也说不清",
+      "批得越多，看得越少",
+      "漏掉的，大多没送到人眼前",
+      "你没说清的，Agent 会替你定",
+      "把人放到该放的位置",
+      "这些证据有多硬"
+    ]
+  },
+  {
+    "slug": "ai-daily-2026-12-22",
+    "title": "AI 日报 12-22：Opus 5.6 没涨价，GPT-Ada 却先挑客户",
+    "figures": [
+      "compare",
+      "steps",
+      "bars",
+      "compare",
+      "bars",
+      "bars",
+      "route",
+      "prompt"
+    ],
+    "places": [
+      "top",
+      "top",
+      "s1",
+      "s2",
+      "s2",
+      "s3",
+      "s4",
+      "s5"
+    ],
+    "sections": [
+      "最强的新能力，不再摆在公开价目表上",
+      "公开版有四类筛查，内部只试跑了 14 天",
+      "网络攻防和安全测试，把两家推向审核准入",
+      "你的业务会不会撞上门禁，先按用途对号入座",
+      "这周就能做的三件事，先盘点再决定升级",
+      "今天还发生了",
+      "这些证据有多硬"
+    ]
+  }
+]

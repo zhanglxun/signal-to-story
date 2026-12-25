@@ -37,7 +37,35 @@ export type RouteData = Base & {
 export type PromptData = Base & { text: string }
 export type CardsData = Base & { cards: { section: string; tag: string; front: string; back: string }[] }
 
+/** Building blocks of a story-scene. An article combines them freely; each draws one kind of relation. */
+export type Part = { title: string; text?: string; tone?: Tone }
+export type SceneNode =
+  | { t: "text"; text: string; big?: boolean; tone?: Tone }
+  | { t: "stat"; value: string; label: string; tone?: Tone }
+  | { t: "say"; who: string; text: string; right?: boolean; tone?: Tone }
+  | { t: "code"; text: string }
+  | { t: "box"; title?: string; tone?: Tone; items: SceneNode[] }
+  | { t: "stack"; items: SceneNode[] }
+  | { t: "row"; items: SceneNode[] }
+  | { t: "flow"; items: Part[]; down?: boolean; loop?: string }
+  | { t: "layers"; items: Part[]; shape?: "even" | "pyramid"; hidden?: { after: number; label: string } }
+  | { t: "matrix"; cols: string[]; rows: { label: string; cells: { text: string; tone?: Tone }[] }[] }
+  | { t: "timeline"; items: { at: number; when: string; text: string; tone?: Tone }[] }
+  | { t: "dots"; total: number; on: number; label: string; tone?: Tone }
+  | { t: "split"; unit?: string; rows: { label: string; parts: { label: string; value: number; tone?: Tone }[] }[] }
+  | { t: "line"; unit?: string; xs: string[]; series: { name: string; values: number[]; tone?: Tone }[] }
+  | { t: "plane"; x: [string, string]; y: [string, string]; points: { x: number; y: number; label: string; tone?: Tone }[] }
+  | {
+      t: "graph"
+      nodes: { id: string; col: number; row: number; text: string; tone?: Tone }[]
+      edges: { from: string; to: string; text?: string }[]
+    }
+  | { t: "tabs"; tabs: { label: string; view: SceneNode }[]; play?: boolean }
+  | { t: "guess"; ask: string; options: string[]; answer: number; view: SceneNode }
+export type SceneData = Base & { view: SceneNode }
+
 export type StoryBlock =
+  | { kind: "scene"; data: SceneData }
   | { kind: "compare"; data: CompareData }
   | { kind: "bars"; data: BarsData }
   | { kind: "funnel"; data: FunnelData }
@@ -93,7 +121,126 @@ const list =
   }
 
 const base = { title: text(60), note: maybe(text(200)), source: maybe(text(200)) }
+const small = (min: number, max: number): Check => (v, at) => {
+  number(v, at)
+  if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) fail(at, `需要 ${min}～${max} 的整数`)
+}
+const optTone = maybe(tone)
+const part = shape({ title: text(40), text: maybe(text(120)), tone: optTone })
+const pair: Check = (v, at) => list(text(16), 2, 2)(v, at)
+const node: Check = (v, at) => {
+  const t = (v as Obj | undefined)?.t
+  if (typeof t !== "string" || !Object.hasOwn(nodes, t)) return fail(at, `不支持的积木 ${String(t)}`)
+  const rest = { ...(v as Obj) }
+  delete rest.t
+  nodes[t as SceneNode["t"]](rest, at)
+}
+const nodes: Record<SceneNode["t"], Check> = {
+  text: shape({ text: text(200), big: maybe(flag), tone: optTone }),
+  stat: shape({ value: text(16), label: text(60), tone: optTone }),
+  say: shape({ who: text(20), text: text(200), right: maybe(flag), tone: optTone }),
+  code: shape({ text: text(1200) }),
+  box: shape({ title: maybe(text(40)), tone: optTone, items: list(node, 1, 8) }),
+  stack: shape({ items: list(node, 2, 8) }),
+  row: shape({ items: list(node, 2, 4) }),
+  flow: shape({ items: list(part, 2, 8), down: maybe(flag), loop: maybe(text(40)) }),
+  layers: (v, at) => {
+    shape({
+      items: list(part, 2, 7),
+      shape: maybe((s, a) => {
+        if (s !== "even" && s !== "pyramid") fail(a, "只能是 even、pyramid")
+      }),
+      hidden: maybe(shape({ after: small(1, 6), label: text(40) })),
+    })(v, at)
+    const { items, hidden } = v as { items: Part[]; hidden?: { after: number } }
+    if (hidden && hidden.after >= items.length) fail(at, "hidden.after 要小于层数")
+  },
+  matrix: (v, at) => {
+    shape({
+      cols: list(text(20), 2, 5),
+      rows: list(shape({ label: text(30), cells: list(shape({ text: text(60), tone: optTone }), 2, 5) }), 2, 8),
+    })(v, at)
+    const { cols, rows } = v as { cols: string[]; rows: { cells: unknown[] }[] }
+    if (rows.some((r) => r.cells.length !== cols.length)) fail(at, "每行格数要等于列数")
+  },
+  timeline: (v, at) => {
+    shape({
+      items: list(shape({ at: number, when: text(24), text: text(120), tone: optTone }), 2, 9),
+    })(v, at)
+    const { items } = v as { items: { at: number }[] }
+    if (items.some((x, i) => i > 0 && x.at < items[i - 1].at)) fail(at, "at 要按时间从早到晚")
+  },
+  dots: (v, at) => {
+    shape({ total: small(1, 400), on: small(0, 400), label: text(60), tone: optTone })(v, at)
+    const { total, on } = v as { total: number; on: number }
+    if (on > total) fail(at, "on 不能超过 total")
+  },
+  split: (v, at) => {
+    shape({
+      unit: maybe(text(8)),
+      rows: list(
+        shape({
+          label: text(40),
+          parts: list(shape({ label: text(20), value: positive, tone: optTone }), 2, 5),
+        }),
+        1,
+        6
+      ),
+    })(v, at)
+    const { rows } = v as { rows: { parts: { value: number }[] }[] }
+    if (rows.some((r) => !r.parts.some((p) => p.value > 0))) fail(at, "每行至少有一段大于 0")
+  },
+  line: (v, at) => {
+    shape({
+      unit: maybe(text(8)),
+      xs: list(text(12), 2, 24),
+      series: list(shape({ name: text(20), values: list(positive, 2, 24), tone: optTone }), 1, 4),
+    })(v, at)
+    const { xs, series } = v as { xs: string[]; series: { values: number[] }[] }
+    if (series.some((s) => s.values.length !== xs.length)) fail(at, "values 个数要等于 xs")
+  },
+  plane: shape({
+    x: pair,
+    y: pair,
+    points: list(shape({ x: small(0, 100), y: small(0, 100), label: text(16), tone: optTone }), 2, 8),
+  }),
+  graph: (v, at) => {
+    shape({
+      nodes: list(
+        shape({ id: text(20), col: small(1, 3), row: small(1, 6), text: text(40), tone: optTone }),
+        2,
+        12
+      ),
+      edges: list(shape({ from: text(20), to: text(20), text: maybe(text(16)) }), 1, 16),
+    })(v, at)
+    const g = v as { nodes: { id: string; col: number; row: number }[]; edges: { from: string; to: string }[] }
+    const ids = new Set(g.nodes.map((n) => n.id))
+    if (ids.size < g.nodes.length || new Set(g.nodes.map((n) => `${n.col}/${n.row}`)).size < g.nodes.length)
+      fail(at, "节点的 id 和位置不能重复")
+    if (g.edges.some((e) => e.from === e.to || !ids.has(e.from) || !ids.has(e.to))) fail(at, "连线指向了不存在的节点")
+  },
+  tabs: shape({ tabs: list(shape({ label: text(16), view: node }), 2, 6), play: maybe(flag) }),
+  guess: (v, at) => {
+    shape({ ask: text(80), options: list(text(30), 2, 4), answer: small(0, 3), view: node })(v, at)
+    const { options, answer } = v as { options: unknown[]; answer: number }
+    if (answer >= options.length) fail(at, "answer 指向了不存在的选项")
+  },
+}
+const scene: Check = (v, at) => {
+  // Bound the size first: node() recurses.
+  let count = 0
+  const walk = (x: unknown, depth: number) => {
+    if (!x || typeof x !== "object") return
+    if (Object.hasOwn(x, "t") && ++count > 40) fail(at, "积木超过 40 块")
+    if (depth > 16) fail(at, "嵌套太深")
+    Object.values(x).forEach((y) => walk(y, depth + 1))
+  }
+  walk(v, 0)
+  node(v, at)
+}
+
 const schemas: Record<StoryBlock["kind"], Check> = {
+  scene: shape({ ...base, view: scene }),
   compare: shape({
     ...base,
     left: text(20),

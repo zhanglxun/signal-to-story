@@ -72,6 +72,44 @@ describe("story figures", () => {
     ).toHaveProperty("error")
   })
 
+  it("draws a scene built from nested blocks", () => {
+    const view = {
+      t: "tabs",
+      tabs: [
+        { label: "全貌", view: { t: "stack", items: [{ t: "stat", value: "25%", label: "对得上" }, { t: "dots", total: 4, on: 1, label: "一致" }] } },
+        {
+          label: "关系",
+          view: {
+            t: "graph",
+            nodes: [{ id: "a", col: 1, row: 1, text: "旧系统" }, { id: "b", col: 2, row: 1, text: "新系统" }],
+            edges: [{ from: "a", to: "b", text: "比对" }],
+          },
+        },
+        { label: "猜", view: { t: "guess", ask: "多少？", options: ["一成", "四成"], answer: 1, view: { t: "text", text: "揭晓" } } },
+      ],
+    }
+    show(fence("scene", { title: "拼装", view }))
+    expect(screen.getByText("25%")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "关系" }))
+    expect(screen.getByText("新系统")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "猜" }))
+    expect(screen.queryByText("揭晓")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "一成" }))
+    expect(screen.getByText("揭晓")).toBeInTheDocument()
+    expect(screen.getByText("答案是「四成」")).toBeInTheDocument()
+  })
+
+  it.each([
+    [{ t: "iframe", src: "x" }, "不支持的积木"],
+    [{ t: "constructor" }, "不支持的积木"],
+    [{ t: "stat", value: "1", label: "a", html: "<b>" }, "不认识的字段"],
+    [{ t: "matrix", cols: ["a", "b"], rows: [{ label: "x", cells: [{ text: "1" }, { text: "2" }, { text: "3" }] }, { label: "y", cells: [{ text: "1" }, { text: "2" }] }] }, "每行格数"],
+    [{ t: "graph", nodes: [{ id: "a", col: 1, row: 1, text: "a" }, { id: "b", col: 2, row: 1, text: "b" }], edges: [{ from: "a", to: "z" }] }, "不存在的节点"],
+    [Array.from({ length: 30 }).reduce<object>((v) => ({ t: "box", items: [v] }), { t: "text", text: "x" }), "太深"],
+  ])("rejects a broken scene %#", (view, message) => {
+    expect(storyProblems(fence("scene", { title: "a", view }))[0]).toContain(message)
+  })
+
   it("does not count figure data as reading time", () => {
     const long = { title: "长", text: "字".repeat(3000) }
     expect(estimateReadingMinutes("正文\n\n" + fence("prompt", long))).toBe(1)
