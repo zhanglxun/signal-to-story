@@ -110,13 +110,13 @@
     },
     {
       "id": "video-production",
-      "label": "视频",
+      "label": "影像",
       "icon": "Clapperboard",
       "defaultPath": "/video/scripts",
       "groups": [
         {
           "id": "video-pages",
-          "label": "制作",
+          "label": "视频制作",
           "items": [
             {
               "id": "scripts",
@@ -147,6 +147,24 @@
               "label": "画布创作",
               "path": "/video/canvas",
               "icon": "Palette"
+            }
+          ]
+        },
+        {
+          "id": "portrait-pages",
+          "label": "人物写真",
+          "items": [
+            {
+              "id": "portrait-orders",
+              "label": "客片订单",
+              "path": "/portrait/orders",
+              "icon": "Camera"
+            },
+            {
+              "id": "portrait-styles",
+              "label": "风格库",
+              "path": "/portrait/styles",
+              "icon": "Sparkles"
             }
           ]
         }

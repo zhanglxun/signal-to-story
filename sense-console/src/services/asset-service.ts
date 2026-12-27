@@ -68,6 +68,7 @@ export async function getAssets(filters: AssetFilters): Promise<AssetPage> {
     .range(from, to)
 
   if (filters.assetType) request = request.eq("asset_type", filters.assetType)
+  else if (filters.excludePortraitStudio !== false) request = request.neq("asset_type", "portrait_studio")
   if (typeof filters.active === "boolean") request = request.eq("is_active", filters.active)
 
   const normalizedQuery = filters.query?.trim()

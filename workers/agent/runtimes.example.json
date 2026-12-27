@@ -133,6 +133,11 @@
       "key": "claude",
       "protocol": "claude-jsonl",
       "enabled": false
+    },
+    {
+      "key": "gemini",
+      "protocol": "gemini-jsonl",
+      "enabled": false
     }
   ]
 }

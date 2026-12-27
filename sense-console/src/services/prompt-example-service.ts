@@ -93,6 +93,7 @@ export async function getPromptExamplesPage(filters: PromptExampleFilters): Prom
     .from("prompt_examples")
     .select(columns, { count: "exact" })
     .eq("organization_id", filters.organizationId)
+    .eq("usage_type", "general")
     .order("updated_at", { ascending: false })
     .range(from, to)
 

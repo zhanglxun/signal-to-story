@@ -16,7 +16,7 @@ describe("console navigation", () => {
   })
 
   it("has five modules in order, every icon known and no icon reused", () => {
-    expect(navigationConfig.modules.map((m) => m.label)).toEqual(["工作台", "内容", "知识", "视频", "系统"])
+    expect(navigationConfig.modules.map((m) => m.label)).toEqual(["工作台", "内容", "知识", "影像", "系统"])
     const icons = navigationConfig.modules.flatMap((m) => [m.icon, ...m.groups.flatMap((g) => g.items.map((i) => i.icon))])
     expect(icons.filter((icon) => !hasNavigationIcon(icon))).toEqual([])
     expect(icons.filter((icon, index) => icons.indexOf(icon) !== index)).toEqual([])

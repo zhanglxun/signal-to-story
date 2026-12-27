@@ -1,6 +1,6 @@
-export const assetTypes = ["character", "scene", "prop", "sound", "style", "video_studio"] as const
-/** Types a person may pick when registering an asset by hand; video_studio is written only by the video worker. */
-export const manualAssetTypes = assetTypes.filter((t) => t !== "video_studio")
+export const assetTypes = ["character", "scene", "prop", "sound", "style", "video_studio", "portrait_studio"] as const
+/** Types a person may pick when registering an asset by hand; video_studio / portrait_studio are managed by studio workflows. */
+export const manualAssetTypes = assetTypes.filter((t) => t !== "video_studio" && t !== "portrait_studio")
 export const mediaTypes = ["image", "audio", "video", "model", "document", "other"] as const
 
 export type AssetType = (typeof assetTypes)[number]
@@ -26,6 +26,8 @@ export type Asset = {
 export type AssetFilters = {
   organizationId: string
   assetType?: AssetType
+  /** When true (default in general Asset Library), hides system-managed portrait_studio customer photos unless explicitly filtered. */
+  excludePortraitStudio?: boolean
   query?: string
   active?: boolean
   page?: number
@@ -61,6 +63,7 @@ export const assetTypeLabels: Record<AssetType, string> = {
   sound: "音效",
   style: "风格",
   video_studio: "视频工坊",
+  portrait_studio: "写真工坊",
 }
 
 export const mediaTypeLabels: Record<AssetMediaType, string> = {

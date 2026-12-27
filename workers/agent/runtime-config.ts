@@ -104,7 +104,7 @@ const RuntimeEntrySchema = z
 const LocalCliEntrySchema = z
   .object({
     key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/, "localClis.key 仅支持 1–40 位小写字母、数字、- 和 _"),
-    protocol: z.enum(["acp", "pi-rpc", "codex-jsonl", "claude-jsonl"]).optional(),
+    protocol: z.enum(["acp", "pi-rpc", "codex-jsonl", "claude-jsonl", "gemini-jsonl"]).optional(),
     command: z.string().trim().min(1).optional(),
     args: z.array(z.string()).optional(),
     label: z.string().trim().min(1).optional(),
@@ -334,7 +334,9 @@ export function parseRuntimeConfigJson(
           ? "codex-jsonl"
           : cli.key === "claude"
             ? "claude-jsonl"
-            : "acp")
+            : cli.key === "gemini"
+              ? "gemini-jsonl"
+              : "acp")
     const dedupKey = `${protocol}:${cli.key}`
     if (seenLocalKeys.has(dedupKey)) {
       throw new Error(`${fileLabel} 存在重复的 localClis 配置：${dedupKey}`)
@@ -382,11 +384,24 @@ export function parseRuntimeConfigJson(
         continue
       }
       const known = KNOWN_JSONL_CLIS[cli.key]
-      const command = cli.command ?? known?.command ?? (protocol === "codex-jsonl" ? "codex" : "claude")
-      const defaultExtraEnv = known?.extraEnv ?? (protocol === "codex-jsonl" ? ["CODEX_HOME"] : ["CLAUDE_CONFIG_DIR"])
+      const command =
+        cli.command ??
+        known?.command ??
+        (protocol === "codex-jsonl" ? "codex" : protocol === "gemini-jsonl" ? "gemini" : "claude")
+      const defaultExtraEnv =
+        known?.extraEnv ??
+        (protocol === "codex-jsonl"
+          ? ["CODEX_HOME"]
+          : protocol === "gemini-jsonl"
+            ? ["GEMINI_DIR", "GOOGLE_CLOUD_PROJECT"]
+            : ["CLAUDE_CONFIG_DIR"])
       const defaultLabel =
         known?.label ??
-        (protocol === "codex-jsonl" ? `${cli.key}（本机原生 Codex）` : `${cli.key}（本机原生 Claude）`)
+        (protocol === "codex-jsonl"
+          ? `${cli.key}（本机原生 Codex）`
+          : protocol === "gemini-jsonl"
+            ? `${cli.key}（本机原生 Gemini）`
+            : `${cli.key}（本机原生 Claude）`)
       cliJsonlClis.push({
         ...(known ?? {}),
         cliKey: cli.key,

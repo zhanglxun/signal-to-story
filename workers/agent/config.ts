@@ -38,7 +38,7 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv = process.env): WorkerCo
     publishableKey: required(env, "SUPABASE_PUBLISHABLE_KEY"),
     nodeToken: nodeToken(env),
     workerId: env.SENSE_WORKER_ID?.trim() || `${hostname()}-${process.pid}`,
-    jobTypes: (env.SENSE_WORKER_JOB_TYPES ?? "content_draft,video_storyboard").split(",").map((s) => s.trim()).filter(Boolean),
+    jobTypes: (env.SENSE_WORKER_JOB_TYPES ?? "content_draft,video_storyboard,portrait_plan,portrait_generate").split(",").map((s) => s.trim()).filter(Boolean),
     leaseSeconds: Number(env.SENSE_WORKER_LEASE_SECONDS ?? 120),
     pollIntervalMs: Number(env.SENSE_WORKER_POLL_MS ?? 5000),
   }

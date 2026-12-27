@@ -104,6 +104,7 @@ export function listMembershipOrders({
     .from("membership_orders")
     .select("*, reader:profiles(display_name,email)", { count: "exact" })
     .eq("organization_id", organizationId)
+    .eq("order_kind", "subscription")
   if (userId) q.eq("user_id", userId)
   if (channel && channel !== "all") q.eq("channel", channel)
   if (endsAfter) q.gt("period_ends_at", endsAfter)

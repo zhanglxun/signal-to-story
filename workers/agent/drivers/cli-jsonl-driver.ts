@@ -19,7 +19,7 @@ import type { ThinkingEffort } from "../loop/chat/events"
 import { renderMessagesForAcp, renderTurnForAcp } from "./acp-driver"
 import { buildAcpEnv } from "./acp-registry"
 
-export type CliJsonlProtocol = "codex-jsonl" | "claude-jsonl"
+export type CliJsonlProtocol = "codex-jsonl" | "claude-jsonl" | "gemini-jsonl"
 
 export const CLI_JSONL_MAX_CONCURRENT = 3
 export const CLI_JSONL_CANCEL_GRACE_MS = 3_000
@@ -75,6 +75,14 @@ export const KNOWN_JSONL_CLIS: Record<string, CliJsonlSpec> = {
     label: "Claude Code CLI（本机原生）",
     verified: true,
   },
+  gemini: {
+    cliKey: "gemini",
+    protocol: "gemini-jsonl",
+    command: "gemini",
+    extraEnv: ["GEMINI_DIR", "GOOGLE_CLOUD_PROJECT"],
+    label: "Gemini CLI（本机原生）",
+    verified: true,
+  },
 }
 
 function parseBool(raw: string | undefined): boolean | undefined {
@@ -84,10 +92,10 @@ function parseBool(raw: string | undefined): boolean | undefined {
   throw new Error(`布尔环境变量值无效：${raw}`)
 }
 
-/** Optional env-only activation: `SENSE_CODEX_CLI_ENABLED=true` / `SENSE_CLAUDE_CLI_ENABLED=true`. */
+/** Optional env-only activation: `SENSE_CODEX_CLI_ENABLED=true` / `SENSE_CLAUDE_CLI_ENABLED=true` / `SENSE_GEMINI_CLI_ENABLED=true`. */
 export function readCliJsonlSpecs(env: Record<string, string | undefined>): CliJsonlSpec[] {
   const out: CliJsonlSpec[] = []
-  for (const key of ["codex", "claude"] as const) {
+  for (const key of ["codex", "claude", "gemini"] as const) {
     const upper = key.toUpperCase()
     const enabled = parseBool(env[`SENSE_${upper}_CLI_ENABLED`])
     if (!enabled) continue
@@ -157,6 +165,12 @@ export function buildCliJsonlArgs(
       ...effortArgs,
       "-",
     ]
+  }
+
+  if (spec.protocol === "gemini-jsonl") {
+    const base = ["--output-format", "stream-json"]
+    if (resumeSessionId) base.push("--resume", resumeSessionId)
+    return base
   }
 
   // claude-jsonl
@@ -288,6 +302,9 @@ function isAuthFailureText(text: string): boolean {
 function authHintFor(spec: CliJsonlSpec): string {
   if (spec.protocol === "claude-jsonl") {
     return "Claude Code CLI 当前未登录，请先在终端执行 `claude auth login` 完成登录"
+  }
+  if (spec.protocol === "gemini-jsonl") {
+    return "Gemini CLI 当前未登录，请先在终端执行 `gemini` 完成 Google 账号登录"
   }
   return "Codex CLI 当前未登录，请先在终端执行 `codex login` 完成登录"
 }

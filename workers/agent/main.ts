@@ -15,11 +15,14 @@ import { readHttpConfig, readWorkerConfig, resolveQueueLlmClient } from "./confi
 import { createAcpRuntime } from "./drivers/acp-config"
 import { DashScopeImageGenerator, readImageConfig } from "./drivers/dashscope-image"
 import { createCliJsonlRuntime } from "./drivers/cli-jsonl-driver"
+import { NodeQiniuUploader } from "./drivers/node-qiniu-uploader"
 import { createPiRpcRuntime } from "./drivers/pi-rpc-driver"
+import { LocalPortraitCliExecutor } from "./drivers/portrait-cli-runner"
 import { startCapabilityReporting } from "./entry/capabilities"
 import { createChatHttpServer, listen } from "./entry/http"
 import { consoleLogger, runWorkerLoop } from "./entry/queue"
 import { acpCatalogEntries, cliJsonlCatalogEntries, NodeRuntimeResolver, piRpcCatalogEntries } from "./entry/runtimes"
+import { createPortraitGenerateHandler, createPortraitPlanHandler, NodePortraitStore } from "./handlers/portrait-cli"
 import { loadNodeRuntimeConfig } from "./runtime-config"
 import { NodeCapabilityReporter, RuntimeRegistry } from "./runtime-registry"
 import { sourceFetcherFromEnv } from "./fetch-source"
@@ -120,6 +123,20 @@ async function main() {
       }),
     )
   }
+  const portraitDeps = {
+    store: new NodePortraitStore(rpc, config.nodeToken),
+    cli: new LocalPortraitCliExecutor(),
+    uploader: new NodeQiniuUploader({
+      supabaseUrl: config.supabaseUrl,
+      publishableKey: config.publishableKey,
+      nodeToken: config.nodeToken,
+    }),
+  }
+  const portraitHandlers = {
+    portrait_plan: createPortraitPlanHandler(portraitDeps),
+    portrait_generate: createPortraitGenerateHandler(portraitDeps),
+  }
+
   if (generator) {
     const evalResolved = resolveQueueLlmClient("SENSE_EVAL_LLM", {
       registry,
@@ -142,11 +159,39 @@ async function main() {
         evaluator,
         signal: controller.signal,
         fetchSource: sourceFetcherFromEnv(),
-        jobHandlers: { video_storyboard: createVideoStoryboardHandler(new NodeVideoStoryboardStore(rpc, config.nodeToken)) },
+        jobHandlers: {
+          video_storyboard: createVideoStoryboardHandler(new NodeVideoStoryboardStore(rpc, config.nodeToken)),
+          ...portraitHandlers,
+        },
       }),
     )
   } else {
-    consoleLogger.warn("SENSE_LLM_* not set: queue entry disabled, serving chat over HTTP only")
+    const portraitOnlyTypes = config.jobTypes.filter((t) => t === "portrait_plan" || t === "portrait_generate")
+    if (portraitOnlyTypes.length > 0) {
+      const dummyLlm = {
+        driver: "local-cli-only",
+        model: "none",
+        async complete(): Promise<never> {
+          throw new Error("未配置云端 SENSE_LLM_*，当前节点仅处理本地 CLI 写真任务")
+        },
+      }
+      tasks.push(
+        runWorkerLoop({
+          backend: new NodeBackend(rpc, config.nodeToken),
+          workerId: config.workerId,
+          jobTypes: portraitOnlyTypes,
+          leaseSeconds: config.leaseSeconds,
+          pollIntervalMs: config.pollIntervalMs,
+          generator: dummyLlm,
+          evaluator: dummyLlm,
+          signal: controller.signal,
+          jobHandlers: portraitHandlers,
+        }),
+      )
+      consoleLogger.info("portrait-only queue enabled without SENSE_LLM_*", { job_types: portraitOnlyTypes })
+    } else {
+      consoleLogger.warn("SENSE_LLM_* not set: queue entry disabled, serving chat over HTTP only")
+    }
   }
   await Promise.all(tasks)
 }

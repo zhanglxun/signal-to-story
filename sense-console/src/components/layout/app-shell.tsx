@@ -219,7 +219,7 @@ export function AppShell() {
         />
         <main className="min-h-0 flex-1 overflow-auto">
           <div className="@container/main flex min-h-full flex-col gap-4 p-4 lg:p-6">
-            {activeModule.id === "video-production" && (
+            {activeModule.id === "video-production" && location.pathname.startsWith("/video/") && (
               <p
                 role="note"
                 className="rounded-lg border bg-muted p-3 text-sm text-muted-foreground"

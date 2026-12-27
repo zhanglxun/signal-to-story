@@ -99,7 +99,7 @@ describe("Sidebar V2 (S1-S4)", () => {
       within(mainNav)
         .getAllByRole("button")
         .map((btn) => btn.textContent),
-    ).toEqual(["工作台", "内容", "知识", "视频", "系统"])
+    ).toEqual(["工作台", "内容", "知识", "影像", "系统"])
 
     expect(within(mainNav).getByRole("button", { name: "工作台" })).toHaveAttribute(
       "aria-current",

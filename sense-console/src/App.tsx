@@ -5,6 +5,9 @@ import { RequireAuth } from "@/features/auth/require-auth"
 import { MembershipPlansPage } from "@/modules/members/membership-plans-page"
 import { MemberOrdersPage } from "@/modules/members/member-orders-page"
 import { RedemptionCodesPage } from "@/modules/members/redemption-codes-page"
+import { PortraitOrderDetailPage } from "@/modules/portrait/portrait-order-detail-page"
+import { PortraitOrdersPage } from "@/modules/portrait/portrait-orders-page"
+import { PortraitStylesPage } from "@/modules/portrait/portrait-styles-page"
 import { AccountPage } from "@/pages/account-page"
 import { AssetDetailPage } from "@/pages/asset-detail-page"
 import { AssetsPage } from "@/pages/assets-page"
@@ -72,6 +75,9 @@ export default function App() {
           <Route path="/video/characters" element={<CharactersPage />} />
           <Route path="/video/scenes" element={<ScenesPage />} />
           <Route path="/video/canvas" element={<CanvasPage />} />
+          <Route path="/portrait/orders" element={<PortraitOrdersPage />} />
+          <Route path="/portrait/orders/:orderId" element={<PortraitOrderDetailPage />} />
+          <Route path="/portrait/styles" element={<PortraitStylesPage />} />
           <Route path="/content/knowledge" element={<KnowledgeBasePage />} />
           <Route path="/assets" element={<AssetsPage />} />
           <Route path="/assets/:assetId" element={<AssetDetailPage />} />

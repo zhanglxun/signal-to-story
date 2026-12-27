@@ -33,6 +33,7 @@
 - [iteration-1.md](tasks/iteration-1.md)：**当前迭代**（0.5.0 之后的打磨与优化，含部署与启停命令）
 - [read-to-publish.md](tasks/read-to-publish.md)：1.0.0 第一件事，读 → 想 → 写 → 发主线（不加表，以事项为主线）
 - [draft-evidence-plan.md](tasks/draft-evidence-plan.md)：AI 出稿信源准备与事实评估改造（1a 已完成，1b 与第二阶段待评审）
+- [portrait-studio.md](tasks/portrait-studio.md)：影像 · 人物写真工坊（Phase 1 后台闭环，0 新表 DB-D19：复用 `membership_orders`/`prompt_examples`/`assets`/七牛云 + 本机 `gemini`/`codex` CLI；实施中）
 
 ## 维护规则
 
